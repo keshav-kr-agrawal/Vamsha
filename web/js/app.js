@@ -2,6 +2,7 @@
 import * as rt from "./runtime.js";
 import { rtcCard, treeSvg, plotSvg } from "./art.js";
 
+const stage = (m) => dispatchEvent(new CustomEvent("vamsha:stage", { detail: m }));
 const $ = (s, r = document) => r.querySelector(s); const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const lakh = (n) => `Rs ${(n / 1e5).toFixed(1)} lakh`;
@@ -25,7 +26,7 @@ async function openCase(k) {
   key = k; kase = await rt.getCase(k); turn = 0; consent = { ...kase.consent }; lastResult = null; docTab = "rtc";
   $("#casePick").value = k; $("#transcript").innerHTML = ""; $("#checkBtn").disabled = true; $("#q").classList.remove("is-done");
   $("#out").innerHTML = `<p class="empty">Answer the questions, then press “Check the case”. Nothing is decided until the code has checked every document.</p>`;
-  renderTabs(); renderDoc(); renderQ(); startClock();
+  renderTabs(); renderDoc(); renderQ(); startClock(); stage("idle");
 }
 
 function renderTabs() {
@@ -49,7 +50,7 @@ function answer(heard) {
   const t = kase.interview[turn]; if (!t) return;
   const li = document.createElement("li");
   li.innerHTML = `<span class="t__q">${esc(t.q_kn)}</span><span class="t__a" lang="kn">${esc(t.a_kn)}</span><span class="t__en">${esc(t.a_en.replace(/\b(\d{4})\s(\d{4})\s(\d{4})\b/, "XXXX XXXX $3"))}${heard ? ` · heard: “${esc(heard)}”` : ""}</span>`;
-  $("#transcript").append(li); turn++; renderQ();
+  $("#transcript").append(li); turn++; renderQ(); stage("answer");
 }
 $("#useBtn").addEventListener("click", () => answer());
 $("#hearBtn").addEventListener("click", () => speak($("#qKn").textContent, "kn-IN", $("#qEn").textContent));
@@ -73,7 +74,7 @@ $("#speakBtn").addEventListener("click", () => {
 $("#checkBtn").addEventListener("click", () => check());
 async function check() {
   $("#checkBtn").disabled = true; $("#out").innerHTML = `<p class="empty">Checking every document…</p>`;
-  const r = await rt.runCase(key, consent); lastResult = r; render(r);
+  stage("checking"); const r = await rt.runCase(key, consent); lastResult = r; render(r); stage(r.outcome === "ready" ? "ready" : r.outcome === "refused" ? "refused" : r.outcome === "stopped" ? "stopped" : "answer");
   if (r.outcome === "ready") { clearInterval(tick); $("#clock").textContent = fmt(performance.now() - t0); $(".bar__clock").classList.add("is-done"); }
   $("#machine").textContent = `machine ${r.clockMs} ms`; $("#checkBtn").disabled = false;
 }

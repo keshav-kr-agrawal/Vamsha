@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 // Vamsha server: zero dependencies. Serves the site and app (web/), the shared stage code (core/) to the browser,
 // the benchmark results, and the API. Lyzr agents are used when LYZR_API_KEY and LYZR_AGENT_IDS are set.
 // Run: node server.mjs   (PORT defaults to 8080)
-import http from "node:http"; import fs from "node:fs"; import path from "node:path";
+import http from "node:http"; import zlib from "node:zlib";
+import fs from "node:fs"; import path from "node:path";
 import { showcase, SHOWCASE } from "./core/fixtures.mjs";
 import { runCase, lenderFilePdf } from "./core/pipeline.mjs";
 import { followCase } from "./core/journey.mjs";
@@ -41,6 +42,7 @@ const server = http.createServer(async (req, res) => {
       if (!fs.existsSync(f) && !path.extname(f)) f += ".html";
       if (!fs.existsSync(f)) continue;
       res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": /\.(woff2|webp|png|jpg)$/.test(f) ? "public, max-age=86400" : "no-cache" });
+      if (/\.(js|css|html|svg|json|webmanifest)$/.test(f) && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) { res.setHeader("content-encoding", "gzip"); res.setHeader("vary", "accept-encoding"); return fs.createReadStream(f).pipe(zlib.createGzip()).pipe(res); }
       return fs.createReadStream(f).pipe(res);
     }
     json(res, 404, { error: "not found" });

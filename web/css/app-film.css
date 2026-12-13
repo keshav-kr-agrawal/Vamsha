@@ -1,0 +1,45 @@
+/* Dashboard in the film's language: paper, ink borders, offset shadows, stamps. Loaded after app.css and film.css. */
+body.app { background: var(--paper); color: var(--ink); }
+.bar { background: var(--paper); border-bottom: 4px solid var(--ink); backdrop-filter: none; }
+.bar__case select { font-family: var(--display); background: var(--card); border: 3px solid var(--ink); border-radius: 10px; padding: .45em 2em .45em .7em; box-shadow: 4px 4px 0 var(--ink); }
+.bar__clock b { font-family: var(--display); font-weight: 400; }
+.bar__clock.is-done b { color: var(--green); }
+.strip { position: relative; height: clamp(150px, 20vw, 230px); border-bottom: 4px solid var(--ink); background: linear-gradient(var(--sky), #eaf5f3 70%, #cfe4bf); overflow: hidden; }
+.strip canvas { width: 100%; height: 100%; display: block; }
+.strip__t { position: absolute; left: var(--m); bottom: .9em; margin: 0; padding: .4em .9em; background: var(--card); border: 3px solid var(--ink); border-radius: 10px; box-shadow: 4px 4px 0 var(--ink); font-family: var(--display); font-size: .8em; }
+.synthetic { background: var(--marigold, #e9a71b); color: var(--ink); border-bottom: 4px solid var(--ink); font-family: var(--display); }
+.synthetic span { color: var(--ink); }
+.desk { gap: 1.4em; padding: 1.6em var(--m) 3em; background: var(--paper); }
+.col { background: var(--card); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 8px 8px 0 var(--ink); padding: 1.4em 1.4em 2em; }
+.col:last-child { border: 4px solid var(--ink); }
+.col__h { font-family: var(--display); font-size: 1.7em; font-weight: 400; letter-spacing: 0; }
+.tab { font-family: var(--display); border: 3px solid var(--ink); box-shadow: none; background: var(--card); }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.tab.is-missing { border-color: var(--red-600); color: var(--red-600); }
+.btn { font-family: var(--display); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); border-radius: 12px; background: var(--card); }
+.btn:hover { background: var(--ochre-500); color: var(--ink); transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
+.btn--solid { background: var(--green); color: var(--card); } .btn--solid:hover { background: var(--violet-700); color: var(--card); }
+.btn.is-live { background: var(--red-600); color: var(--card); }
+.q { background: var(--ink); border-radius: 14px; color: var(--card); box-shadow: 6px 6px 0 var(--green); }
+.q__en { color: var(--sky); } .q__heard { color: var(--ochre-500); }
+.q .btn { background: var(--card); color: var(--ink); border-color: var(--ink); box-shadow: 4px 4px 0 var(--ochre-500); } .q .btn--solid { background: var(--ochre-500); color: var(--ink); }
+.transcript li { background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; }
+.heir, .spoken { background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; }
+.block { border-top: 3px solid var(--ink); }
+.block__h { font-family: var(--display); font-weight: 400; }
+.checks .check:hover, .checks .check.is-on { background: var(--green-l); }
+.range { background: var(--paper); border: 3px solid var(--ink); border-radius: 10px; } .range__band { background: var(--ochre-500); border-radius: 6px; }
+.heir__toggle button { font-family: var(--display); border: 2px solid var(--ink); box-shadow: none; }
+.heir__toggle button[aria-pressed="true"].yes { background: var(--green); color: var(--card); }
+.jury, .stdialog { border: 4px solid var(--ink); border-radius: 16px; box-shadow: 8px 8px 0 var(--ink); background: var(--card); color: var(--ink); }
+.stdialog .btn { color: var(--ink); }
+.stdialog__head h2, .jury h2 { font-family: var(--display); font-weight: 400; }
+.verdict__stamp { transform: rotate(-4deg); animation: land .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes land { from { transform: rotate(-14deg) scale(2.2); opacity: 0; } to { transform: rotate(-4deg) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .verdict__stamp { animation: none; } }
+@media (max-width: 1000px) { .col { box-shadow: 5px 5px 0 var(--ink); } .desk { padding-inline: var(--m); } }
+
+.bar__case select { width: min(26em, 44vw); text-overflow: ellipsis; }
+.nav__logo { font-family: var(--display); font-size: 1.25em; }
+.nav__logo svg { width: 2.2em; color: var(--green); }
+.strip__t { left: auto; right: var(--m); }

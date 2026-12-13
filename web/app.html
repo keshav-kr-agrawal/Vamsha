@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vamsha · open a case</title>
 <meta name="description" content="Open a synthetic land-record case: Vamsha reads the RTC with citations, interviews the family in Kannada, verifies every share in code and builds a lender-ready file.">
-<meta name="theme-color" content="#13291d">
+<meta name="theme-color" content="#F7F1E1">
 <link rel="icon" href="img/mark.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/film.css">
+<link rel="stylesheet" href="css/app-film.css">
 <script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.insertAdjacentHTML("afterbegin",'<div style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#F3F7F2;color:#13291D;font:18px/1.5 system-ui;padding:2em;text-align:center"><div><h1 style="font-size:28px;margin:0 0 .5em">Vamsha needs a small local server</h1><p>Browsers block this page\'s code when it is opened as a file. In the project folder run <b>npm start</b>, then open <b>http://localhost:8080</b>.</p></div></div>')});</script>
 </head>
 <body class="app">
@@ -20,6 +22,7 @@
   <div class="bar__clock" aria-live="off"><span class="caps muted">This sitting</span><b id="clock">0:00.0</b><span class="caps muted" id="machine"></span></div>
   <div class="bar__btns"><button class="pill pill--ghost" id="juryBtn" aria-expanded="false"><span class="pill__stone"></span>For the jury</button><button class="pill" id="stBtn"><span class="pill__stone"></span>Check every stage</button></div>
 </header>
+<section class="strip" aria-label="The people in this case"><canvas id="stripCv" aria-hidden="true"></canvas><p class="strip__t caps" id="stripT">Waiting for the family</p></section>
 <p class="synthetic caps">Synthetic records for the demo. No real person’s land. Offices, lender and co-heir replies are simulated. <span id="runtime"></span></p>
 
 <aside class="jury" id="jury" hidden>
@@ -71,5 +74,6 @@
 </dialog>
 
 <script type="module" src="js/app.js"></script>
+<script type="module">import { startStrip } from "./js/world/strip.js"; try { if (!startStrip(document.getElementById("stripCv"), document.getElementById("stripT"))) document.querySelector(".strip").hidden = true; } catch { document.querySelector(".strip").hidden = true; }</script>
 </body>
 </html>
