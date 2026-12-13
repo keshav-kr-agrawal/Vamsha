@@ -17,6 +17,9 @@ export const E = {
   ramp: bez(0.86, 0, 0.07, 1), hard: bez(0.95, 0, 0.05, 1), out: bez(0.16, 1, 0.3, 1), outBack: bez(0.34, 1.56, 0.64, 1),
   in: bez(0.7, 0, 0.84, 0), io: bez(0.45, 0, 0.55, 1), soft: bez(0.33, 0, 0.2, 1), lin: (x) => clamp(x),
   o3: (x) => 1 - Math.pow(1 - clamp(x), 3), o5: (x) => 1 - Math.pow(1 - clamp(x), 5),
+  pop: bez(0.34, 1.22, 0.64, 1), // arrivals: a small, soft overshoot
+  // camera travel: soft in-out with a linear share so a shot cuts in already moving and never stops dead
+  cam: (x) => { x = clamp(x); const s = x * x * (3 - 2 * x); return 0.72 * s + 0.28 * x; },
 };
 // eased progress inside a window
 export const ew = (t, a, b, ease = E.out) => ease(prog(t, a, b));

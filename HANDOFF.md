@@ -85,3 +85,7 @@ After deploying, paste the live link into `submission/README.md` (first table), 
 - Palette and type come from the film: see `web/css/tokens.css`. `server.mjs` now gzips text assets.
 - Still to do: a tree-shaken three.js bundle (the vendored build is the whole library, 748 KB), poster fallbacks, a phone pass on the story.
 - The film itself lives in the gitignored `studio/` (third-party engine, licence unchecked): do not publish its code.
+
+## 13 Dec 2026: pitch film re-directed (Ricks Clips grammar)
+- `film/js/shots.js` rewritten: 58 shots (avg 2.9 s), one eased move per shot, 3 whips, 9 short dissolves, no flashes/shake (one settle on REFUSED). Rules in `film/DIRECTION.md`.
+- `film/js/captions.js`: calm phrase captions in a lower-third pill. `film/js/main.js`: dissolve + soft whip transitions, handheld breath. `film/js/world/chars.js`: elbows, tapered limbs, slower acting. `film.js` rebuilt. `audio.js` untouched.

@@ -85,8 +85,14 @@ export function stampMark(g, label, cx, cy, { color = C.red, rot = -0.14, sc = 1
     g.fillStyle = "rgba(255,251,240,.55)"; for (let i = 0; i < 70; i++) { g.beginPath(); g.arc((hash(i, seed) - 0.5) * w, (hash(i, seed + 1) - 0.5) * H, 1 + hash(i, seed + 2) * 4, 0, 7); g.fill(); }
   }, alpha);
 }
-/** landing curve for a stamp at time a: scale from big (towards camera) to 1, with squash */
-export function stampAnim(t, a, dur = 0.16) { const u = clamp((t - a) / dur); if (t < a) return { sc: 0, on: false }; const sc = u < 1 ? logz(5, E.in(u) * 0.2 + u * 0.8) : 1 + 0.06 * Math.exp(-(t - a - dur) * 14) * Math.cos((t - a - dur) * 40); return { sc, on: true, landed: u >= 1, k: clamp((t - a - dur) / 0.5) }; }
+/** soft landing for a stamp that touches paper at time a: it comes down from 1.3x over 0.24 s (accelerating, fading
+ *  in), then settles with one small damped give. Returns {sc, alpha, on, landed, k}. */
+export function stampAnim(t, a, dur = 0.24) {
+  const t0 = a - dur; if (t < t0) return { sc: 0, alpha: 0, on: false, landed: false, k: 0 };
+  const u = clamp((t - t0) / dur), d = t - a;
+  const sc = u < 1 ? lerp(1.3, 1, E.in(u)) : 1 + 0.03 * Math.exp(-d * 8) * Math.sin(d * 18 + 0.4);
+  return { sc, alpha: u < 1 ? 0.2 + 0.8 * E.out(u) : 1, on: true, landed: u >= 1, k: clamp(d / 0.5) };
+}
 /** the stamp tool itself coming down at the camera (POV): wooden handle + rubber base */
 export function stampTool(g, cx, cy, sc, color = C.red, label = "") {
   withT(g, cx, cy, 0, sc, () => {

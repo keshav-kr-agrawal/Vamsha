@@ -1,8 +1,8 @@
 // The player. The voice <audio> element is the clock: every frame is render(audio.currentTime).
 // ?t=SECONDS renders one still (no audio), ?gl=off forces the illustrated fallback.
-import { TL, clamp, prog, E } from "./core.js";
+import { TL, clamp, prog, E, noise1 } from "./core.js";
 import { SHOTS, LAYERS, CUES, shotAt, shakeAt, loadImages } from "./shots.js";
-import { C, W0, H0, paperBG, speedLines, flash, tag, withT, ambient } from "./g2d.js";
+import { C, W0, H0, paperBG, tag, withT } from "./g2d.js";
 import { drawCaptions } from "./captions.js";
 import { Sound } from "./audio.js";
 import { paintFallback } from "./fallback.js";
@@ -29,49 +29,59 @@ function layout() {
   if (gl) gl.setSize(stageW, stageH, Math.min(glPR, (W0 * 1.0) / stageW));
 }
 
-function shotTransition(t, i) {
-  // incoming transition of shot i (and the tail of the previous shot)
-  const s = SHOTS[i], n = SHOTS[i + 1]; let whip = 0, fl = 0, dir = 1;
-  if (s.tin === "whip") whip = Math.max(whip, 1 - clamp((t - s.a) / 0.16));
-  if (n && n.tin === "whip") whip = Math.max(whip, clamp((t - (n.a - 0.12)) / 0.12));
-  if (s.tin === "flash") fl = 1 - clamp((t - s.a) / 0.09);
-  dir = i % 2 ? 1 : -1; return { whip, fl, dir };
+// Transitions: hard cuts by default; "dis" is a short cross-dissolve (0.22 s) at a change of place or time;
+// "whip" (at most a few per film) is a quick eased blur + slide that carries a scene change. No flashes, no shake
+// except one small settle the shots ask for (shakeAt), and a slow handheld breath on the camera.
+const DIS = 0.22, WHIP_IN = 0.2, WHIP_OUT = 0.14;
+let snap = null, snapG = null;
+function transitionAt(t, i) {
+  const s = SHOTS[i], n = SHOTS[i + 1]; let whip = 0, dir = i % 2 ? 1 : -1;
+  if (s.tin === "whip") whip = Math.max(whip, 1 - E.out(clamp((t - s.a) / WHIP_IN)));
+  if (n && n.tin === "whip") { whip = Math.max(whip, E.in(clamp((t - (n.a - WHIP_OUT)) / WHIP_OUT))); dir = (i + 1) % 2 ? 1 : -1; }
+  const dis = s.tin === "dis" && i > 0 ? 1 - clamp((t - s.a) / DIS) : 0;
+  return { whip, dir, dis };
+}
+// paint one shot's picture (3D or painted background, then its 2D layer) for time t into g; returns the spec
+function paintShot(g, i, t, toSnap) {
+  const s = SHOTS[i], lt = t - s.a, u = clamp(lt / Math.max(0.01, s.b - s.a));
+  let spec = null;
+  try { spec = s.gl ? s.gl(t, lt, u) : null; } catch (e) { report(e); }
+  if (spec && gl) {
+    try { gl.render(spec, t); } catch (e) { report(e); }
+    if (toSnap) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(glc, 0, 0, g.canvas.width, g.canvas.height); g.restore(); }
+    else { glc.style.visibility = "visible"; const blur = spec.blur || 0; glc.style.filter = blur > 0.2 ? `blur(${(blur * stageW / 1920).toFixed(2)}px)` : "none"; }
+  } else {
+    if (!toSnap) glc.style.visibility = "hidden";
+    try { if (spec) paintFallback(g, spec, t); else { if (s.bg) s.bg(g, t, lt, u); else paperBG(g); } } catch (e) { report(e); }
+  }
+  try { if (s.fg) s.fg(g, t, lt, u); } catch (e) { report(e); }
+  return spec;
 }
 
 export function render(t) {
   t = clamp(t, 0, DUR);
-  const i = shotAt(t), s = SHOTS[i], lt = t - s.a, u = clamp(lt / Math.max(0.01, s.b - s.a));
-  const tr = shotTransition(t, i);
-  let spec = null;
-  try { spec = s.gl ? s.gl(t, lt, u) : null; } catch (e) { report(e); }
+  const i = shotAt(t), s = SHOTS[i], lt = t - s.a;
+  const tr = transitionAt(t, i);
   const sx = fxc.width / W0;
-  fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, fxc.width, fxc.height); fx.setTransform(sx, 0, 0, sx, 0, 0);
-  if (spec && gl) {
-    glc.style.visibility = "visible";
-    try { gl.render(spec, t); } catch (e) { report(e); }
-    const blur = Math.max(spec.blur || 0, tr.whip * 9); glc.style.filter = blur > 0.2 ? `blur(${(blur * stageW / 1920).toFixed(2)}px)` : "none";
-  } else {
-    glc.style.visibility = "hidden";
-    try { if (spec) paintFallback(fx, spec, t); else { if (s.bg) s.bg(fx, t, lt, u); else paperBG(fx); if (s.amb !== false && q.get("amb") !== "off") ambient(fx, t, i * 7 + 3); } } catch (e) { report(e); }
+  // a dissolve: paint the outgoing shot at the same instant into a snapshot first (it also drives the GL canvas)
+  if (tr.dis > 0) {
+    if (!snap || snap.width !== fxc.width || snap.height !== fxc.height) { snap = document.createElement("canvas"); snap.width = fxc.width; snap.height = fxc.height; snapG = snap.getContext("2d"); }
+    snapG.setTransform(1, 0, 0, 1, 0, 0); snapG.clearRect(0, 0, snap.width, snap.height); snapG.setTransform(sx, 0, 0, sx, 0, 0);
+    paintShot(snapG, i - 1, t, true);
   }
-  // in-shot camera cuts: a new framing (focus point, zoom, roll) on a word stamp, drifting until the next one
-  let cut = null; if (s.cuts) for (let k = 0; k < s.cuts.length; k++) if (t >= s.cuts[k][0]) cut = [s.cuts[k], s.cuts[k + 1] ? s.cuts[k + 1][0] : s.b];
-  try {
-    if (cut) { const [[c0, fxp, fyp, z, r = 0], c1] = cut, cu = clamp((t - c0) / Math.max(0.1, c1 - c0)), zz = z * (1 + 0.06 * cu); fx.save(); fx.translate(960, 540); fx.rotate(r + cu * 0.01); fx.scale(zz, zz); fx.translate(-fxp - cu * 20, -fyp); }
-    if (s.fg) s.fg(fx, t, lt, u);
-    if (cut) fx.restore();
-  } catch (e) { report(e); }
+  fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, fxc.width, fxc.height); fx.setTransform(sx, 0, 0, sx, 0, 0);
+  paintShot(fx, i, t, false);
   for (const L of LAYERS) if (t >= L.a && t < L.b) try { L.draw(fx, t); } catch (e) { report(e); }
-  speedLines(fx, tr.whip, { dir: tr.dir, seed: i * 3 + 1, color: "rgba(255,251,240,.9)" });
-  speedLines(fx, tr.whip * 0.8, { dir: tr.dir, seed: i * 3 + 2, color: C.ink, n: 26 });
-  flash(fx, tr.fl, C.card);
-  // camera shake on impacts + whip shove, outside the canvases
-  const sh = shakeAt(t), k = stageW / 1920, wx = tr.whip * tr.dir * 70;
-  camEl.style.transform = `translate(${((sh.x + wx) * k).toFixed(2)}px, ${(sh.y * k).toFixed(2)}px) rotate(${sh.r.toFixed(3)}deg) scale(${(1.03 + Math.abs(sh.x) * 0.0008).toFixed(4)})`;
+  if (tr.dis > 0) { fx.save(); fx.setTransform(1, 0, 0, 1, 0, 0); fx.globalAlpha = E.io(tr.dis); fx.drawImage(snap, 0, 0); fx.restore(); }
+  // camera body: whip slide + blur, the one settle, and a slow handheld breath
+  const sh = shakeAt(t), k = stageW / 1920, wx = tr.whip * tr.dir * 90;
+  const bx = noise1(t * 0.35, 11) * 3.5, by = noise1(t * 0.3, 12) * 2.5, br = noise1(t * 0.25, 13) * 0.06;
+  camEl.style.transform = `translate(${((sh.x + wx + bx) * k).toFixed(2)}px, ${((sh.y + by) * k).toFixed(2)}px) rotate(${(sh.r + br).toFixed(3)}deg) scale(1.02)`;
+  camEl.style.filter = tr.whip > 0.02 ? `blur(${(tr.whip * 7 * k).toFixed(2)}px)` : "none";
   // steady HUD: captions and honesty tags
   const hx = hudc.width / W0; hud.setTransform(1, 0, 0, 1, 0, 0); hud.clearRect(0, 0, hudc.width, hudc.height); hud.setTransform(hx, 0, 0, hx, 0, 0);
   try {
-    if (s.sim) { const ka = E.outBack(clamp(lt / 0.25)); withT(hud, 1880, 40, 0, 1, () => tag(hud, s.sim, 0, 0, { size: 22, fill: C.violet, align: "right" }), ka); }
+    if (s.sim) { const ka = E.out(clamp(lt / 0.4)); withT(hud, 1880, 36, 0, 1, () => tag(hud, s.sim, 0, 0, { size: 20, fill: C.violet, align: "right" }), ka); }
     drawCaptions(hud, t, s.cap === false ? false : s.cap === "top" ? "top" : "low");
   } catch (e) { report(e); }
   return i;
@@ -113,7 +123,7 @@ async function boot() {
   layout(); addEventListener("resize", () => { layout(); lastT = -1; });
   window.film = { duration: DUR, seek, render: (t) => { render(t); return t; }, play, pause, get time() { return audio.currentTime; }, get soundReady() { return sound.ready; }, get playing() { return playing; }, gl: !!gl };
   if (staticT !== null) { render(staticT); document.documentElement.dataset.ready = "1"; return; }
-  render(1.75); ui(0); // poster: the count locked over the houses; play starts from 0
+  render(2.4); ui(0); // poster: the count locked over the houses; play starts from 0
   $("bigplay").onclick = play; $("bplay").onclick = () => (playing ? pause() : play());
   $("brestart").onclick = () => { seek(0); if (!playing) play(); };
   const sc = $("scrub"); sc.max = DUR.toFixed(2);

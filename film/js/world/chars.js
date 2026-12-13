@@ -32,6 +32,7 @@ function faceTex(expr) {
 }
 const faces = {}; const face = (e) => faces[e] || (faces[e] = faceTex(e));
 const S = Math.sin;
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), E3 = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 
 export function makeChar(id, { scale = 1 } = {}) {
   const c = CAST[id], root = new THREE.Group(), saree = c.kind === "saree";
@@ -41,14 +42,24 @@ export function makeChar(id, { scale = 1 } = {}) {
   const skirtTex = canvasTex(128, 64, (g, W, H) => { g.fillStyle = c.lower; g.fillRect(0, 0, W, H); if (saree) { g.fillStyle = "#e9a71b"; g.fillRect(0, H - 14, W, 14); for (let x = 8; x < W; x += 24) { g.fillStyle = "#c8321e"; g.beginPath(); g.moveTo(x, H - 12); g.lineTo(x + 8, H - 7); g.lineTo(x, H - 2); g.lineTo(x - 8, H - 7); g.fill(); } } else { g.strokeStyle = "rgba(40,30,30,.35)"; g.lineWidth = 3; for (let x = 6; x < W; x += 12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 3, H); g.stroke(); } if (c.sash || c.towel) { g.fillStyle = "#c8321e"; g.fillRect(0, H - 8, W, 8); } } });
   body.add(part("box", [0.54, 0.3, 0.34], c.lower, { pos: [0, 0.58, 0], mat: toon("#ffffff", { map: skirtTex }) }));
   if (saree) body.add(part("box", [0.6, 0.12, 0.38], c.lower, { pos: [0, 0.44, 0], mat: toon("#ffffff", { map: skirtTex }) }));
-  const limb = (x, y, len) => { const p = new THREE.Group(); p.position.set(x, y, 0); p.add(part("cyl", [0.075, len, 0.075], LIMB, { pos: [0, -len / 2, 0], ink: 0.022 })); body.add(p); return p; };
-  const armL = limb(-0.31, 1.22, 0.55), armR = limb(0.31, 1.22, 0.55), legL = limb(-0.13, 0.46, 0.46), legR = limb(0.13, 0.46, 0.46);
-  [legL, legR].forEach((l) => l.add(part("box", [0.17, 0.07, 0.26], "#6b4630", { pos: [0, -0.47, 0.05], ink: 0.02 })));
-  [armL, armR].forEach((a) => a.add(part("sph", [0.11, 0.11, 0.11], LIMB, { pos: [0, -0.56, 0], ink: 0.02 })));
+  // tapered limbs; arms have an elbow so poses bend instead of swinging stiff sticks
+  const taper = (top, bot, len, color, w) => { const g = new THREE.Group(), geo = new THREE.CylinderGeometry(top, bot, len, 12); geo.translate(0, -len / 2, 0); g.add(new THREE.Mesh(geo, toon(color))); const hull = new THREE.Mesh(geo, part("cyl", [1, 1, 1], color, { ink: w }).children[1].material); g.add(hull); return g; };
+  const leg = (x) => { const p = new THREE.Group(); p.position.set(x, 0.46, 0); p.add(taper(0.042, 0.034, 0.46, LIMB, 0.022)); p.add(part("box", [0.17, 0.07, 0.26], "#6b4630", { pos: [0, -0.47, 0.05], ink: 0.02 })); body.add(p); return p; };
+  const arm = (x) => {
+    const sh = new THREE.Group(); sh.position.set(x, 1.2, 0); body.add(sh);
+    sh.add(part("sph", [0.1, 0.1, 0.1], c.body, { ink: 0.02 })); // shoulder cap in the shirt colour
+    sh.add(taper(0.04, 0.036, 0.29, LIMB, 0.022));
+    const el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
+    el.add(taper(0.036, 0.03, 0.27, LIMB, 0.022));
+    el.add(part("sph", [0.115, 0.115, 0.115], LIMB, { pos: [0, -0.29, 0], ink: 0.02 }));
+    sh.userData.el = el; return sh;
+  };
+  const armL = arm(-0.31), armR = arm(0.31), legL = leg(-0.13), legR = leg(0.13);
+  const elL = armL.userData.el, elR = armR.userData.el;
   // held props on the right hand
-  const phone = part("box", [0.1, 0.18, 0.025], "#241726", { pos: [0, -0.6, 0.06], ink: 0.012 }); phone.add(part("box", [0.08, 0.15, 0.01], "#cfe8f3", { pos: [0, 0, 0.016], ink: 0 })); armR.add(phone);
-  const paper = part("box", [0.32, 0.42, 0.01], "#fffbf0", { pos: [0, -0.62, 0.1], rot: [0.3, 0, 0], ink: 0.012 }); armR.add(paper);
-  const file = part("box", [0.36, 0.46, 0.05], "#e9a71b", { pos: [0, -0.62, 0.1], rot: [0.2, 0, 0], ink: 0.014 }); armR.add(file);
+  const phone = part("box", [0.1, 0.18, 0.025], "#241726", { pos: [0, -0.32, 0.06], ink: 0.012 }); phone.add(part("box", [0.08, 0.15, 0.01], "#cfe8f3", { pos: [0, 0, 0.016], ink: 0 })); elR.add(phone);
+  const paper = part("box", [0.32, 0.42, 0.01], "#fffbf0", { pos: [0, -0.34, 0.1], rot: [0.3, 0, 0], ink: 0.012 }); elR.add(paper);
+  const file = part("box", [0.36, 0.46, 0.05], "#e9a71b", { pos: [0, -0.34, 0.1], rot: [0.2, 0, 0], ink: 0.014 }); elR.add(file);
   const head = new THREE.Group(); head.position.y = 1.62; body.add(head);
   head.add(part("sph", [0.62, 0.6, 0.6], SKIN, { ink: 0.035 }));
   head.add(part("sph", [0.66, 0.5, 0.64], c.hair, { pos: [0, 0.08, -0.04], ink: 0.03 }));
@@ -68,32 +79,36 @@ export function makeChar(id, { scale = 1 } = {}) {
   root.userData = {
     /** t: seconds (absolute), act: pose name, expr: face, k: 0..1 progress for one-shot gestures, hold: phone|paper|file */
     pose(t, act = "idle", expr = "neutral", k = 0, hold = null) {
-      const walk = act === "walk" || act === "run", sp = act === "run" ? 11 : 7.5, sw = walk ? S(t * sp) : 0, amp = act === "run" ? 1.0 : 0.7;
-      legL.rotation.set(sw * amp, 0, 0); legR.rotation.set(-sw * amp, 0, 0); armL.rotation.set(-sw * 0.6, 0, 0.08); armR.rotation.set(sw * 0.6, 0, -0.08);
-      body.position.set(0, walk ? Math.abs(S(t * sp)) * (act === "run" ? 0.09 : 0.05) : S(t * 1.8) * 0.012, 0);
-      body.rotation.set(act === "run" ? 0.18 : 0, 0, 0); head.rotation.set(0, 0, 0);
-      let e = expr;
-      if (act === "talk") { e = S(t * 13) > 0.1 ? "talk" : expr; armR.rotation.x = -0.9 + S(t * 5) * 0.35; armR.rotation.z = -0.5; armL.rotation.x = -0.3 + S(t * 4 + 1) * 0.2; head.rotation.z = S(t * 3) * 0.05; head.rotation.x = S(t * 6) * 0.04; }
-      else if (act === "think") { armR.rotation.set(-2.2, 0, -0.3); head.rotation.z = 0.08; head.rotation.x = -0.05; }
-      else if (act === "slump") { body.rotation.x = 0.16; head.rotation.x = 0.25; armL.rotation.z = 0.02; armR.rotation.z = -0.02; }
-      else if (act === "cheer") { armL.rotation.set(-2.8 + S(t * 8) * 0.2, 0, 0.3); armR.rotation.set(-2.8 - S(t * 8) * 0.2, 0, -0.3); body.position.y = Math.abs(S(t * 6)) * 0.12; e = "happy"; }
-      else if (act === "point") { armR.rotation.set(-1.55, 0, -0.15); head.rotation.y = 0.1; }
-      else if (act === "shrug") { const q = 0.5 + 0.5 * S(t * 4); armL.rotation.set(-0.4, 0, 0.6 + q * 0.3); armR.rotation.set(-0.4, 0, -0.6 - q * 0.3); body.position.y += 0.02 * q; head.rotation.z = 0.1 * q; }
-      else if (act === "present") { armR.rotation.set(-1.2, 0, -0.9); armL.rotation.set(-0.5, 0, 0.3); }
-      else if (act === "slide") { armR.rotation.set(-1.35, 0, 0.1); armL.rotation.set(-1.35, 0, -0.1); body.rotation.x = 0.1; }
-      else if (act === "phone") { armR.rotation.set(-1.35, 0, -0.42); armL.rotation.set(-1.2, 0, 0.35); head.rotation.x = 0.22; e = expr; }
-      else if (act === "call") { armR.rotation.set(-2.45, 0, -0.08); head.rotation.z = -0.08; e = S(t * 11) > 0.2 ? "talk" : expr; }
-      else if (act === "voice") { armR.rotation.set(-1.95, 0, -0.38); armL.rotation.set(-0.3, 0, 0.1); e = S(t * 12) > 0.1 ? "talk" : expr; head.rotation.x = 0.08; }
-      else if (act === "stamp") { const up = k < 0.6 ? k / 0.6 : 1 - (k - 0.6) / 0.4; armR.rotation.set(-0.6 - up * 2.2, 0, -0.1); }
-      else if (act === "headshake") { head.rotation.y = S(t * 9) * 0.35; armL.rotation.z = 0.2; armR.rotation.z = -0.2; }
-      else if (act === "nod") { head.rotation.x = S(t * 8) * 0.18; }
-      else if (act === "wave") { armR.rotation.set(-2.6, 0, -0.4 + S(t * 10) * 0.4); }
-      else if (act === "sit") { body.position.y = -0.42; legL.rotation.x = legR.rotation.x = -1.5; armL.rotation.x = armR.rotation.x = -0.5; }
-      else if (act === "sitslump") { body.position.y = -0.42; legL.rotation.x = legR.rotation.x = -1.5; body.rotation.x = 0.22; head.rotation.x = 0.3; armL.rotation.x = armR.rotation.x = -0.7; }
-      else if (act === "sittalk") { body.position.y = -0.42; legL.rotation.x = legR.rotation.x = -1.5; e = S(t * 13) > 0.1 ? "talk" : expr; armR.rotation.set(-1.0 + S(t * 5) * 0.4, 0, -0.5); armL.rotation.x = -0.5; head.rotation.z = S(t * 3) * 0.05; }
-      else if (act === "sitphone") { body.position.y = -0.42; legL.rotation.x = legR.rotation.x = -1.5; armR.rotation.set(-1.5, 0, 0.3); armL.rotation.set(-1.3, 0, -0.3); head.rotation.x = 0.25; }
-      else if (act === "walkpaper") { armR.rotation.set(-1.25 + S(t * sp) * 0.05, 0, 0.1); }
-      if (act === "walkpaper") { const s2 = S(t * 7.5); legL.rotation.x = s2 * 0.7; legR.rotation.x = -s2 * 0.7; body.position.y = Math.abs(s2) * 0.05; armL.rotation.x = -s2 * 0.5; }
+      // all motion is slow and readable: walk 1.1 steps/s per leg, gestures ~0.4 Hz, a gentle breath when still
+      const walk = act === "walk" || act === "run" || act === "walkpaper", sp = act === "run" ? 9 : 6.2, sw = walk ? S(t * sp) : 0, amp = act === "run" ? 0.8 : 0.5;
+      legL.rotation.set(sw * amp, 0, 0); legR.rotation.set(-sw * amp, 0, 0);
+      armL.rotation.set(-sw * 0.45 + 0.04, 0, -0.1); armR.rotation.set(sw * 0.45 + 0.04, 0, 0.1);
+      elL.rotation.set(-0.25 - Math.max(0, -sw) * 0.35, 0, 0); elR.rotation.set(-0.25 - Math.max(0, sw) * 0.35, 0, 0);
+      const breath = S(t * 1.6) * 0.012;
+      body.position.set(0, walk ? Math.abs(S(t * sp)) * 0.035 : breath, 0);
+      body.rotation.set(act === "run" ? 0.14 : walk ? 0.04 : 0, 0, walk ? S(t * sp) * 0.025 : 0); head.rotation.set(0, 0, 0);
+      let e = expr; const talkMouth = () => (S(t * 10) > 0.15 ? "talk" : expr);
+      if (act === "talk") { e = talkMouth(); armR.rotation.set(-0.55 + S(t * 2.4) * 0.15, 0, 0.25); elR.rotation.x = -1.2 + S(t * 2.4 + 0.6) * 0.25; armL.rotation.set(-0.2, 0, -0.12); elL.rotation.x = -0.5; head.rotation.set(S(t * 2.1) * 0.04, S(t * 1.3) * 0.08, S(t * 1.7) * 0.04); }
+      else if (act === "think") { armR.rotation.set(-0.5, 0, 0.15); elR.rotation.x = -2.2; armL.rotation.set(-0.35, 0, -0.1); elL.rotation.x = -1.3; head.rotation.set(-0.08, 0.15, 0.08); }
+      else if (act === "slump") { body.rotation.x = 0.12; head.rotation.x = 0.3; armL.rotation.set(0.05, 0, -0.04); armR.rotation.set(0.05, 0, 0.04); elL.rotation.x = elR.rotation.x = -0.1; }
+      else if (act === "cheer") { const b = S(t * 4); armL.rotation.set(-2.6 + b * 0.12, 0, -0.35); armR.rotation.set(-2.6 - b * 0.12, 0, 0.35); elL.rotation.x = elR.rotation.x = -0.35; body.position.y = Math.abs(S(t * 3.2)) * 0.07; e = "happy"; }
+      else if (act === "point") { armR.rotation.set(-1.45, 0, 0.1); elR.rotation.x = -0.1; armL.rotation.set(-0.15, 0, -0.1); head.rotation.y = 0.12; }
+      else if (act === "shrug") { const q = 0.5 + 0.5 * S(t * 2.2); armL.rotation.set(-0.3, 0, -0.45 - q * 0.2); armR.rotation.set(-0.3, 0, 0.45 + q * 0.2); elL.rotation.x = elR.rotation.x = -1.3; body.position.y += 0.015 * q; head.rotation.z = 0.08 * q; }
+      else if (act === "present") { armR.rotation.set(-0.7, 0, 0.55); elR.rotation.x = -0.9; armL.rotation.set(-0.3, 0, -0.1); elL.rotation.x = -0.6; head.rotation.z = -0.05; }
+      else if (act === "slide") { armR.rotation.set(-1.0, 0, -0.1); armL.rotation.set(-1.0, 0, 0.1); elL.rotation.x = elR.rotation.x = -0.5; body.rotation.x = 0.08; }
+      else if (act === "phone") { armR.rotation.set(-0.45, 0, 0.1); elR.rotation.x = -1.55; armL.rotation.set(-0.35, 0, -0.15); elL.rotation.x = -1.4; head.rotation.x = 0.26; }
+      else if (act === "call") { armR.rotation.set(-0.35, 0, 0.85); elR.rotation.x = -2.5; head.rotation.set(0.04, S(t * 1.2) * 0.06, -0.12); armL.rotation.set(-0.25, 0, -0.1); elL.rotation.x = -0.9; e = talkMouth(); }
+      else if (act === "voice") { armR.rotation.set(-0.6, 0, 0.3); elR.rotation.x = -1.9; armL.rotation.set(-0.1, 0, -0.1); elL.rotation.x = -0.5; e = talkMouth(); head.rotation.x = 0.1; }
+      else if (act === "stamp") { const up = k < 0.6 ? E3(k / 0.6) : 1 - E3((k - 0.6) / 0.4); armR.rotation.set(-0.5 - up * 1.3, 0, 0.1); elR.rotation.x = -0.6 - up * 1.0; }
+      else if (act === "headshake") { head.rotation.y = S(t * 5.5) * 0.26; armL.rotation.z = -0.15; armR.rotation.z = 0.15; }
+      else if (act === "nod") { head.rotation.x = 0.06 + S(t * 4.2) * 0.12; }
+      else if (act === "wave") { armR.rotation.set(-0.35, 0, 2.3); elR.rotation.set(0, 0, 0); elR.rotation.x = 0; elR.rotation.z = 0.5 + S(t * 6) * 0.45; head.rotation.z = -0.06; }
+      else if (act === "turnwave") { const w = clamp01(k); armR.rotation.set(-0.35 * w, 0, 0.1 + 2.2 * E3(w)); elR.rotation.z = (0.5 + S(t * 6) * 0.4) * w; e = w > 0.3 ? "happy" : expr; }
+      else if (act === "sit") { body.position.y = -0.42; legL.rotation.x = legR.rotation.x = -1.5; armL.rotation.x = armR.rotation.x = -0.35; elL.rotation.x = elR.rotation.x = -0.8; }
+      else if (act === "sitslump") { body.position.y = -0.42; legL.rotation.x = legR.rotation.x = -1.5; body.rotation.x = 0.18; head.rotation.x = 0.32; armL.rotation.x = armR.rotation.x = -0.5; elL.rotation.x = elR.rotation.x = -0.9; }
+      else if (act === "sittalk") { body.position.y = -0.42; legL.rotation.x = legR.rotation.x = -1.5; e = talkMouth(); armR.rotation.set(-0.5 + S(t * 2.3) * 0.15, 0, 0.3); elR.rotation.x = -1.3 + S(t * 2.3 + 0.7) * 0.25; armL.rotation.x = -0.35; elL.rotation.x = -0.9; head.rotation.set(S(t * 1.9) * 0.04, S(t * 1.1) * 0.08, S(t * 1.5) * 0.04); }
+      else if (act === "sitphone") { body.position.y = -0.42; legL.rotation.x = legR.rotation.x = -1.5; armR.rotation.set(-0.5, 0, -0.1); elR.rotation.x = -1.3; armL.rotation.set(-0.45, 0, 0.1); elL.rotation.x = -1.25; head.rotation.x = 0.28; }
+      else if (act === "walkpaper") { armR.rotation.set(-0.35, 0, 0.12); elR.rotation.x = -1.25; }
       phone.visible = hold === "phone"; paper.visible = hold === "paper"; file.visible = hold === "file";
       faceM.material.map = face(e);
     },
