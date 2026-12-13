@@ -1,0 +1,34 @@
+{
+  "generated": "2026-12-11T21:59:08.704Z",
+  "pass": true,
+  "results": [
+    {
+      "round": "kill -9 the worker mid-case",
+      "cases": 40,
+      "kills": 6,
+      "starts": 7,
+      "lost": 0,
+      "wrongVerdict": 0,
+      "flawedSentToLender": 0,
+      "readyNotSent": 0,
+      "duplicateDeliveries": 0,
+      "stagesRunTwice": 0,
+      "fallbackHops": 0,
+      "seconds": 4.6
+    },
+    {
+      "round": "reader and interviewer agents down",
+      "cases": 40,
+      "kills": 2,
+      "starts": 3,
+      "lost": 0,
+      "wrongVerdict": 0,
+      "flawedSentToLender": 0,
+      "readyNotSent": 0,
+      "duplicateDeliveries": 0,
+      "stagesRunTwice": 0,
+      "fallbackHops": 80,
+      "seconds": 4.3
+    }
+  ]
+}

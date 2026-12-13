@@ -1,0 +1,107 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vamsha · Form answers</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: oklch(97.5% 0.010 145); --paper-2: oklch(94.5% 0.016 145); --line: oklch(86% 0.025 145);
+    --moss-9: oklch(26% 0.045 152); --moss-7: oklch(38% 0.060 152); --moss-5: oklch(52% 0.070 152);
+    --moss-2: oklch(90% 0.035 150); --ochre-2: oklch(93% 0.040 85); --ochre-6: oklch(55% 0.100 78);
+    --text: oklch(24% 0.030 152); --muted: oklch(45% 0.030 152);
+  }
+  @page{ size:A4; margin:16mm 17mm 18mm }
+  *{ box-sizing:border-box; margin:0; padding:0 }
+  html,body{ color:var(--text) }
+  body{ font:10pt/1.5 "IBM Plex Sans", system-ui, sans-serif; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+  header{ border-bottom:2px solid var(--moss-7); padding-bottom:4mm; margin-bottom:5mm }
+  header .k{ font:500 7.8pt "IBM Plex Mono", monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--moss-5) }
+  header h1{ font:600 22pt/1.15 "Fraunces", serif; color:var(--moss-9); margin:1.5mm 0 1.5mm }
+  header p{ color:var(--muted); font-size:9.2pt }
+  .field{ margin-bottom:6mm; break-inside:auto }
+  .label{ display:flex; align-items:baseline; gap:3mm; margin-bottom:1.6mm; break-after:avoid }
+  .num{ font:500 8pt "IBM Plex Mono", monospace; color:var(--paper); background:var(--moss-7); border-radius:1mm; padding:.4mm 1.8mm }
+  .label b{ font:600 12pt "Fraunces", serif; color:var(--moss-9) }
+  .label span.req{ font:500 7.5pt "IBM Plex Mono", monospace; letter-spacing:.08em; color:var(--muted); text-transform:uppercase }
+  .answer{ background:#fff0; background:var(--paper-2); border:1px solid var(--line); border-left:3px solid var(--moss-7);
+           border-radius:1.5mm; padding:3.5mm 4.5mm; white-space:pre-wrap; font-size:9.8pt }
+  .answer.short{ font-weight:600; color:var(--moss-9); font-size:10.5pt }
+  .answer h4{ font:600 8.4pt "IBM Plex Mono", monospace; letter-spacing:.06em; color:var(--moss-7); margin:3mm 0 .6mm; break-after:avoid }
+  .answer h4:first-child{ margin-top:0 }
+  .note{ background:var(--ochre-2); border-radius:1.5mm; padding:3mm 4.5mm; font-size:9.2pt; margin-top:1.6mm }
+  .note b{ color:var(--ochre-6) }
+  .tip{ font-size:8.8pt; color:var(--muted); margin-top:1.4mm }
+</style>
+</head>
+<body>
+<header>
+  <div class="k">Tech4Bharat 2026 · HackCulture idea submission · closes 20 Nov, 11:59 PM IST</div>
+  <h1>Vamsha: what to put in each form field</h1>
+  <p>Copy each green box into the field with the same name, in this order. Everything is final: no placeholders, no figures left to check.</p>
+</header>
+
+<div class="field">
+  <div class="label"><span class="num">1</span><b>Theme</b><span class="req">required · dropdown</span></div>
+  <div class="answer short">Real Estate and Land</div>
+  <div class="tip">Our problem statement inside this theme is 1.2: Land records are too unclear to sell, inherit or borrow against (Agentic AI).</div>
+</div>
+
+<div class="field">
+  <div class="label"><span class="num">2</span><b>Project Title</b><span class="req">required</span></div>
+  <div class="answer short">Vamsha: an AI case worker that makes a family's land record clear, inheritable and bankable</div>
+</div>
+
+<div class="field">
+  <div class="label"><span class="num">3</span><b>Brief about your idea</b><span class="req">required</span></div>
+  <div class="answer">Problem statement 1.2 (Agentic AI). Many farming families still have their land recorded in the name of a parent or grandparent who died years ago, so they cannot inherit it cleanly, sell it fairly or borrow against it. Vamsha is a voice-first agent in Kannada: the family speaks the survey number or photographs the record, and Vamsha reads it, finds what is blocking it, maps the legal heirs with shares checked by code, prepares the correction case and the co-heirs' consent, follows the case until it is done, and produces a lender-ready file with a cautious value range. The family approves every step, and ownership decisions stay with the revenue authorities.</div>
+</div>
+
+<div class="field">
+  <div class="label"><span class="num">4</span><b>Detailed explanation of the idea</b><span class="req">required</span></div>
+  <div class="answer"><h4>THE PROBLEM</h4>For most farming families, land is the biggest asset they own, yet the record often still shows a parent or grandparent who died years ago because the land was never formally partitioned. The village accountant, the taluk office, the document writer and the lawyer each hold one piece of the picture, and families pay people to read their own records. Mutations stall on missing documents, co-heirs who moved away are hard to reach, and banks will not lend against land with an unclear title or no credible value. The family turns to moneylenders, and small disagreements become disputes that last for years.
+<h4>WHO IT IS FOR</h4>- The farming family: owns the land in practice but not on paper, often with limited literacy, speaking Kannada or mixed languages, on an entry-level Android phone.
+- Co-heirs who left the village, who need to be informed and asked for consent without travelling back.
+- Lenders (bank branches, NBFCs, cooperatives) who would lend against land if the file arrived complete and honest.
+<h4>WHAT VAMSHA DOES</h4>1. Gather: the family speaks the village and survey number, or photographs the RTC (Pahani), mutation extract, old deeds and death certificates. Where an official login, OTP or office visit is needed, a JanAI Cafe operator helps, with the family's consent.
+2. Read: it reads the Kannada record field by field (owners, extent, khata, liabilities, mutation history) and cites the exact line behind every statement it makes.
+3. Find the blockers: it compares names, extents and dates across all documents and explains the problems in plain speech, for example an owner on record who has died, a name spelt two ways, or two documents that disagree on the extent.
+4. Build the family tree: a short voice interview maps the legal heirs. Each heir's share is computed by a rules engine and checked to add up to the whole. The AI proposes and code verifies; nothing the checks reject ever reaches the family.
+5. Prepare the case: the right application (for example mutation by inheritance), the document checklist, fees, the office to visit and the expected time.
+6. Reach the co-heirs: with the family's approval it sends each co-heir a voice message in their language explaining their share and asking for consent. If anyone disagrees, it stops and points the family to mediation instead of pushing on.
+7. Follow the case for months: it remembers where the case stands, reminds the family before each step, reads a rejection notice if one comes back, finds what was missing and re-plans.
+8. Value the land carefully: a value range with a stated confidence, built from the published government guidance value, comparable transactions and land use, leaning low for borrowing so the family is never over-lent.
+9. Make it bankable: with consent, a lender-ready file with the title chain, open issues, encumbrances and the value range, shared only with the lender the family chooses.
+<h4>WHY IT IS AGENTIC</h4>It pursues one goal over months (a clean, bankable title), acts in outside systems (offices, co-heirs, lenders), keeps a memory of each case, recovers when an application bounces, and asks the family for approval before anything involving legal commitment, money or personal data.
+<h4>BOUNDARIES</h4>Ownership decisions stay with revenue authorities and courts; Vamsha prepares the case and never decides it. Every valuation is a range with a confidence. Data is used only with explicit consent and limited to the case. Government and bank systems without open interfaces are mocked in the prototype and clearly labelled.
+<h4>BUILT FOR RURAL CONDITIONS</h4>Voice-first in Kannada, then Hindi, Telugu and Tamil, including mixed speech, with every finding read aloud. Works on entry-level Android with patchy signal; cases save offline and sync later. An assisted path through JanAI Cafes for record fetching, logins and office visits.
+<h4>TECHNOLOGY</h4>- Lyzr AI agents for the case worker, document reader, co-heir outreach and lender-file steps, with human approval gates.
+- A vision-language model to read Kannada land records, scored field by field on real records.
+- Deterministic checks the agent cannot override: name matching across scripts and spellings, extent reconciliation, date logic and heir shares.
+- Indian-language speech in and out, and a lightweight offline-capable web app.
+<h4>WHAT WE WILL MEASURE</h4>- Accuracy reading real Kannada land records, field by field.
+- Blockers found by Vamsha compared with a document writer's review of the same files.
+- Time to a complete, lender-ready file, today versus with Vamsha.
+- Whether local bank and cooperative branch managers would accept the file.
+<h4>FIELD RESEARCH</h4>We will spend time in villages near Bengaluru with families whose land is still in a deceased person's name, and meet the village accountant, document writers and local bank and cooperative branch managers, using the brochure's questions to test our design before we build.
+<h4>BUSINESS MODEL</h4>- Lenders pay per complete, verified collateral file, because every incomplete file costs them staff time.
+- Families pay little or nothing: a small assisted-service fee at a JanAI Cafe, well below what agents charge today.
+- Document writers and Cafe operators become Vamsha operators and earn per case they help complete.
+<h4>SCALE AND IMPACT</h4>Land records are now largely digitised and parcels are getting unique IDs, yet families still cannot use their land. Vamsha starts with Karnataka's record formats; each new state is a new reading adapter on the same agent. Land that can be pledged gives families formal credit instead of moneylenders, document writers and Cafe operators get steady paid casework, and disputes are caught and mediated early, before they reach the courts.</div>
+  <div class="tip">If the field has a character limit, remove BUILT FOR RURAL CONDITIONS first, then BOUNDARIES; the brief already covers both.</div>
+</div>
+
+<div class="field">
+  <div class="label"><span class="num">5</span><b>Presentation Deck</b><span class="req">optional · file upload</span></div>
+  <div class="note"><b>Upload:</b> Vamsha-Tech4Bharat-2026.pdf (the 5-page idea deck, in the same folder as this sheet).</div>
+</div>
+
+<div class="field">
+  <div class="label"><span class="num">6</span><b>Additional supporting links</b><span class="req">optional</span></div>
+  <div class="answer">https://landrecords.karnataka.gov.in/
+https://eacpm.gov.in/wp-content/uploads/2026/04/Unlocking-property-rights-through-SVAMITVA-Fin-rev.pdf</div>
+  <div class="tip">Karnataka's official land-records portal, and the EAC-PM report on SVAMITVA showing clearer rural property records lead to loans.</div>
+</div>
+</body>
+</html>
+

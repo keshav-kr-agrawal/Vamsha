@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: vamsha
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: LYZR_API_KEY
+        sync: false
+      - key: LYZR_AGENT_IDS
+        sync: false

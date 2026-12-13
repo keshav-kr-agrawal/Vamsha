@@ -1,0 +1,17 @@
+{
+  "name": "vamsha",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vamsha: a voice-first Kannada case worker that turns a dead owner's land record into a verified heir tree and a lender-ready file.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "local": "node scripts/local.mjs",
+    "test": "node --test test/*.test.mjs",
+    "bench": "node bench/benchmark.mjs",
+    "chaos": "node scripts/chaos.mjs",
+    "selftest": "node scripts/selftest.mjs",
+    "build": "node scripts/build.mjs"
+  }
+}
