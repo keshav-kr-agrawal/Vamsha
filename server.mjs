@@ -41,8 +41,9 @@ const server = http.createServer(async (req, res) => {
       if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
       if (!fs.existsSync(f) && !path.extname(f)) f += ".html";
       if (!fs.existsSync(f)) continue;
-      res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": /\.(woff2|webp|png|jpg)$/.test(f) ? "public, max-age=86400" : "no-cache" });
-      if (/\.(js|css|html|svg|json|webmanifest)$/.test(f) && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) { res.setHeader("content-encoding", "gzip"); res.setHeader("vary", "accept-encoding"); return fs.createReadStream(f).pipe(zlib.createGzip()).pipe(res); }
+      const gz = /\.(js|css|html|svg|json|webmanifest)$/.test(f) && /\bgzip\b/.test(req.headers["accept-encoding"] || "");
+      res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": /\.(woff2|webp|png|jpg)$/.test(f) ? "public, max-age=86400" : "no-cache", ...(gz ? { "content-encoding": "gzip", vary: "accept-encoding" } : {}) });
+      if (gz) return fs.createReadStream(f).pipe(zlib.createGzip()).pipe(res);
       return fs.createReadStream(f).pipe(res);
     }
     json(res, 404, { error: "not found" });
