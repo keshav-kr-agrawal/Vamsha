@@ -5,3 +5,11 @@ dist/
 .next/
 __pycache__/
 .venv/
+
+# private, not for the public repo
+.claude/
+docs/ishaan-global-rules.md
+# round-1 duplicates copied from the old session folder
+/tech4bharat-*.md
+/vamsha-pdf/
+/vamsha-ppt/
