@@ -147,7 +147,7 @@ async function boot() {
   layout(); addEventListener("resize", () => { layout(); lastT = -1; });
   window.film = { duration: DUR, cuts: SHOTS.map((s) => +s.a.toFixed(3)), seek, render: (t) => { render(t); return t; }, play, pause, get time() { return audio.currentTime; }, get soundReady() { return sound.ready; }, get playing() { return playing; }, gl: !!gl };
   if (staticT !== null) { render(staticT); document.documentElement.dataset.ready = "1"; return; }
-  render(2.4); ui(0); // poster: the count locked over the houses; play starts from 0
+  render(2.4); lastT = 0; ui(0); // poster: the count locked over the houses (kept until play or a seek); play starts from 0
   $("bigplay").onclick = play; $("bplay").onclick = () => (playing ? pause() : play());
   $("brestart").onclick = () => { seek(0); if (!playing) play(); };
   const sc = $("scrub"); sc.max = DUR.toFixed(2);

@@ -44,3 +44,18 @@ Light theme only; the end card is light ragi green (#CFE4BF). Honesty tags uncha
   the end card. Elements already moving on the first frame of a cut (no empty frames).
 - Player: loading state on the play button, audio served as a blob so seeking works without Range support, captions
   scaled on small screens and moved under the frame in portrait.
+
+## v3 narration pass (Dec 2026)
+- Voice: our own synthetic narrator (Kokoro v0.19, bm_george, base speed 1.03, per-phrase 0.92-1.0), generated phrase by
+  phrase at the script's breath points, with a 0.7 s hold after "lakh", 0.9 s after "refused" and ~0.72 s between scenes.
+  Respellings (Vumshaa, laak, Mah-haysh, Raamaiah, Gowrumma, Lyzer) are only in the TTS input; the timeline and captions
+  carry the correct spellings. Total 2:57.8. Word times are phoneme-weighted inside each phrase (espeak IPA).
+- Every shot and sound cue is keyed to a word of the narration (T("word", after)); a new take only needs a new timeline.json.
+- Structure (pitch-script-v3.md): the logo lands on "Vamsha" in the reveal; a split card (AI listens/reads/explains,
+  plain code decides); the spine "first / second / third" with a 1-2-3 strip (READER, INTERVIEWER, THE GATE) lit on the
+  words; the 5/4 refusal after the gate, then the 1/5 answer; a three-layer card on "Underneath" (agents, gate, queue and
+  what each one stops); the CTA (npm run local · Check every stage · live link in the README) only on the end card.
+- Proof the voice no longer says is on screen: 100 of 100 planted misreads caught; median 0.7 ms / p95 2.5 ms per case.
+- Fixed: the case grid opens with tiles already arriving (no "0 cases" frame); the 5/4 cards stay at full ink; the
+  Karnataka route map opens at 1.3x, not 2.1x. Caption lines are split at natural phrase breaks.
+- Render: renderwork/render.cjs in the scratchpad drives ?t= static mode (no controls) at 1280x720, frame n at t = n/30.

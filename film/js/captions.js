@@ -5,7 +5,7 @@ import { TL, clamp, E } from "./core.js";
 import { C, FD, text, measure, rr } from "./g2d.js";
 
 // key words, best first: the line underlines the first of these it contains
-const KEY = ["forty-eight", "lakh", "dead", "rupee", "vamsha", "mahesh", "moneylender", "nobody", "few", "ramaiah", "bengaluru", "kannada", "gowramma", "every", "exact", "plain", "ai", "five", "quarters", "quarter", "refuses", "line", "nothing", "forty", "flawed", "six", "rewrites", "offline", "command", "agents", "record", "co-heirs", "notices", "value", "locally", "lyzr", "plug-in", "lakshmi", "yes", "clean", "tree", "evidence", "cautious", "same", "trust", "live", "consented", "verdict", "pilot", "centres", "millisecond", "state", "lender", "verified", "staff", "little", "waiting", "prove", "check"];
+const KEY = ["lakh", "dead", "rupee", "vamsha", "mahesh", "ragi", "ramaiah", "politely", "moneylender", "nobody", "two", "kannada", "own", "janai", "phone", "gowramma", "tree", "ai", "never", "decide", "owns", "six", "gate", "first", "reader", "line", "second", "interviewer", "third", "eight", "plain", "only", "four", "plan", "co-heir", "notices", "cautious", "five", "quarters", "quarter", "fair", "refused", "nothing", "law", "fifth", "fraction", "synthetic", "none", "flawed", "clean", "lakshmi", "yes", "same", "check", "saved", "crashed", "nine", "forty", "lost", "twice", "offline", "command", "locally", "lyzr", "plug-in", "state", "rules", "verified", "assumption", "hundred", "helper", "little", "paper", "moving", "prove", "bank", "field", "file", "families"];
 const RANK = new Map(KEY.map((k, i) => [k, i]));
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9\-']/g, "").replace(/'s$/, "");
 
