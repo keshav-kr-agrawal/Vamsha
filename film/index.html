@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vamsha · the pitch film</title>
+<meta name="claude:search" content="A three-minute animated pitch film for Vamsha, a Kannada case worker that moves a dead farmer's land into his heirs' names and never sends a bank a file it cannot prove. Fast-cut 3D toon Karnataka village, bank and cafe, first-person shots, kinetic type, stamps and a live soundtrack. Also known as a hackathon demo video or animated explainer.">
+<meta name="description" content="Vamsha gets a dead man's land into his family's name, in Kannada, and never sends a bank a file it can't prove.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/film.css">
+<link rel="preload" href="fonts/archivo-black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/anek-kannada-kn.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<main id="page">
+  <div id="stage" aria-label="Vamsha pitch film">
+    <div id="cam"><canvas id="gl"></canvas><canvas id="fx"></canvas></div>
+    <canvas id="hud"></canvas>
+    <button id="bigplay" type="button" aria-label="Play the film with sound"><span class="tri"></span><span class="lbl">PLAY THE FILM</span><span class="sub">2 min 50 s · sound on</span></button>
+  </div>
+  <div id="controls" role="group" aria-label="Film controls">
+    <button id="bplay" type="button" aria-label="Play">▶</button>
+    <button id="brestart" type="button" aria-label="Restart">↺</button>
+    <span id="time">0:00 / 2:50</span>
+    <input id="scrub" type="range" min="0" max="170.04" step="0.01" value="0" aria-label="Scrub">
+    <button id="bmusic" type="button" aria-pressed="true" title="Music and effects">♫</button>
+    <button id="bmute" type="button" aria-pressed="false" title="Mute all sound">🔊</button>
+    <button id="bfull" type="button" title="Fullscreen">⛶</button>
+  </div>
+</main>
+<audio id="voice" src="audio/voice.mp3" preload="auto"></audio>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
