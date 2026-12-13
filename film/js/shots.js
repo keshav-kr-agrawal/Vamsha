@@ -4,6 +4,7 @@
 // tin: undefined = hard cut, "dis" = 0.22 s cross-dissolve (change of place or time), "whip" = carries a scene change
 // (three in the film). All drawing is a pure function of t. Rules: DIRECTION.md.
 import { TL, W, clamp, lerp, prog, mix3, E, hash, noise1 } from "./core.js";
+import { depthPlate } from "./look.js";
 import { C, FD, FB, W0, H0, rr, withT, card, text, measure, paperBG, dotsBG, stampMark, stampAnim, stampTool, reels, pahani, povArm, phone, appHeader, bubble, icon, chip, pie, photo, tag } from "./g2d.js";
 
 export const SHOTS = [], LAYERS = [], CUES = [], HITS = [];
@@ -32,7 +33,9 @@ function enter(g, t, t0, cx, cy, fn, { d = 0.5, dy = 26, dx = 0, rot = 0, s0 = 0
   const e = E.out(k); withT(g, cx + (1 - e) * dx, cy + (1 - e) * dy, rot, lerp(s0, 1, E.pop(k)), fn, clamp(k * 2.2)); return k;
 }
 const ar = (t, t0, d = 0.5) => E.out(prog(t, t0, t0 + d));
-const bgPaper = (color = C.paper) => (g) => paperBG(g, color);
+// paper plate with an out-of-focus layered background and a soft pool of light (a shallow depth of field)
+let plateSeed = 3;
+const bgPaper = (color = C.paper, o = {}) => { const seed = (plateSeed += 7); return (g, t) => { paperBG(g, color); depthPlate(g, color, t, { seed, ...o }); }; };
 const bgDots = (color, dc, drift = 6) => (g, t) => { paperBG(g, color); dotsBG(g, dc, 54, 3.5, -t * drift, 0); };
 // a stamp that lands at time a (soft, see stampAnim) and stays
 function stampAt(g, t, a, label, cx, cy, o = {}) { const st = stampAnim(t, a); if (st.on) stampMark(g, label, cx, cy, { ...o, sc: (o.sc || 1) * st.sc, alpha: st.alpha }); }
@@ -50,6 +53,7 @@ function mark(g, cx, cy, s, { word = true, wordColor = C.ink } = {}) {
   withT(g, cx, cy, 0, s, () => { card(g, -80, -80, 160, 160, { fill: C.green, sh: 8, r: 26, stroke: C.ink }); text(g, "ವ", 0, 8, 120, { f: FB, weight: "800", color: C.card }); if (word) text(g, "VAMSHA", 130, 6, 150, { align: "left", color: wordColor }); });
 }
 function counterCard(g, t, cx, cy, sc, locks, { k = 1 } = {}) {
+  const L = locks[locks.length - 1], d = t - L; if (d > 0) sc *= 1 + 0.022 * Math.exp(-d * 7) * Math.sin(d * 15 + 0.3);
   withT(g, cx, cy, 0, sc, () => { card(g, -560, -150, 1120, 300, { fill: C.card, sh: 12, r: 18 }); reels(g, "48,00,000", 0, 6, 200, t, locks, { color: C.ink, spin: 18 }); }, k);
 }
 function nameCard(g, t, t0, x, y, name, role, roleColor = C.violet) {
@@ -96,7 +100,7 @@ shot(s1.and, s1.rupee, {
 // 4 · his face falls
 shot(s1.rupee, s1.vamsha, {
   sim: "SIMULATED BANK",
-  gl(t, lt, u) { const f = t > s1.rupee + 0.35; return { set: "bank", cam: cam(u, [98.3, 1.6, 2.35], [98.2, 1.58, 2.5], [97.6, 1.5, 4.0], [97.6, 1.48, 4.0], 42, 40, 0, 0, t), cast: [["mahesh", BANKM[0], BANKM[1], Math.PI, "idle", f ? "sad" : "worried", 0, "paper"]] }; },
+  gl(t, lt, u) { const f = t > s1.rupee + 0.35; return { set: "bank", cam: cam(u, [98.3, 1.6, 2.35], [98.2, 1.57, 2.62], [97.6, 1.5, 4.0], [97.6, 1.5, 4.0], 42, 33, 0, 0, t), cast: [["mahesh", BANKM[0], BANKM[1], Math.PI, "idle", f ? "sad" : "worried", 0, "paper"]] }; },
 });
 // 5 · the mark: Vamsha fixes that (the record's owner becomes the heirs)
 shot(s1.vamsha, T("Meet", 10), {
@@ -170,7 +174,7 @@ const s3 = { nobody: T("Nobody", 23), because: T("because", 25), few: T("few", 2
 // 11 · nobody starts the fix: Mahesh alone on the café bench, the camera circles slowly
 shot(s3.nobody, s3.because, {
   tin: "dis",
-  gl(t, lt, u) { const a = lerp(0.45, 0.12, EC(u)); return { set: "village", cam: { p: [CAFE[0] + Math.sin(a) * 4.6, lerp(3.4, 2.9, EC(u)), CAFE[2] + Math.cos(a) * 4.6], l: [CAFE[0], 0.7, CAFE[2]], fov: 36, roll: 0 }, cast: [["mahesh", CAFE[0], CAFE[2], 0.2, "sitslump", "sad", 0, null, 0.06]] }; },
+  gl(t, lt, u) { const a = lerp(0.45, 0.12, EC(u)); return { set: "village", cam: { p: [CAFE[0] + Math.sin(a) * 4.6, lerp(3.4, 2.9, EC(u)), CAFE[2] + Math.cos(a) * 4.6], l: [CAFE[0], 0.7, CAFE[2]], fov: 36, roll: 0 }, cast: [["mahesh", CAFE[0], CAFE[2], 0.2, "sitslump", "sad", 0, null, 0.52]] }; },
 });
 // 12 · because the late fee is a few rupees
 shot(s3.because, s3.papers, {
@@ -245,6 +249,7 @@ cue(s4.vamsha + 0.05, "chime", 0.4); cue(s4.speaks, "pop", 0.3);
 // 17 · the JanAI Café helper opens it on a plain phone (POV)
 function appScreen(g, w, h, t, t0, { answer = null } = {}) {
   appHeader(g, w);
+  if (t < t0 + 0.1) { const a = clamp((t0 + 0.1 - t) / 0.15); g.save(); g.globalAlpha = a; bubble(g, 30, 150, 160, 90, { fill: C.lgreen, sh: 4 }); for (let i = 0; i < 3; i++) { g.fillStyle = C.green; g.globalAlpha = a * (0.35 + 0.65 * Math.max(0, Math.sin(t * 5 - i * 0.9))); g.beginPath(); g.arc(78 + i * 32, 195, 10, 0, 7); g.fill(); } g.restore(); }
   enter(g, t, t0, 0, 0, () => { bubble(g, 30, 150, w - 90, 150, { fill: C.lgreen, sh: 5 }); text(g, "ಪಹಣಿಯಲ್ಲಿ ಯಾರ ಹೆಸರಿದೆ?", 50, 225, 40, { f: FB, weight: "800", align: "left", maxW: w - 140 }); }, { dy: 14, s0: 1 });
   if (answer) enter(g, t, answer[1], 0, 0, () => { bubble(g, 70, 340, w - 100, 110, { fill: C.card, sh: 5, tail: "right" }); text(g, answer[0], w - 60, 396, 38, { align: "right", maxW: w - 160 }); }, { dy: 14, s0: 1 });
 }
@@ -273,7 +278,7 @@ function familyTree(g, t, t0, cx, cy, s, { names = null, shares = null, top = "R
 }
 // 18 · Gowramma tells it who is in the family (over the helper's shoulder), the tree grows beside her
 shot(s4.gow, s4.and, {
-  gl(t, lt, u) { return { set: "village", cam: cam(u, [7.9, 1.3, 10.3], [7.3, 1.25, 9.7], [4.0, 1.05, 7.2], [4.2, 1.05, 7.2], 38, 34, 0, 0, t), cast: [["gowramma", 4.4, 7.2, 0.6, "sittalk", "happy", 0, null, 0.06], ["helper", 6.0, 7.3, -0.9, "sitphone", "neutral", 0, "phone", 0.06]] }; },
+  gl(t, lt, u) { return { set: "village", cam: cam(u, [7.9, 1.75, 10.3], [7.3, 1.7, 9.7], [4.0, 1.45, 7.2], [4.2, 1.45, 7.2], 38, 34, 0, 0, t), cast: [["gowramma", 4.4, 7.2, 0.6, "sittalk", "happy", 0, null, 0.52], ["helper", 6.0, 7.3, -0.9, "sitphone", "neutral", 0, "phone", 0.52]] }; },
   fg(g, t) { enter(g, t, s4.who - 0.2, 1380, 330, () => { card(g, -400, -230, 800, 460, { fill: C.card, sh: 10 }); text(g, "WHO IS IN THE FAMILY", 0, -190, 30, { color: C.violet }); familyTree(g, t, s4.who, 0, 40, 0.6); }, { dx: 60, dy: 0 }); },
 });
 cue(s4.who - 0.2, "swipe", 0.25);
@@ -321,26 +326,29 @@ cue(s4.exact, "tick", 0.45, { f: 1200 });
 // =====================================================================================================
 const s5 = { here: T("Here", 49), checking: T("checking", 51), plain: T("plain", 52), no: T("no", 53.4), so: T("so", 54.5), draft: T("draft", 55), heirs: T("heirs", 56), quarter: T("quarter", 56.6), which: T("which", 57.8), five2: T("five", 58.9), quarters: T("quarters", 59), vamsha: T("Vamsha", 60), refuses: T("refuses", 60.5), points: T("points", 61.9), line: T("line", 62.8), and: T("and", 63.4), nothing: T("nothing", 64.5) };
 const CHECKS = ["Every fact points to its line", "All papers present", "One survey number everywhere", "Land sizes add up", "Same man under every spelling", "Dates fall in order", "Every heir is on the family tree", "Shares total exactly one"];
-function checklist(g, t, t0, step, x, y, s, { fail = -1, failT = 1e9, hot = 0 } = {}) {
-  withT(g, x, y, 0, s, () => {
+function checklist(g, t, t0, step, x, y, s, { fail = -1, failT = 1e9, hot = 0, enterT = -1e9 } = {}) {
+  const ek = E.out(prog(t, enterT, enterT + 0.55));
+  withT(g, x, y + (1 - ek) * 30, 0, s * lerp(0.97, 1, ek), () => {
     card(g, -520, -470, 1040, 940, { fill: C.card, sh: 12 });
     text(g, "8 CHECKS", -470, -400, 54, { align: "left" });
     withT(g, 470, -412, 0, 1 + 0.05 * hot, () => tag(g, "PLAIN CODE · NO AI", 0, -16, { size: 26, fill: C.green, align: "right" }));
     if (hot > 0) { g.fillStyle = C.gold; rr(g, 470 - 300 * hot, -360, 300 * hot, 8, 4); g.fill(); }
     g.fillStyle = C.ink; g.fillRect(-470, -340, 940, 5);
     CHECKS.forEach((c, i) => {
-      const k = ar(t, t0 + i * step, 0.4), yy = -280 + i * 98; if (k <= 0) return;
+      const k = ar(t, t0 + i * step, 0.4), yy = -280 + i * 98;
+      if (k < 1) { g.fillStyle = `rgba(36,23,38,${0.07 * (1 - k)})`; rr(g, -455, yy - 16, 560 - (i % 3) * 70, 32, 16); g.fill(); rr(g, 330, yy - 22, 100, 44, 22); g.fill(); }
+      if (k <= 0) return;
       withT(g, (1 - k) * 30, yy, 0, 1, () => {
         text(g, String(i + 1), -440, 0, 34, { color: C.violet }); text(g, c, -390, 2, 36, { align: "left", f: FB, weight: "700", maxW: 640 });
         const isFail = i === fail && t > failT; chip(g, isFail ? "REFUSED" : "PASS", 380, 0, { size: 24, fill: isFail ? C.red : C.lgreen, color: isFail ? C.card : C.green, sh: 4 });
       }, k);
     });
-  });
+  }, ek);
 }
 // 21 · here is what nobody else does: the checking is plain code
 shot(s5.here, s5.so, {
   bg: bgPaper(C.lgreen),
-  fg(g, t, lt, u) { cam2(g, mv(u, 1.0, 1.05, 0, 0, 10, -10), () => checklist(g, t, s5.here + 0.3, 0.42, 960, 470, 0.78, { hot: E.out(prog(t, s5.plain, s5.plain + 0.5)) })); },
+  fg(g, t, lt, u) { cam2(g, mv(u, 1.0, 1.05, 0, 0, 10, -10), () => checklist(g, t, s5.here + 0.3, 0.42, 960, 470, 0.78, { enterT: s5.here - 0.05, hot: E.out(prog(t, s5.plain, s5.plain + 0.5)) })); },
 });
 for (let i = 0; i < 8; i++) cue(s5.here + 0.3 + i * 0.42, "tick", 0.16, { f: 620 + i * 40 });
 // 22 · a draft gives five heirs a quarter each; the land is one whole
@@ -352,6 +360,7 @@ shot(s5.so, s5.which, {
       enter(g, t, s5.so, 560, 480, () => {
         withT(g, 0, 0, -0.03, 0.82, () => {
           card(g, -330, -400, 660, 800, { fill: C.card, sh: 10 }); text(g, "DRAFT", -280, -330, 54, { align: "left" }); tag(g, "WRITTEN BY A MODEL", 290, -356, { size: 20, fill: C.violet, align: "right" });
+          HEIRS.forEach((h, i) => { const pk = ar(t, s5.draft + i * 0.16, 0.4); if (pk < 1) { g.fillStyle = `rgba(36,23,38,${0.07 * (1 - pk)})`; rr(g, -280, -250 + i * 130, 560, 100, 12); g.fill(); } });
           HEIRS.forEach((h, i) => enter(g, t, s5.draft + i * 0.16, 0, -200 + i * 130, () => { card(g, -280, -50, 560, 100, { fill: HCOL[i], sh: 4 }); text(g, h, -250, 2, 40, { align: "left" }); text(g, "¼", 220, 4, 64); }, { dy: 14 }));
         });
       }, { d: 0.55, dx: -50, dy: 0 });
@@ -366,12 +375,15 @@ shot(s5.so, s5.which, {
 cue(s5.draft, "paper", 0.3);
 // 23 · which adds up to five quarters
 shot(s5.which, s5.vamsha, {
-  bg: bgPaper(C.lred),
+  bg: bgPaper(C.lred, { light: [960, 600] }),
   fg(g, t, lt, u) {
-    cam2(g, mv(u, 1.0, 1.05), () => {
-      for (let i = 0; i < 5; i++) enter(g, t, s5.which + i * 0.12, 330 + i * 240, 360, () => { card(g, -95, -95, 190, 190, { fill: HCOL[i], sh: 6 }); text(g, "¼", 0, 6, 120); if (i < 4) text(g, "+", 120, 0, 80); }, { d: 0.45, dy: 24 });
-      enter(g, t, s5.five2, 760, 640, () => { text(g, "=", -190, 0, 150); text(g, "5/4", 110, 0, 210, { color: C.red }); }, { d: 0.5 });
-      enter(g, t, s5.quarters + 0.25, 1400, 640, () => { card(g, -190, -95, 380, 190, { fill: C.card, sh: 8 }); text(g, "NOT 1", 0, 6, 96, { color: C.red }); }, { d: 0.5, rot: -0.04 });
+    const foc = E.cam(prog(t, s5.five2 - 0.1, s5.five2 + 1.1));
+    cam2(g, { z: 1 + 0.015 * EC(u) + 0.07 * foc, x: 0, y: -60 * foc, r: 0 }, () => {
+      g.save(); g.globalAlpha = 1 - 0.4 * ar(t, s5.five2 + 0.15, 0.5);
+      for (let i = 0; i < 5; i++) enter(g, t, s5.which + i * 0.12, 960 + (i - 2) * 250, 290, () => { card(g, -88, -88, 176, 176, { fill: HCOL[i], sh: 6 }); text(g, "¼", 0, 6, 112); if (i < 4) text(g, "+", 125, 0, 72); }, { d: 0.45, dy: 24 });
+      g.restore();
+      enter(g, t, s5.five2, 870, 640, () => { text(g, "=", -330, 0, 170, { color: C.ink }); text(g, "5/4", 70, 8, 330, { color: C.red, drop: 8, dropc: "rgba(36,23,38,.18)" }); }, { d: 0.6, s0: 0.86, dy: 18 });
+      enter(g, t, s5.quarters + 0.3, 1560, 650, () => { card(g, -170, -84, 340, 168, { fill: C.card, sh: 8 }); text(g, "NOT 1", 0, 6, 84, { color: C.red }); }, { d: 0.5, rot: -0.05 });
     });
   },
 });
@@ -380,8 +392,8 @@ cue(s5.five2, "thump", 0.4);
 shot(s5.vamsha, s5.points, {
   bg: bgPaper(C.paper),
   fg(g, t, lt, u) {
-    const land = s5.refuses;
-    cam2(g, mv(u, 1.0, 1.04), () => {
+    const land = s5.refuses, pz = 1 + 0.015 * EC(u) + 0.1 * E.cam(prog(t, land - 0.05, land + 1.0));
+    cam2(g, { z: pz, x: 0, y: (pz - 1) * 70, r: 0 }, () => {
       checklist(g, t, -100, 0.01, 960, 470, 0.78, { fail: 7, failT: land });
       if (t < land) { const d = E.in(prog(t, s5.vamsha + 0.1, land)); stampTool(g, 960, lerp(-260, 420, d), lerp(1.25, 1, d), C.red); }
       else {
@@ -486,6 +498,7 @@ shot(s7.when, s7.vamsha, {
   fg(g, t, lt, u) {
     cam2(g, mv(u, 1.0, 1.05, 20, -20), () => {
       enter(g, t, s7.when, 1480, 450, () => { card(g, -260, -260, 520, 520, { fill: C.card, sh: 10 }); icon(g, "bank", 0, -60, 220); text(g, "TALUK OFFICE", 0, 150, 44); }, { dy: 20 });
+      g.save(); g.globalAlpha = ar(t, s7.when, 0.5) * 0.5; g.setLineDash([22, 18]); g.lineWidth = 8; g.strokeStyle = C.ink; g.lineCap = "round"; g.beginPath(); g.moveTo(420, 560); g.quadraticCurveTo(820, 700, 1200, 560); g.stroke(); g.setLineDash([]); g.restore();
       const go = E.io(prog(t, s7.office - 0.1, s7.office + 0.55)), back = E.io(prog(t, s7.back - 0.2, s7.back + 0.45)), x = lerp(lerp(300, 1150, go), 560, back);
       withT(g, x, 480, lerp(0.04, -0.06, back), 1, () => icon(g, "file", 0, 0, 240));
       stampAt(g, t, s7.back + 0.35, "SENT BACK", 560, 480, { rot: -0.14, size: 64, h: 110 });
@@ -523,6 +536,7 @@ shot(s7.and, T("Six", 85), {
   fg(g, t, lt, u) {
     cam2(g, mv(u, 1.0, 1.06), () => {
       terminal(g, t, s7.one, 960, 430, 1.0, "npm run local", { done: s7.command + 0.6, label: "ONE COMMAND" });
+      enter(g, t, s7.and + 0.15, 1585, 205, () => { card(g, -86, -86, 172, 172, { fill: C.card, sh: 8, r: 86 }); icon(g, "wifi", 0, 4, 110, { color: C.violet }); g.strokeStyle = C.red; g.lineWidth = 14; g.lineCap = "round"; const k = ar(t, s7.offline - 0.2, 0.35); g.beginPath(); g.moveTo(-52, -52); g.lineTo(-52 + 104 * k, -52 + 104 * k); g.stroke(); }, { d: 0.5, s0: 0.9, dy: 16 });
       enter(g, t, s7.offline, 960, 770, () => { chip(g, "OFFLINE · RUNS ON THIS LAPTOP", 0, 0, { size: 32, fill: C.lgreen, color: C.green }); }, { dy: 14 });
     });
   },
@@ -606,8 +620,8 @@ shot(s8.while, T("Lakshmi", 108), {
   bg(g, t) { paperBG(g, C.lviolet); const k = E.out(prog(t, s8.while, s8.while + 0.7)); g.fillStyle = C.lgreen; g.fillRect(lerp(1920, 860, k), 0, 1200, 1080); g.fillStyle = C.ink; g.fillRect(lerp(1920, 860, k) - 5, 0, 10, 1080); },
   fg(g, t, lt, u) {
     cam2(g, mv(u, 1.0, 1.04, 0, -30), () => {
-      for (let i = 0; i < 6; i++) agentBadge(g, i, 220 + (i % 2) * 290, 220 + Math.floor(i / 2) * 260, 0.58);
-      text(g, "AI: LANGUAGE ONLY", 440, 840, 36, { color: C.violet });
+      for (let i = 0; i < 6; i++) agentBadge(g, i, 300 + (i % 2) * 280, 205 + Math.floor(i / 2) * 225, 0.54);
+      enter(g, t, s8.while + 0.2, 440, 800, () => chip(g, "AI: LANGUAGE ONLY", 0, 0, { size: 32, fill: C.lviolet, color: C.violet }), { dy: 10 });
       enter(g, t, s8.while + 0.3, 1390, 110, () => text(g, "NO AI ON THIS SIDE", 0, 0, 42, { color: C.green }), { dy: 10 });
       [["EVERY SHARE", s8.share], ["EVERY CHECK", s8.check], ["THE FILE ITSELF", s8.file], ["THE CASE PLAN", s8.itself + 0.15], ["THE VALUE RANGE", s8.itself + 0.35]].forEach(([l, t0], i) => enter(g, t, t0 - 0.1, 1390, 220 + i * 112, () => { card(g, -400, -44, 800, 88, { fill: C.card, sh: 6 }); text(g, l, -360, 4, 42, { align: "left" }); icon(g, "lock", 330, 0, 56); }, { dx: 40, dy: 0 }));
       stampAt(g, t, s8.plain + 0.15, "PLAIN CODE · NO AI", 1390, 820, { color: C.green, rot: -0.04, size: 58, h: 104 });
@@ -623,10 +637,10 @@ const s9 = { lakshmi: T("Lakshmi", 108), yes: T("yes", 109), so: T("so", 110.5),
 // 39 · Lakshmi says yes by voice note
 shot(s9.lakshmi, s9.so, {
   tin: "dis",
-  gl(t, lt, u) { return { set: "flat", cam: cam(u, [200.4, 1.7, 5.0], [199.9, 1.72, 4.3], [198.6, 1.6, 1.8], [198.6, 1.62, 1.8], 36, 32, 0, 0, t), cast: [["lakshmi", 198.6, 1.8, 0.35, "voice", "happy", 0, "phone"]] }; },
+  gl(t, lt, u) { return { set: "flat", cam: cam(u, [200.4, 1.7, 5.0], [199.9, 1.72, 4.3], [199.35, 1.6, 1.8], [199.3, 1.62, 1.8], 36, 32, 0, 0, t), cast: [["lakshmi", 198.6, 1.8, 0.35, "voice", "happy", 0, "phone"]] }; },
   fg(g, t) {
-    enter(g, t, s9.lakshmi + 0.15, 1380, 250, () => { bubble(g, -380, -90, 760, 180, { fill: C.lgreen, tail: "left", sh: 8 }); g.fillStyle = C.green; g.beginPath(); g.arc(-290, 0, 46, 0, 7); g.fill(); g.fillStyle = C.card; g.beginPath(); g.moveTo(-306, -24); g.lineTo(-306, 24); g.lineTo(-268, 0); g.fill(); for (let i = 0; i < 22; i++) { const h = 16 + Math.abs(Math.sin(i * 1.7 + t * 3.2)) * 56; g.fillStyle = C.ink; rr(g, -210 + i * 24, -h / 2, 12, h, 6); g.fill(); } }, { dy: 16 });
-    stampAt(g, t, s9.yes + 0.2, "CONSENT ✓", 1380, 520, { color: C.green, rot: -0.08, size: 62, h: 104, sub: "VOICE NOTE, SAVED TO THE CASE" });
+    enter(g, t, s9.lakshmi + 0.15, 1420, 250, () => { bubble(g, -380, -90, 760, 180, { fill: C.lgreen, tail: "left", sh: 8 }); g.fillStyle = C.green; g.beginPath(); g.arc(-290, 0, 46, 0, 7); g.fill(); g.fillStyle = C.card; g.beginPath(); g.moveTo(-306, -24); g.lineTo(-306, 24); g.lineTo(-268, 0); g.fill(); for (let i = 0; i < 22; i++) { const h = 16 + Math.abs(Math.sin(i * 1.7 + t * 3.2)) * 56; g.fillStyle = C.ink; rr(g, -210 + i * 24, -h / 2, 12, h, 6); g.fill(); } }, { dy: 16 });
+    stampAt(g, t, s9.yes + 0.2, "CONSENT ✓", 1440, 560, { color: C.green, rot: -0.08, size: 62, h: 104, sub: "VOICE NOTE, SAVED TO THE CASE" });
   },
 });
 cue(s9.yes + 0.2, "slap", 0.35);
@@ -648,8 +662,8 @@ cue(s9.clean + 0.3, "pop", 0.35);
 function filePanel(g, i, t) {
   card(g, -440, -310, 880, 620, { fill: C.card, sh: 12 });
   text(g, ["THE HEIR TREE", "THE EVIDENCE", "A CAUTIOUS VALUE RANGE"][i], 0, -250, 46);
-  if (i === 0) familyTree(g, t, s9.heir - 0.3, 0, 60, 0.62, { names: HEIRS, shares: ["1/5", "1/5", "1/5", "1/5", "1/5"], step: 0.12 });
-  if (i === 1) [["KHATEDAR: RAMAIAH", "PAHANI · LINE 3"], ["DEATH RECORDED", "DEATH CERTIFICATE"], ["5 HEIRS", "FAMILY TREE CERT."], ["SURVEY NO 123/2", "MUTATION EXTRACT"]].forEach(([a, b], j) => enter(g, t, s9.evidence + j * 0.18, 0, -150 + j * 115, () => { card(g, -380, -46, 760, 92, { fill: C.paper, sh: 4 }); text(g, a, -350, 2, 32, { align: "left", maxW: 380 }); chip(g, "↳ " + b, 210, 0, { size: 20, fill: C.gold, sh: 3 }); }, { dy: 12 }));
+  if (i === 0) familyTree(g, t, s9.with + 0.15, 0, 60, 0.62, { names: HEIRS, shares: ["1/5", "1/5", "1/5", "1/5", "1/5"], step: 0.12 });
+  if (i === 1) [["KHATEDAR: RAMAIAH", "PAHANI · LINE 3"], ["DEATH RECORDED", "DEATH CERTIFICATE"], ["5 HEIRS", "FAMILY TREE CERT."], ["SURVEY NO 123/2", "MUTATION EXTRACT"]].forEach(([a, b], j) => enter(g, t, s9.evidence - 0.45 + j * 0.16, 0, -150 + j * 115, () => { card(g, -380, -46, 760, 92, { fill: C.paper, sh: 4 }); text(g, a, -350, 2, 32, { align: "left", maxW: 380 }); chip(g, "↳ " + b, 210, 0, { size: 20, fill: C.gold, sh: 3 }); }, { dy: 12 }));
   if (i === 2) { const k = E.io(prog(t, s9.value - 0.1, s9.value + 0.8)); withT(g, 0, 20, 0, 1, () => { g.fillStyle = C.lgreen; rr(g, -360, -22, 720, 44, 22); g.fill(); g.fillStyle = C.green; rr(g, -360 + 230 * k, -22, 720 - 460 * k + 0.1, 44, 22); g.fill(); [["LOW", -360 + 230 * k], ["HIGH", 360 - 230 * k]].forEach(([l, x]) => { g.fillStyle = C.ink; g.beginPath(); g.moveTo(x, -36); g.lineTo(x - 16, -70); g.lineTo(x + 16, -70); g.fill(); text(g, l, x, 70, 30); }); }); tag(g, "WORKED OUT IN PLAIN CODE", 0, 170, { size: 24, fill: C.green, align: "center" }); }
 }
 shot(s9.with, s9.and, {
@@ -711,7 +725,7 @@ shot(s10.next, s10.a, {
 cue(s10.reader - 0.4, "swipe", 0.2);
 // 45 · a branch manager's verdict on the file
 shot(s10.a, s10.and, {
-  gl(t, lt, u) { return { set: "bank", cam: cam(u, [99.8, 1.55, 4.2], [99.0, 1.6, 3.4], [97.6, 1.45, 0.8], [97.6, 1.5, 0.8], 36, 32, 0, 0, t), cast: [["officer", 97.6, 0.8, 0.2, t > s10.verdict ? "think" : "idle", "neutral"]], file: [97.2, 0.8, 1.6] }; },
+  gl(t, lt, u) { return { set: "bank", cam: cam(u, [98.75, 1.6, 4.1], [98.3, 1.62, 3.35], [97.85, 1.5, 0.8], [97.8, 1.52, 0.8], 36, 32, 0, 0, t), cast: [["officer", 97.6, 0.8, 0.2, t > s10.verdict ? "think" : "idle", "neutral"]], file: [97.2, 0.8, 1.6] }; },
   fg(g, t) { enter(g, t, s10.a + 0.1, 1440, 200, () => { card(g, -340, -90, 680, 180, { fill: C.card, sh: 8 }); text(g, "BRANCH MANAGER", -300, -26, 44, { align: "left" }); text(g, "WOULD YOU LEND ON THIS FILE?", -300, 34, 26, { align: "left", color: C.violet }); tag(g, "PLANNED", 330, -132, { size: 20, fill: C.violet, align: "right" }); }, { dx: 40, dy: 0 }); },
 });
 // 46 · and then a pilot in one district
@@ -723,7 +737,7 @@ cue(s10.pilot - 0.4, "swipe", 0.2);
 // 47 · through the centres families already use
 shot(s10.through, T("Each", 138), {
   gl(t, lt, u) { const x = lerp(1.2, 3.4, EC(u)); return { set: "village", cam: cam(u, [9, 4.5, 18], [7.8, 2.4, 14], [5.2, 1.8, 6], [5.2, 1.5, 7], 40, 37, 0, 0, t), cast: [["gowramma", x, 8.2, 1.2, "walk", "happy"], ["mahesh", x - 1.1, 8.8, 1.2, "walk", "happy"], ["helper", 6.4, 7.3, -0.4, t > s10.centres ? "wave" : "idle", "happy"]] }; },
-  fg(g, t) { enter(g, t, s10.centres, 960, 130, () => { chip(g, "THROUGH CENTRES LIKE THE JanAI CAFÉ", 0, 0, { size: 32, fill: C.gold }); tag(g, "PLANNED", 0, 44, { size: 20, fill: C.violet, align: "center" }); }, { dy: -12 }); },
+  fg(g, t) { enter(g, t, s10.centres, 960, 130, () => { const w = chip(g, "THROUGH CENTRES LIKE THE JanAI CAFÉ", -70, 0, { size: 32, fill: C.gold }); tag(g, "PLANNED", -70 + w / 2 + 18, -19, { size: 20, fill: C.violet }); }, { dy: -12 }); },
 });
 
 // =====================================================================================================
@@ -746,12 +760,12 @@ cue(s11.under + 0.15, "tick", 0.35, { f: 1000 });
 shot(s11.and, s11.the, {
   bg: bgPaper(C.lviolet),
   fg(g, t, lt, u) {
-    const sw = E.io(prog(t, s11.state, s11.rule + 0.1));
+    const sw = E.io(prog(t, s11.state, s11.state + 0.55)), sw2 = E.io(prog(t, s11.state + 0.3, s11.rule + 0.1));
     cam2(g, mv(u, 1.0, 1.05), () => {
       withT(g, 960, 690, 0, 1, () => { card(g, -520, -100, 1040, 200, { fill: C.green, sh: 10 }); text(g, "THE SAME VERIFIER", 0, -22, 58, { color: C.card }); text(g, "8 checks · plain code", 0, 46, 34, { color: C.lgreen, f: FB, weight: "700" }); });
       g.save(); g.beginPath(); g.rect(0, 0, 1920, 600); g.clip();
-      withT(g, lerp(960, -480, sw), 340, -0.02, 1, () => { card(g, -400, -130, 800, 260, { fill: C.card, sh: 10 }); text(g, "KARNATAKA", 0, -30, 70); text(g, "RULE SET", 0, 50, 44, { color: C.violet }); });
-      withT(g, lerp(2400, 960, sw), 340, 0.02, 1, () => { card(g, -400, -130, 800, 260, { fill: C.lgold, sh: 10 }); text(g, "A NEW STATE", 0, -30, 70); text(g, "ITS OWN RULE SET", 0, 50, 44, { color: C.violet }); });
+      withT(g, lerp(960, -560, sw), 340, -0.02, 1, () => { card(g, -400, -130, 800, 260, { fill: C.card, sh: 10 }); text(g, "KARNATAKA", 0, -30, 70); text(g, "RULE SET", 0, 50, 44, { color: C.violet }); });
+      withT(g, lerp(2400, 960, sw2), 340, 0.02, 1, () => { card(g, -400, -130, 800, 260, { fill: C.lgold, sh: 10 }); text(g, "A NEW STATE", 0, -30, 70); text(g, "ITS OWN RULE SET", 0, 50, 44, { color: C.violet }); });
       g.restore();
     });
   },
@@ -819,7 +833,7 @@ shot(s12.in, s12.try, {
   bg: bgPaper(C.lgreen),
   fg(g, t, lt, u) {
     cam2(g, mv(u, 1.0, 1.04), () => {
-      checklist(g, t, s12.in + 0.2, 0.22, 960, 450, 0.72);
+      checklist(g, t, s12.in + 0.2, 0.22, 960, 450, 0.72, { enterT: s12.in - 0.05 });
       g.fillStyle = `rgba(207,228,191,${0.6 * ar(t, s12.prove, 0.4)})`; rr(g, 960 - 390, 450 - 350, 780, 700, 12); g.fill();
       stampAt(g, t, s12.prove, "PROVEN OR NOT SENT", 960, 560, { color: C.green, rot: -0.06, size: 78, h: 128 });
     });

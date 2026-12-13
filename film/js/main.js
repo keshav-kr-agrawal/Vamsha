@@ -6,12 +6,14 @@ import { C, W0, H0, paperBG, tag, withT } from "./g2d.js";
 import { drawCaptions } from "./captions.js";
 import { Sound } from "./audio.js";
 import { paintFallback } from "./fallback.js";
+import { filmLook } from "./look.js";
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const DUR = TL.duration;
 const stage = $("stage"), camEl = $("cam"), glc = $("gl"), fxc = $("fx"), hudc = $("hud"), audio = $("voice");
 const fx = fxc.getContext("2d"), hud = hudc.getContext("2d");
+const reduced = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 const staticT = q.has("t") ? clamp(parseFloat(q.get("t")) || 0, 0, DUR) : null;
 if (staticT !== null) document.body.classList.add("static");
 
@@ -36,6 +38,7 @@ const DIS = 0.22, WHIP_IN = 0.2, WHIP_OUT = 0.14;
 let snap = null, snapG = null;
 function transitionAt(t, i) {
   const s = SHOTS[i], n = SHOTS[i + 1]; let whip = 0, dir = i % 2 ? 1 : -1;
+  if (reduced) { const d = (s.tin === "dis" || s.tin === "whip") && i > 0 ? 1 - clamp((t - s.a) / DIS) : 0; return { whip: 0, dir, dis: d }; }
   if (s.tin === "whip") whip = Math.max(whip, 1 - E.out(clamp((t - s.a) / WHIP_IN)));
   if (n && n.tin === "whip") { whip = Math.max(whip, E.in(clamp((t - (n.a - WHIP_OUT)) / WHIP_OUT))); dir = (i + 1) % 2 ? 1 : -1; }
   const dis = s.tin === "dis" && i > 0 ? 1 - clamp((t - s.a) / DIS) : 0;
@@ -70,12 +73,14 @@ export function render(t) {
     paintShot(snapG, i - 1, t, true);
   }
   fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, fxc.width, fxc.height); fx.setTransform(sx, 0, 0, sx, 0, 0);
-  paintShot(fx, i, t, false);
+  const spec = paintShot(fx, i, t, false);
   for (const L of LAYERS) if (t >= L.a && t < L.b) try { L.draw(fx, t); } catch (e) { report(e); }
   if (tr.dis > 0) { fx.save(); fx.setTransform(1, 0, 0, 1, 0, 0); fx.globalAlpha = E.io(tr.dis); fx.drawImage(snap, 0, 0); fx.restore(); }
+  // the film look: scene grade, light shafts and dust in the open air, paper vignette, grain
+  try { filmLook(fx, t, { ...lookFor(s, spec), reduced }); } catch (e) { report(e); }
   // camera body: whip slide + blur, the one settle, and a slow handheld breath
-  const sh = shakeAt(t), k = stageW / 1920, wx = tr.whip * tr.dir * 90;
-  const bx = noise1(t * 0.35, 11) * 3.5, by = noise1(t * 0.3, 12) * 2.5, br = noise1(t * 0.25, 13) * 0.06;
+  const sh = reduced ? { x: 0, y: 0, r: 0 } : shakeAt(t), k = stageW / 1920, wx = tr.whip * tr.dir * 90, hb = reduced ? 0 : 1;
+  const bx = noise1(t * 0.35, 11) * 3.5 * hb, by = noise1(t * 0.3, 12) * 2.5 * hb, br = noise1(t * 0.25, 13) * 0.06 * hb;
   camEl.style.transform = `translate(${((sh.x + wx + bx) * k).toFixed(2)}px, ${((sh.y + by) * k).toFixed(2)}px) rotate(${(sh.r + br).toFixed(3)}deg) scale(1.02)`;
   camEl.style.filter = tr.whip > 0.02 ? `blur(${(tr.whip * 7 * k).toFixed(2)}px)` : "none";
   // steady HUD: captions and honesty tags
@@ -85,6 +90,14 @@ export function render(t) {
     drawCaptions(hud, t, s.cap === false ? false : s.cap === "top" ? "top" : "low");
   } catch (e) { report(e); }
   return i;
+}
+function lookFor(s, spec) {
+  if (s.look) return s.look;
+  if (!spec) return { grade: null, air: 0 };
+  if (spec.set === "field" || spec.golden) return { grade: "warm", air: 1 };
+  if (spec.set === "village") return { grade: "soft", air: 0.45 };
+  if (spec.set === "bank") return { grade: "cool", air: 0 };
+  return { grade: "soft", air: 0 };
 }
 function report(e) { const m = String(e && e.stack || e); if (m !== lastErr) { lastErr = m; console.error(m); } }
 

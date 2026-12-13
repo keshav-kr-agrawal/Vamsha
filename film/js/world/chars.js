@@ -66,7 +66,7 @@ export function makeChar(id, { scale = 1 } = {}) {
   if (c.bun) head.add(part("sph", [0.2, 0.2, 0.2], c.hair, { pos: [0, 0.34, -0.12] }));
   if (c.flowers) { for (let i = 0; i < 5; i++) head.add(part("sph", [0.06, 0.06, 0.06], i % 2 ? "#ffffff" : "#e9a71b", { pos: [-0.12 + i * 0.06, 0.42, -0.1], ink: 0.012 })); }
   if (c.hat === "wrap") head.add(part("cyl", [0.64, 0.2, 0.64], "#f1e9d2", { pos: [0, 0.27, -0.02], ink: 0.03 }));
-  if (c.hat === "peta") { head.add(part("cyl", [0.66, 0.22, 0.66], "#f2eadb", { pos: [0, 0.28, -0.02], ink: 0.03 })); head.add(part("box", [0.66, 0.06, 0.05], "#e9a71b", { pos: [0, 0.3, 0.31], ink: 0 })); }
+  if (c.hat === "peta") { head.add(part("cyl", [0.66, 0.22, 0.66], "#f2eadb", { pos: [0, 0.28, -0.02], ink: 0.03 })); head.add(part("cyl", [0.676, 0.06, 0.676], "#e9a71b", { pos: [0, 0.3, -0.02], ink: 0 })); }
   if (c.hat === "cap") head.add(part("cyl", [0.5, 0.2, 0.5], "#f4efe2", { pos: [0, 0.28, 0], ink: 0.03 }));
   if (c.bindi) head.add(part("sph", [0.05, 0.05, 0.02], "#c8321e", { pos: [0, 0.12, 0.3], ink: 0 }));
   if (c.tilak) head.add(part("box", [0.03, 0.09, 0.02], "#c8321e", { pos: [0, 0.13, 0.3], ink: 0 }));
