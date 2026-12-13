@@ -78,3 +78,10 @@ After deploying, paste the live link into `submission/README.md` (first table), 
 - The tension/turn/depth scenes are CSS sticky + scrubbed ScrollTriggers (no pins), as measured on the reference; keep it that way.
 - `em` on positioned big-type elements is the element's own size: use `var(--m)` for margins.
 - SVG presentation attributes don't take `var()`: use `style="fill:var(--x)"`.
+
+## 13 Dec 2026: website redesigned to match the film
+- Landing (`web/index.html`, `web/js/site.js`, `web/js/world/*`): one fixed WebGL canvas, ten scroll chapters, a toon-shaded Karnataka cast (Mahesh, Gowramma, Lakshmi, the officer, the helper, the lender), real numbers from the stage code. Falls back to a flat page with no WebGL or reduced motion (`?gl=force` overrides for testing, `?gl=off` forces the fallback).
+- Dashboard (`web/app.html`, `css/app-film.css`, `js/world/strip.js`): film palette and card style; a small 3D cast strip reacts to `vamsha:stage` events from `app.js` (idle, answer, checking, ready, refused, stopped).
+- Palette and type come from the film: see `web/css/tokens.css`. `server.mjs` now gzips text assets.
+- Still to do: a tree-shaken three.js bundle (the vendored build is the whole library, 748 KB), poster fallbacks, a phone pass on the story.
+- The film itself lives in the gitignored `studio/` (third-party engine, licence unchecked): do not publish its code.
