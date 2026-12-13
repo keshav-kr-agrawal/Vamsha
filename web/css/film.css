@@ -139,3 +139,14 @@ body:not(.is-loading) .loader { opacity: 0; visibility: hidden; transform: trans
 }
 @media (hover: none) { .fcard:hover { box-shadow: 8px 8px 0 var(--ink); } .how li:hover { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .loader__mark, .loader__card, .stampx.is-on, .menu { animation: none; } .band > *, .casecard, details { opacity: 1; translate: none; } }
+
+/* ---- light theme only: no dark surfaces anywhere ---- */
+:root { color-scheme: light only; }
+.band--ink { background: var(--green-l); color: var(--ink); border-block: var(--line); } .band--ink .lead { color: var(--green); }
+.hops li { background: var(--card) !important; border: 3px solid var(--ink) !important; box-shadow: 4px 4px 0 var(--ink); color: var(--ink); } .hop__stage { color: var(--violet-500) !important; } .hop__sum { color: var(--ink) !important; opacity: .8; }
+.hop--result.is-pass { color: var(--green) !important; } .hop--result.is-fail { color: var(--red-600) !important; }
+.ffoot { background: var(--sky); color: var(--ink); border-top: var(--line); } .ffoot a:hover { color: var(--violet-500); } .ffoot .note { color: var(--ink); opacity: .8; } .ffoot .tag { background: var(--ochre-500); } .ffoot__mark { color: #fff; text-shadow: 4px 4px 0 var(--ink); }
+.phonecard { background: var(--card); color: var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+.fnav__menu { background: var(--ochre-500); color: var(--ink); box-shadow: 4px 4px 0 var(--ink); } .fnav__menu span { background: var(--ink); }
+.dots a::after { background: var(--card); color: var(--ink); border: 3px solid var(--ink); }
+.tag { background: var(--ochre-500); color: var(--ink); border: 3px solid var(--ink); }
