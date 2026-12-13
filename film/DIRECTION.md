@@ -32,3 +32,15 @@ Characters
 
 Sound cues: sparse, one meaningful sound per beat at most (paper slide, soft stamp, counter ticks, a chime for the mark).
 Light theme only; the end card is light ragi green (#CFE4BF). Honesty tags unchanged (SIMULATED, PLANNED, ASSUMPTION).
+
+## Polish pass (v3): cinema, maps, robustness
+- Film look (js/look.js): per-shot grade (warm field, soft village, cool bank), faint light shafts + dust in exteriors,
+  paper vignette, light grain. 2D shots sit on blurred depth plates. Reduced motion: no shake/handheld, whips become
+  dissolves, static grain.
+- Maps (js/map.js): one hand-drawn STYLISED Karnataka outline (tagged "STYLISED MAP · NOT TO SCALE", never precise),
+  paper texture, pin drops, routes that draw on. Used for the hook state (houses sampled inside it), Hosahalli to
+  Bengaluru, Hosahalli to the taluk office, the six-agent hand-off loop and the roadmap road.
+- Camera: push-ins on face falls, 5/4, REFUSED and approval; a reaction cutaway after VERIFIED; stamp to logo match on
+  the end card. Elements already moving on the first frame of a cut (no empty frames).
+- Player: loading state on the play button, audio served as a blob so seeking works without Range support, captions
+  scaled on small screens and moved under the frame in portrait.
