@@ -3,10 +3,12 @@ import { rtcCard } from "./art.js";
 import * as rt from "./runtime.js";
 import { startStory } from "./world/story.js";
 
+const L = (p, m) => { const b = document.getElementById("loaderBar"), t = document.getElementById("loaderS"); if (b) b.style.width = p + "%"; if (t && m) t.textContent = m; };
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (s, r = document) => r.querySelector(s); const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const ready = () => new Promise((r) => (window.gsap && window.ScrollTrigger && window.Lenis ? r() : addEventListener("load", r, { once: true })));
 
+L(18, "Opening the land records…");
 const [clean, bad, bench] = await Promise.all([rt.runCase("clean"), rt.runCase("shares"), rt.benchmark()]);
 const cleanCase = await rt.getCase("clean");
 $("#bankRtc").innerHTML = rtcCard(cleanCase.docs.rtc.slice(5, 11), 4, { compact: true }).replace(/data-line="(\d+)"><span class="rtc__n">\d+/g, (m, n) => `data-line="${+n + 5}"><span class="rtc__n">${+n + 5}`);
@@ -39,12 +41,14 @@ $("#runSelftest").addEventListener("click", async (e) => {
 
 
 // ---------- the story ----------
+L(48, "Meeting Mahesh and Gowramma…");
 await ready();
 const { gsap, ScrollTrigger, Lenis } = window; gsap.registerPlugin(ScrollTrigger);
 const lenis = reduce ? null : new Lenis({ lerp: 0.1, smoothWheel: true, syncTouch: false });
 if (lenis) { lenis.on("scroll", ScrollTrigger.update); gsap.ticker.add((t) => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
 $$('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => { const t = $(a.getAttribute("href")); if (!t) return; e.preventDefault(); lenis ? lenis.scrollTo(t, { offset: -10 }) : t.scrollIntoView(); }));
 
+L(72, "Building the village…");
 const world = await startStory({ canvas: $("#world"), data: { clean, bad } }).catch((e) => { console.warn("world off", e); return null; });
 document.body.classList.toggle("no-gl", !world);
 const on = (el, v) => el && el.classList.toggle("is-on", v);
@@ -66,4 +70,19 @@ $$(".ch").forEach((sec) => {
   } });
 });
 if (!world) { $$(".ch").forEach((s) => { s.style.minHeight = "auto"; }); on($("#stBank"), true); on($("#stRefuse"), true); on($("#stFile"), true); on($("#vOk"), true); chkEls.forEach((c) => c.classList.add("is-on")); lakh.textContent = "48 lakh"; }
+
+// ---------- small details: loader out, progress bar, menu, chapter dots, reveals, number pops ----------
+L(100, "Ready");
+setTimeout(() => document.body.classList.remove("is-loading"), 350);
+const root = document.documentElement, setSp = () => root.style.setProperty("--sp", (scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)).toFixed(4));
+addEventListener("scroll", setSp, { passive: true }); setSp(); $("#progBar")?.parentElement.style.setProperty("--sp", 0); const pb = $("#progBar"); if (pb) addEventListener("scroll", () => pb.style.setProperty("--sp", getComputedStyle(root).getPropertyValue("--sp")), { passive: true });
+const mb = $("#menuBtn"), mn = $("#menu");
+const menu = (o) => { mn.hidden = !o; mb.setAttribute("aria-expanded", o); mb.querySelectorAll("span").forEach((s, i) => (s.style.transform = o ? (i === 1 ? "scaleX(0)" : `translateY(${i ? -7 : 7}px) rotate(${i ? -45 : 45}deg)`) : "")); };
+mb?.addEventListener("click", () => menu(mn.hidden)); mn?.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => menu(false))); addEventListener("keydown", (e) => e.key === "Escape" && menu(false));
+const dots = $("#dots"), LAB = { field: "The field", bank: "The bank", dots: "48 lakh", cafe: "The café", table: "The checks", refuse: "The refusal", voice: "Bengaluru", file: "The file", proof: "The proof", open: "Open a case" };
+if (dots && world) { dots.innerHTML = $$(".ch").map((s) => `<a href="#${s.id}" data-l="${LAB[s.dataset.ch] || s.dataset.ch}" aria-label="${LAB[s.dataset.ch] || s.dataset.ch}"></a>`).join(""); const da = $$("a", dots);
+  $$(".ch").forEach((s) => new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && da.forEach((x, j) => x.classList.toggle("is-on", $$(".ch")[j] === s))), { rootMargin: "-45% 0px -45% 0px" }).observe(s)); }
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
+$$(".band, .casecard, .after details").forEach((el) => io.observe(el));
+const pop = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("pop"); pop.unobserve(e.target); } }), { threshold: 0.6 }); $$(".counters .num").forEach((n) => pop.observe(n));
 requestAnimationFrame(() => document.body.classList.add("is-ready"));

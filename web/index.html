@@ -16,15 +16,21 @@
 <link rel="stylesheet" href="css/film.css">
 <script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.insertAdjacentHTML("afterbegin",'<div style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#F3F7F2;color:#13291D;font:18px/1.5 system-ui;padding:2em;text-align:center"><div><h1 style="font-size:28px;margin:0 0 .5em">Vamsha needs a small local server</h1><p>Browsers block this page\'s code when it is opened as a file. In the project folder run <b>npm start</b>, then open <b>http://localhost:8080</b>.</p></div></div>')});</script>
 </head>
-<body class="film">
+<body class="film is-loading">
+<script>document.documentElement.classList.add('js-r');setTimeout(function(){document.body.classList.remove('is-loading')},9000)</script>
+<div id="loader" class="loader" role="status" aria-live="polite"><div class="loader__card"><span class="loader__mark">ವ</span><p class="loader__t">Vamsha</p><p class="loader__s" id="loaderS">Walking to Hosahalli…</p><div class="loader__bar"><i id="loaderBar"></i></div></div></div>
+<div class="prog" aria-hidden="true"><i id="progBar"></i></div>
 <a class="skip" href="#main">Skip to content</a>
 <canvas id="world" class="world" aria-hidden="true"></canvas>
 
 <header class="fnav">
   <a class="fnav__logo" href="./" aria-label="Vamsha home"><span class="fnav__mark">ವ</span><span>Vamsha</span></a>
   <nav class="fnav__links" aria-label="Menu"><a href="#proof">The numbers</a><a href="#selftest">Check every stage</a><a href="#cases">Six cases</a><a href="#jury">For the jury</a></nav>
-  <a class="fbtn" href="app.html">Open a case</a>
+  <a class="fbtn fnav__cta" href="app.html">Try a demo case</a>
+  <button class="fnav__menu" id="menuBtn" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span><b>Menu</b></button>
 </header>
+<nav class="menu" id="menu" aria-label="Menu" hidden><a href="#ch-bank">The problem</a><a href="#proof">The numbers</a><a href="#selftest">Check every stage</a><a href="#cases">Six cases</a><a href="#jury">For the jury</a><a class="fbtn" href="app.html">Try a demo case</a></nav>
+<nav class="dots" id="dots" aria-label="Story chapters"></nav>
 
 <main id="main">
 <div id="story" class="story">
@@ -33,8 +39,9 @@
     <div class="ch__pin"><article class="fcard fcard--hero">
       <h1 class="h1">His land, still in his&nbsp;name.</h1>
       <p class="lead">For forty years Mahesh’s family has ploughed the same ragi, yet the government’s record still belongs to his father, who died years ago. When a farmer dies, his family can’t borrow on the land, sell it or claim a scheme until the record names them.</p>
-      <p class="lead lead--s">Vamsha is a Kannada voice case worker that gets them there, and code checks every share before a lender sees it.</p>
-      <div class="row"><a class="fbtn fbtn--big" href="app.html">Open a case</a><a class="flink" href="#ch-bank">Scroll the story ↓</a></div>
+      <p class="lead lead--s">Vamsha is a Kannada voice case worker. It gets a dead owner’s land moved into his heirs’ names, and plain code checks every share before a bank sees the file.</p>
+      <ol class="how" aria-label="How it works"><li><b>1</b>Family answers in Kannada</li><li><b>2</b>Code checks every paper</li><li><b>3</b>One clean file for the lender</li></ol>
+      <div class="row"><a class="fbtn fbtn--big" href="app.html">Try a demo case</a><a class="flink" href="#ch-bank">Scroll the story ↓</a></div>
     </article></div>
   </section>
 

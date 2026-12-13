@@ -105,8 +105,8 @@ export async function startStory({ canvas, data }) {
     stage[key.ch](t);
     const e = ease(t); tmpA.set(...c.a[0]).lerp(tmpB.set(...c.b[0]), e); look.set(...c.a[1]).lerp(tmpB.set(...c.b[1]), e);
     cam.position.copy(tmpA); if (mode !== "off") { const d = clock.elapsedTime; cam.position.x += Math.sin(d * 0.21) * 0.08; cam.position.y += Math.sin(d * 0.17) * 0.05; }
-    { const fw = tmpB.copy(look).sub(cam.position), rt = new THREE.Vector3().crossVectors(fw, V(0, 1, 0)).normalize(); look.addScaledVector(rt, c.side * fw.length() * 0.2); }
-    cam.lookAt(look); cam.fov = lerp(c.a[2], c.b[2], e) * (key.ch === "refuse" ? 1 - 0.06 * Math.max(0, 1 - Math.abs(t - 0.47) / 0.08) : 1); cam.updateProjectionMatrix();
+    { const fw = tmpB.copy(look).sub(cam.position), rt = new THREE.Vector3().crossVectors(fw, V(0, 1, 0)).normalize(); const por = cam.aspect < 0.95 && c.set !== "dots"; look.addScaledVector(rt, (por ? 0 : c.side) * fw.length() * 0.2); if (por) look.y -= fw.length() * 0.2; }
+    cam.lookAt(look); cam.fov = Math.min(80, lerp(c.a[2], c.b[2], e) * (cam.aspect < 0.95 && c.set !== "dots" ? 1 + (0.95 - cam.aspect) * 2.2 : 1)) * (key.ch === "refuse" ? 1 - 0.06 * Math.max(0, 1 - Math.abs(t - 0.47) / 0.08) : 1); cam.updateProjectionMatrix();
     if (key.ch === "dots") { cam.position.x += Math.sin(t * 2) * 4; }
     for (const ch of Object.values(cast)) if (ch.visible) ch.userData.update(dt, cam.position);
     sets.bank.userData.fans?.forEach((b) => (b.rotation.y += dt * 4));
