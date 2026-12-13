@@ -3,6 +3,7 @@
 import { THREE, part, toon, canvasTex, rng, INK } from "./world/toon.js";
 import { makeChar } from "./world/chars.js";
 import { buildVillage, buildBank, buildFlat, backdrop } from "./world/places.js";
+import { KA, inKA } from "./map.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
@@ -72,10 +73,17 @@ function buildField() {
 function buildDots() {
   const dots = new THREE.Group(); dots.position.set(-700, 0, 0); dots.name = "dots";
   const N = 4800, r = rng(9), inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), toon("#ffffff"), N), roofs = new THREE.InstancedMesh(new THREE.ConeGeometry(0.72, 0.55, 4), toon("#b0603e"), N);
-  const pts = []; for (let i = 0; i < N; i++) { let x, z; do { x = r() * 2 - 1; z = r() * 2 - 1; } while (x * x * 0.9 + z * z * 1.2 > 1 || Math.sin(x * 3.1) * 0.3 + z > 0.9); pts.push([x * 70, z * 52 * 0.8, r()]); }
+  // the houses fill a stylised Karnataka (a rounded paper cut-out, not a surveyed border), north away from camera
+  const KW = 100, KH = 112, KX = (u) => (u - 0.5) * KW, KZ = (v) => (v - 0.52) * KH;
+  const pts = []; for (let i = 0; i < N; i++) { let u, v; do { u = r(); v = r(); } while (!inKA(u, v)); pts.push([KX(u), KZ(v), r()]); }
   pts.sort((a, b) => (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1]));
   const cols = ["#f2ead8", "#e8c15a", "#6fb7c4", "#e59a9a", "#8fc27a"], col = new THREE.Color(); pts.forEach((p, i) => inst.setColorAt(i, col.set(cols[(p[2] * 5) | 0])));
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 300), toon("#a9c98f")); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; dots.add(ground, inst, roofs);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1100), toon("#a9c98f")); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; dots.add(ground, inst, roofs);
+  // region highlight: the state as a lighter paper field with an ink outline lying on the ground
+  const sh = new THREE.Shape(KA.map(([u, v]) => new THREE.Vector2(KX(u), -KZ(v))));
+  const reg = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2), toon("#d6e8c4")); reg.rotation.x = -Math.PI / 2; reg.position.y = -0.03; dots.add(reg);
+  const inkM = new THREE.MeshBasicMaterial({ color: INK });
+  KA.forEach((p, i) => { const q = KA[(i + 1) % KA.length], x0 = KX(p[0]), z0 = KZ(p[1]), x1 = KX(q[0]), z1 = KZ(q[1]), L = Math.hypot(x1 - x0, z1 - z0); const m = new THREE.Mesh(new THREE.BoxGeometry(L + 0.5, 0.08, 0.6), inkM); m.position.set((x0 + x1) / 2, -0.01, (z0 + z1) / 2); m.rotation.y = -Math.atan2(z1 - z0, x1 - x0); dots.add(m); });
   for (let i = 0; i < 40; i++) { const a = r() * TAU, d = 70 + r() * 60; dots.add(palm(Math.cos(a) * d, Math.sin(a) * d * 0.8, 6, 80 + i)); }
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(); let lastK = -1;
   dots.userData.place = (k) => { if (Math.abs(k - lastK) < 1e-4) return; lastK = k; for (let i = 0; i < N; i++) { const [x, z] = pts[i], f = Math.min(1, Math.max(0, k * N * 1.04 - i) / (N * 0.04)), s = f <= 0 ? 0.0001 : 0.3 + 0.7 * f + Math.sin(f * Math.PI) * 0.35; M.compose(V(x, 0.5 * s, z), q.identity(), V(0.9 * s, 0.9 * s, 0.9 * s)); inst.setMatrixAt(i, M); M.compose(V(x, 0.9 * s + 0.27 * s, z), q.setFromAxisAngle(V(0, 1, 0), Math.PI / 4), V(0.95 * s, 0.9 * s, 0.95 * s)); roofs.setMatrixAt(i, M); } inst.instanceMatrix.needsUpdate = roofs.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true; };

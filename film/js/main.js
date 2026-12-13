@@ -3,7 +3,7 @@
 import { TL, clamp, prog, E, noise1 } from "./core.js";
 import { SHOTS, LAYERS, CUES, shotAt, shakeAt, loadImages } from "./shots.js";
 import { C, W0, H0, paperBG, tag, withT } from "./g2d.js";
-import { drawCaptions } from "./captions.js";
+import { drawCaptions, captionAt } from "./captions.js";
 import { Sound } from "./audio.js";
 import { paintFallback } from "./fallback.js";
 import { filmLook } from "./look.js";
@@ -18,14 +18,18 @@ const staticT = q.has("t") ? clamp(parseFloat(q.get("t")) || 0, 0, DUR) : null;
 if (staticT !== null) document.body.classList.add("static");
 
 let gl = null, glPR = Math.min(devicePixelRatio || 1, 1.5), canvasScale = 1, stageW = 960, stageH = 540, ctlH = 0;
-let lastErr = "";
+let lastErr = "", capScale = 1, portrait = false;
 
 function layout() {
   const ctl = $("controls"); ctlH = staticT !== null ? 0 : ctl.offsetHeight + 14;
   const pad = staticT !== null ? 0 : 24, W = innerWidth - pad - 12, H = innerHeight - pad - ctlH - 12;
   stageW = Math.floor(Math.max(160, Math.min(W, H * 16 / 9))); stageH = Math.round(stageW * 9 / 16);
   if (staticT !== null) { stageW = innerWidth; stageH = Math.round(innerWidth * 9 / 16); }
-  stage.style.width = stageW + "px"; stage.style.height = stageH + "px"; ctl.style.width = Math.max(stageW, Math.min(innerWidth - 24, 520)) + "px";
+  // small stages: bigger captions on the frame; a tall phone screen moves them below the frame (more room, larger type)
+  portrait = staticT === null && innerHeight > innerWidth * 1.15 && stageW < 700;
+  document.body.classList.toggle("portrait", portrait);
+  capScale = Math.max(1, Math.min(1.6, 900 / stageW));
+  stage.style.width = stageW + "px"; stage.style.height = stageH + "px"; ctl.style.width = Math.max(stageW, Math.min(innerWidth - 24, 520)) + "px"; $("capdom").style.width = ctl.style.width;
   const dpr = Math.min(devicePixelRatio || 1, 2), px = Math.min(W0, Math.round(stageW * dpr * canvasScale));
   [fxc, hudc].forEach((c) => { if (c.width !== px) { c.width = px; c.height = Math.round(px * 9 / 16); } });
   if (gl) gl.setSize(stageW, stageH, Math.min(glPR, (W0 * 1.0) / stageW));
@@ -87,9 +91,16 @@ export function render(t) {
   const hx = hudc.width / W0; hud.setTransform(1, 0, 0, 1, 0, 0); hud.clearRect(0, 0, hudc.width, hudc.height); hud.setTransform(hx, 0, 0, hx, 0, 0);
   try {
     if (s.sim) { const ka = E.out(clamp(lt / 0.4)); withT(hud, 1880, 36, 0, 1, () => tag(hud, s.sim, 0, 0, { size: 20, fill: C.violet, align: "right" }), ka); }
-    drawCaptions(hud, t, s.cap === false ? false : s.cap === "top" ? "top" : "low");
+    if (portrait) domCaption(t); else drawCaptions(hud, t, s.cap === false ? false : s.cap === "top" ? "top" : "low", capScale);
   } catch (e) { report(e); }
   return i;
+}
+// portrait phones: the caption line as text under the frame, spoken words at full ink (same lines as on the frame)
+let capLine = null, capSpans = [];
+function domCaption(t) {
+  const el = $("capdom"); if (!el) return; const l = captionAt(t);
+  if (l !== capLine) { capLine = l; el.textContent = ""; capSpans = []; if (l) for (let i = l.a; i <= l.b; i++) { const sp = document.createElement("span"); sp.textContent = TL.words[i][0] + " "; el.appendChild(sp); capSpans.push([sp, TL.words[i][1]]); } }
+  for (const [sp, w0] of capSpans) sp.className = t >= w0 - 0.05 ? "said" : "";
 }
 function lookFor(s, spec) {
   if (s.look) return s.look;
@@ -134,7 +145,7 @@ async function boot() {
   const want = q.get("gl") !== "off";
   if (want) { try { const { createGL, glAvailable } = await import("./gl.js"); if (glAvailable()) gl = createGL(glc, { low: (navigator.hardwareConcurrency || 8) < 4 }); } catch (e) { report(e); gl = null; } }
   layout(); addEventListener("resize", () => { layout(); lastT = -1; });
-  window.film = { duration: DUR, seek, render: (t) => { render(t); return t; }, play, pause, get time() { return audio.currentTime; }, get soundReady() { return sound.ready; }, get playing() { return playing; }, gl: !!gl };
+  window.film = { duration: DUR, cuts: SHOTS.map((s) => +s.a.toFixed(3)), seek, render: (t) => { render(t); return t; }, play, pause, get time() { return audio.currentTime; }, get soundReady() { return sound.ready; }, get playing() { return playing; }, gl: !!gl };
   if (staticT !== null) { render(staticT); document.documentElement.dataset.ready = "1"; return; }
   render(2.4); ui(0); // poster: the count locked over the houses; play starts from 0
   $("bigplay").onclick = play; $("bplay").onclick = () => (playing ? pause() : play());
@@ -147,6 +158,9 @@ async function boot() {
   stage.addEventListener("click", (e) => { if (e.target === $("bigplay") || $("bigplay").contains(e.target)) return; playing ? pause() : play(); });
   addEventListener("keydown", (e) => { if (e.code === "Space") { e.preventDefault(); playing ? pause() : play(); } if (e.code === "ArrowRight") seek(audio.currentTime + 5); if (e.code === "ArrowLeft") seek(audio.currentTime - 5); });
   audio.addEventListener("pause", () => { if (playing && !audio.ended) { playing = false; sound.sync(audio.currentTime, false); ui(audio.currentTime); } });
+  // the voice as an in-memory blob, so seeking works even where the server ignores byte ranges (kept if it fails)
+  if (location.protocol !== "file:") fetch(audio.currentSrc || audio.src).then((r) => (r.ok ? r.blob() : null)).then((bl) => { if (!bl || playing || audio.currentTime > 0) return; audio.src = URL.createObjectURL(bl); }).catch(() => { });
+  $("bigplay").disabled = false; $("bigplay").classList.remove("loading"); $("bigplay").querySelector(".lbl").textContent = "PLAY THE FILM";
   document.documentElement.dataset.ready = "1";
   requestAnimationFrame(loop);
 }

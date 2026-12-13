@@ -16,8 +16,9 @@
   <div id="stage" aria-label="Vamsha pitch film">
     <div id="cam"><canvas id="gl"></canvas><canvas id="fx"></canvas></div>
     <canvas id="hud"></canvas>
-    <button id="bigplay" type="button" aria-label="Play the film with sound"><span class="tri"></span><span class="lbl">PLAY THE FILM</span><span class="sub">2 min 50 s · sound on</span></button>
+    <button id="bigplay" class="loading" type="button" disabled aria-label="Play the film with sound"><span class="tri"></span><span class="lbl">LOADING…</span><span class="sub">2 min 50 s · sound on</span></button>
   </div>
+  <p id="capdom" aria-hidden="true"></p>
   <div id="controls" role="group" aria-label="Film controls">
     <button id="bplay" type="button" aria-label="Play">▶</button>
     <button id="brestart" type="button" aria-label="Restart">↺</button>
@@ -28,7 +29,7 @@
     <button id="bfull" type="button" title="Fullscreen">⛶</button>
   </div>
 </main>
-<audio id="voice" src="audio/voice.mp3" preload="auto"></audio>
+<audio id="voice" src="audio/voice.mp3" preload="none"></audio>
 <script src="film.js"></script>
 </body>
 </html>

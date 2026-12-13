@@ -2,6 +2,7 @@
 // same camera spec, so the film still plays (all 2D graphics, captions and sound are unchanged).
 import { clamp, lerp, hash } from "./core.js";
 import { C, rr, card, text, FB } from "./g2d.js";
+import { kaShape, inKA } from "./map.js";
 
 const hills = (g, base, amp, col, ph, ox) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, 1080); for (let x = 0; x <= 1920; x += 24) { const u = (x + ox) / 1920 * 6.283; g.lineTo(x, base - amp * (0.5 * Math.sin(u * 1.5 + ph) + 0.3 * Math.sin(u * 3.7 + ph * 2) + 0.2 * Math.sin(u * 7 + ph * 3))); } g.lineTo(1920, 1080); g.fill(); };
 function person(g, x, y, s, body, lower, act) {
@@ -24,8 +25,12 @@ export function paintFallback(g, spec, t) {
     if (spec.set === "bank") { card(g, 300 - ox % 200, 560 + oy, 1320, 180, { fill: "#56473c", sh: 0 }); card(g, 640 - ox * 0.2, 120, 640, 110, { fill: "#2a5f4a", sh: 0 }); text(g, "VILLAGE CO-OP BANK", 960 - ox * 0.2, 176, 40, { color: "#fff1c8" }); }
     else { card(g, 500 - ox * 0.3, 160, 800, 440, { fill: "#9fd0ee", sh: 0 }); for (let i = 0; i < 14; i++) { g.fillStyle = "#8fa6b8"; g.fillRect(520 - ox * 0.3 + i * 56, 600 - 80 - hash(i, 3) * 200, 40, 200); } }
   } else if (spec.set === "dots") {
-    g.fillStyle = "#a9c98f"; g.fillRect(0, 0, 1920, 1080); const k = spec.dots ?? 1, n = Math.floor(1400 * k), z = clamp(40 / c.p[1], 0.3, 3);
-    for (let i = 0; i < n; i++) { const a = hash(i, 1) * 6.283, r = Math.sqrt(hash(i, 2)) * 460; const x = 960 + Math.cos(a) * r * 1.4 * z, y = 540 + Math.sin(a) * r * z; g.fillStyle = ["#f2ead8", "#e8c15a", "#6fb7c4", "#e59a9a", "#8fc27a"][i % 5]; g.fillRect(x - 5 * z, y - 5 * z, 10 * z, 10 * z); g.fillStyle = "#9a5238"; g.fillRect(x - 6 * z, y - 9 * z, 12 * z, 5 * z); }
+    // the houses fill the same stylised Karnataka as the 3D shot, on the right of the frame
+    g.fillStyle = "#a9c98f"; g.fillRect(0, 0, 1920, 1080); const k = spec.dots ?? 1, n = Math.floor(1800 * k), z = clamp(150 / c.p[1], 1, 3.2);
+    g.save(); g.translate(1370, 560); g.scale(z, z); g.translate(-1370, -560);
+    kaShape(g, 1060, 150, 620, 820, { fill: "#d6e8c4", lw: 5, hatch: false });
+    let m = 0; for (let i = 0; m < n && i < 9000; i++) { const u = hash(i, 1), v = hash(i, 2); if (!inKA(u, v)) continue; m++; const x = 1060 + u * 620, y = 150 + v * 820; g.fillStyle = ["#f2ead8", "#e8c15a", "#6fb7c4", "#e59a9a", "#8fc27a"][i % 5]; g.fillRect(x - 4, y - 3, 8, 7); g.fillStyle = "#9a5238"; g.fillRect(x - 5, y - 7, 10, 4); }
+    g.restore();
   } else {
     const sky = g.createLinearGradient(0, 0, 0, 600); const gold = spec.golden; sky.addColorStop(0, gold ? "#f3b27e" : "#7fc2e8"); sky.addColorStop(1, gold ? "#ffe9c6" : "#dff1f2"); g.fillStyle = sky; g.fillRect(0, 0, 1920, 1080);
     const hz = 520 + oy - (c.l[1] - c.p[1]) * 200;

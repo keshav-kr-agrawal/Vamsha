@@ -34,25 +34,33 @@ export const CAPTION_LINES = lines;
 
 export function captionAt(t) { for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; if (t >= l.t0 - 0.12) return t < l.end ? l : null; } return null; }
 
-export function drawCaptions(g, t, mode = "low") {
+// scale > 1 on small stages (phones) so the line stays readable; a line too wide for the frame wraps onto two rows
+export function drawCaptions(g, t, mode = "low", scale = 1) {
   if (mode === false) return;
   const l = captionAt(t); if (!l) return;
-  const size = 42, words = TL.words.slice(l.a, l.b + 1);
+  const size = Math.round(42 * scale), words = TL.words.slice(l.a, l.b + 1);
   const sp = measure(g, " ", size) * 1.05, ws = words.map((w) => measure(g, w[0], size));
+  const padX = 34 * scale, rowH = size * 1.38, maxW = 1800 - padX * 2;
   const tot = ws.reduce((a, b) => a + b, 0) + sp * (words.length - 1);
+  let rows = [[0, words.length]];
+  if (tot > maxW && words.length > 1) { let acc = 0, cut = 1, best = 1e9; for (let i = 0; i < words.length - 1; i++) { acc += ws[i] + sp; const d = Math.abs(acc - (tot - acc)); if (d < best) { best = d; cut = i + 1; } } rows = [[0, cut], [cut, words.length]]; }
+  const rw = rows.map(([a, b]) => ws.slice(a, b).reduce((x, y) => x + y, 0) + sp * (b - a - 1)), W = Math.max(...rw);
   const inK = clamp((t - (l.t0 - 0.12)) / 0.2), outK = clamp((l.end - t) / 0.16), a = E.out(Math.min(inK, outK));
-  const cy = mode === "top" ? 92 : 976 + (1 - E.out(inK)) * 10, padX = 34, H = 74;
+  const H = rows.length * rowH + 74 - rowH * 0.95 + (scale - 1) * 20, base = mode === "top" ? 92 : 1080 - 104 - (H - 74) / 2;
+  const cy = base + (1 - E.out(inK)) * 10;
   g.save(); g.globalAlpha = a;
-  g.fillStyle = "rgba(36,23,38,.18)"; rr(g, 960 - tot / 2 - padX + 5, cy - H / 2 + 6, tot + padX * 2, H, 20); g.fill();
-  g.fillStyle = "rgba(255,251,240,.96)"; rr(g, 960 - tot / 2 - padX, cy - H / 2, tot + padX * 2, H, 20); g.fill();
+  g.fillStyle = "rgba(36,23,38,.18)"; rr(g, 960 - W / 2 - padX + 5, cy - H / 2 + 6, W + padX * 2, H, 20); g.fill();
+  g.fillStyle = "rgba(255,251,240,.96)"; rr(g, 960 - W / 2 - padX, cy - H / 2, W + padX * 2, H, 20); g.fill();
   g.lineWidth = 3; g.strokeStyle = C.ink; g.stroke();
-  let x = 960 - tot / 2;
-  words.forEach((w, i) => {
-    const said = clamp((t - w[1] + 0.05) / 0.14), idx = l.a + i;
-    g.globalAlpha = a * (0.4 + 0.6 * said);
-    if (idx === l.key && said > 0) { g.fillStyle = C.gold; rr(g, x - 2, cy + 20, (ws[i] + 4) * E.out(said), 8, 4); g.fill(); }
-    text(g, w[0], x + ws[i] / 2, cy - 1, size, { f: FD, color: C.ink });
-    x += ws[i] + sp;
+  rows.forEach(([ra, rb], r) => {
+    let x = 960 - rw[r] / 2; const y = cy - ((rows.length - 1) * rowH) / 2 + r * rowH;
+    for (let i = ra; i < rb; i++) {
+      const w = words[i], said = clamp((t - w[1] + 0.05) / 0.14), idx = l.a + i;
+      g.globalAlpha = a * (0.4 + 0.6 * said);
+      if (idx === l.key && said > 0) { g.fillStyle = C.gold; rr(g, x - 2, y + size * 0.48, (ws[i] + 4) * E.out(said), 8 * scale, 4); g.fill(); }
+      text(g, w[0], x + ws[i] / 2, y - 1, size, { f: FD, color: C.ink });
+      x += ws[i] + sp;
+    }
   });
   g.restore();
 }

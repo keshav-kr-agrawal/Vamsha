@@ -31,3 +31,13 @@ body.static #page { padding: 0; }
 body.static #stage { border: 0; border-radius: 0; box-shadow: none; }
 #stage:fullscreen { width: 100vw !important; height: 100vh !important; border: 0; border-radius: 0; box-shadow: none; background: var(--paper); }
 @media (max-width: 560px) { #controls { gap: 6px; padding: 6px 8px; } #controls button { width: 34px; } #time { min-width: 70px; font-size: 12px; } }
+
+#bigplay.loading { cursor: progress; opacity: .85; }
+#bigplay.loading .tri { animation: vpulse 1.2s ease-in-out infinite; }
+@keyframes vpulse { 50% { opacity: .35; } }
+#capdom { display: none; margin: 0; max-width: 100%; padding: 10px 16px; min-height: 3.2em; font: 400 19px/1.35 "Archivo Black", sans-serif; text-align: center; color: rgba(36,23,38,.42); background: var(--card); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink); }
+#capdom:empty { visibility: hidden; }
+#capdom .said { color: var(--ink); }
+body.portrait #capdom { display: block; }
+@media (max-width: 440px) { #controls { gap: 5px; padding: 6px; } #controls button { width: 30px; height: 32px; font-size: 15px; } #time { min-width: 0; font-size: 11px; } #bfull { display: none; } }
+@media (prefers-reduced-motion: reduce) { #bigplay:hover { transform: translate(-50%, -50%); } #bigplay.loading .tri { animation: none; } }
