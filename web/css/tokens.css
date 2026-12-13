@@ -5,21 +5,19 @@
   src: url(../fonts/anek-kannada-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "Anek Kannada"; font-style: normal; font-weight: 100 800; font-stretch: 75% 125%; font-display: swap;
   src: url(../fonts/anek-kannada-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Archivo Black"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/archivo-black.woff2) format("woff2"); }
 :root {
-  /* moss (dominant, hue 155) */
-  --moss-950: oklch(0.20 0.030 155); --moss-900: oklch(0.27 0.040 155); --moss-800: oklch(0.33 0.048 155);
-  --moss-700: oklch(0.40 0.052 155); --moss-600: oklch(0.48 0.052 155); --moss-500: oklch(0.56 0.048 155);
-  --moss-300: oklch(0.78 0.030 150); --moss-200: oklch(0.87 0.020 148); --moss-100: oklch(0.93 0.012 146);
-  /* paper (survey paper, green-tinted, never cream or pure white) */
-  --paper: oklch(0.972 0.008 145); --paper-2: oklch(0.948 0.012 145); --paper-3: oklch(0.915 0.016 145);
-  /* ragi ochre (support: shares and plots) */
-  --ochre-700: oklch(0.52 0.095 78); --ochre-500: oklch(0.65 0.110 80); --ochre-300: oklch(0.82 0.075 84); --ochre-100: oklch(0.94 0.030 86);
-  /* stamp-pad violet (accent: verified by code) */
-  --violet-700: oklch(0.36 0.120 290); --violet-500: oklch(0.47 0.130 290); --violet-100: oklch(0.93 0.030 290);
-  /* stamp red (blockers only) */
-  --red-600: oklch(0.52 0.170 33); --red-100: oklch(0.94 0.030 33);
-  --ink: var(--moss-900); --ink-soft: var(--moss-700); --muted: oklch(0.50 0.030 155);
-  --rule: oklch(0.86 0.018 148); --rule-dark: oklch(0.40 0.040 155);
-  --font: "Anek Kannada", "Noto Sans Kannada", system-ui, sans-serif;
+  /* Film palette (the story film is the design reference): ink, paper, ragi green, marigold, stamp violet, kumkum vermilion */
+  --moss-950: #1a1020; --moss-900: #241726; --moss-800: #33253a; --moss-700: #4a3a52; --moss-600: #6b5d63; --moss-500: #857780;
+  --moss-300: #c9bfc4; --moss-200: #e2dbd4; --moss-100: #efe8d8;
+  --paper: #F7F1E1; --paper-2: #FFFBF0; --paper-3: #EADFC6;
+  --ochre-700: #a8740a; --ochre-500: #E9A71B; --ochre-300: #f4cd7a; --ochre-100: #fbeccb;
+  --violet-700: #3f2a6a; --violet-500: #5A3E8E; --violet-100: #e8e0f4;
+  --red-600: #C8321E; --red-100: #fadcd4;
+  --green: #2F6B3A; --green-l: #CFE4BF; --sky: #CFE8F3; --card: #FFFBF0;
+  --ink: #241726; --ink-soft: #4a3a52; --muted: #6b5d63;
+  --rule: #d9cdb2; --rule-dark: #241726;
+  --font: "Anek Kannada", "Noto Sans Kannada", system-ui, sans-serif; --display: "Archivo Black", Impact, sans-serif;
   --e-out: cubic-bezier(.25, 1, .5, 1); --e-soft: cubic-bezier(.23, 1, .32, 1);
+  --line: 4px solid var(--ink); --lift: 8px 8px 0 var(--ink);
 }
