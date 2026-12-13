@@ -34,3 +34,8 @@ and as the source of the palette ramps. The studio is third-party (Finn's skill 
 - To do: new sets in the kit's style (ragi field, bank counter, moneylender door, kitchen, Bengaluru flat, phone screens with the real app captures),
   cast from the 20-character library (Mahesh, Gowramma, Lakshmi, officer, narrator-less), shot list per `submission/video-script.md`, retune the framing warnings for landscape,
   timeline from the recorded voice with `timeline.py`, then the Lite/Full light comparison and the whole-film contact-sheet review.
+
+## 3D route status (Ricks Clips studio, local only in `studio/`, gitignored)
+- Engine converted to 16:9. Karnataka costumes done (saree + pallu + bindi + jasmine, panche + check towel, head-cloth, Gandhi cap, ID lanyards).
+- Karnataka village street built and rendering (tiled roofs, verandahs, Kannada shop signs, palms, ragi field, painted sky). Fix learned: a gate that returns null until fonts load makes the still capture an empty set; render children always and remount on font load.
+- Still to build: bank interior, moneylender doorway, kitchen, JanAI Cafe, phone/screen inserts; tilak and dupatta fixes; real shot list from submission/video-script.md.
