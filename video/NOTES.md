@@ -23,3 +23,14 @@ Ramps: `scripts/ramps.py` writes `src/tokens.ts` (OKLCH, hue fixed, chroma eased
 
 ## Commands
 `npm install` then `npx remotion still src/index.ts Ref1 out/ref1.png --frame=105` (config sets the machine's Chromium).
+
+## Route change, 13 Dec 2026 (later the same day)
+Ishaan's team chose the **Ricks Clips 3D studio, converted to 16:9**, over the coded 2D look. The 2D frames in `refs/` stay as a fallback
+and as the source of the palette ramps. The studio is third-party (Finn's skill doc), so it is rebuilt in `studio/`, which is gitignored.
+- Rebuilt from the doc's K sections with `scratchpad/extract.py` (restores file names the export rewrote to `§ Kxx`). The Drive "read" tool truncates the doc at K28; use the download tool.
+- Checks (`npm run gates`) pass with 0 hard failures. Software WebGL works here: one 3D still about 21 s including the bundle; 30 frames at 960x540 about 25 s.
+- Conversion done: `ASPECT = 16/9`; framing rectangles scaled by frame height; captions keyed to height; compositions 1920x1080 and 960x540.
+- Render estimate for 2:58 (5,340 frames): 960x540 about 70 min; 1920x1080 about 4 to 5 h. Run in the background.
+- To do: new sets in the kit's style (ragi field, bank counter, moneylender door, kitchen, Bengaluru flat, phone screens with the real app captures),
+  cast from the 20-character library (Mahesh, Gowramma, Lakshmi, officer, narrator-less), shot list per `submission/video-script.md`, retune the framing warnings for landscape,
+  timeline from the recorded voice with `timeline.py`, then the Lite/Full light comparison and the whole-film contact-sheet review.
