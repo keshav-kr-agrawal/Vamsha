@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vamsha 2.0 · Tech4Bharat 2026</title>
+<style>
+@font-face { font-family: "Anek Kannada"; src: url(../../web/fonts/anek-kannada-latin.woff2) format("woff2"); font-weight: 100 800; }
+@font-face { font-family: "Anek Kannada"; src: url(../../web/fonts/anek-kannada-latin-ext.woff2) format("woff2"); font-weight: 100 800; unicode-range: U+0100-02AF, U+2000-206F, U+20B9; }
+@font-face { font-family: "Anek Kannada"; src: url(../../web/fonts/anek-kannada-kn.woff2) format("woff2"); font-weight: 100 800; unicode-range: U+0C80-0CFF; }
+:root {
+  --ink: oklch(0.27 0.040 155); --soft: oklch(0.40 0.052 155); --muted: oklch(0.50 0.030 155);
+  --paper: oklch(0.972 0.008 145); --paper3: oklch(0.915 0.016 145); --rule: oklch(0.86 0.018 148);
+  --red: oklch(0.52 0.170 33); --red1: oklch(0.94 0.030 33); --violet: oklch(0.47 0.130 290); --ochre: oklch(0.65 0.110 80);
+  --dark: oklch(0.20 0.030 155);
+}
+@page { size: 1600px 900px; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #666; }
+body { font-family: "Anek Kannada", system-ui, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.s { width: 1600px; height: 900px; position: relative; overflow: hidden; background: var(--paper); padding: 80px 96px 70px; display: flex; flex-direction: column; gap: 36px; page-break-after: always; break-after: page; }
+.s--dark { background: var(--dark); color: var(--paper); }
+.k { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--red); display: flex; gap: 16px; }
+.k i { font-style: normal; color: var(--muted); }
+.s--dark .k i { color: oklch(0.7 0.03 150); }
+h1 { font-size: 104px; line-height: .95; font-weight: 500; letter-spacing: -.025em; margin: 0; max-width: 13em; }
+h2 { font-size: 60px; line-height: 1.02; font-weight: 500; letter-spacing: -.02em; margin: 0; max-width: 22em; }
+p, li { font-size: 26px; line-height: 1.38; margin: 0; }
+.lead { font-size: 32px; line-height: 1.3; max-width: 34em; color: var(--soft); }
+.s--dark .lead { color: oklch(0.85 0.02 150); }
+.foot { position: absolute; left: 96px; right: 96px; bottom: 34px; display: flex; justify-content: space-between; font-size: 17px; color: var(--muted); }
+.grid { display: grid; gap: 28px 44px; }
+.g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+.item { border-top: 1.5px solid var(--ink); padding-top: 14px; display: grid; gap: 6px; align-content: start; }
+.s--dark .item { border-color: oklch(0.6 0.03 150); }
+.item b { font-size: 28px; font-weight: 500; line-height: 1.12; }
+.item span { font-size: 21px; line-height: 1.35; color: var(--soft); }
+.s--dark .item span { color: oklch(0.82 0.02 150); }
+.item em { font-style: normal; color: var(--red); font-size: 18px; letter-spacing: .04em; text-transform: uppercase; }
+.shot { border-radius: 6px; box-shadow: 0 24px 48px -24px rgba(20,40,25,.5); display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+.split { display: grid; grid-template-columns: 1fr 1.35fr; gap: 56px; align-items: start; flex: 1; min-height: 0; }
+.split ul { padding: 0; margin: 0; list-style: none; display: grid; gap: 18px; }
+.split li { padding-left: 26px; position: relative; font-size: 23px; }
+.split li::before { content: ""; position: absolute; left: 0; top: .5em; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+.crop { overflow: hidden; border-radius: 6px; border: 1px solid var(--rule); box-shadow: 0 24px 48px -24px rgba(20,40,25,.5); }
+.crop img { display: block; width: 100%; }
+.big { font-size: 120px; font-weight: 500; line-height: .9; letter-spacing: -.03em; }
+.num { display: grid; gap: 8px; border-top: 1.5px solid var(--ink); padding-top: 16px; }
+.num span { font-size: 22px; line-height: 1.3; color: var(--soft); }
+.tag { display: inline-block; background: var(--red); color: var(--paper); border-radius: 30px; padding: 6px 16px; font-size: 18px; letter-spacing: .05em; text-transform: uppercase; }
+.rule { display: grid; grid-template-columns: 64px 1fr; gap: 6px 18px; align-items: baseline; border-top: 1px solid var(--rule); padding-top: 12px; }
+.rule i { font-style: normal; color: var(--red); font-size: 24px; }
+.rule b { font-size: 27px; font-weight: 500; }
+.rule span { grid-column: 2; font-size: 20px; color: var(--soft); line-height: 1.35; }
+table { border-collapse: collapse; width: 100%; font-size: 21px; }
+th, td { text-align: left; padding: 11px 14px 11px 0; border-top: 1px solid var(--rule); vertical-align: top; line-height: 1.3; }
+th { font-weight: 500; font-size: 17px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+td:first-child { font-weight: 500; width: 22%; }
+.logo { display: flex; align-items: center; gap: 18px; font-size: 30px; }
+.logo svg { width: 56px; height: 56px; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title -->
+<section class="s s--dark" style="justify-content: space-between">
+  <div class="logo"><svg viewBox="0 0 40 40"><rect x="5" y="5" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="20" y="27" text-anchor="middle" font-size="19" font-weight="500" fill="currentColor" font-family="Anek Kannada">ವ</text></svg>Vamsha 2.0</div>
+  <div style="display:grid; gap: 34px">
+    <h1>Nothing moves until two people sign.</h1>
+    <p class="lead">The JanAI Café operator's desk for inheritance land papers in Karnataka. It reads honestly, checks every paper against the official record, stamps every result with a time, and decides nothing.</p>
+  </div>
+  <div class="k"><span>Tech4Bharat 2026</span><i>Theme 1 · Statement 1.2 · AI partner Lyzr</i></div>
+</section>
+
+<!-- 2. Problem -->
+<section class="s">
+  <div class="k"><span>The problem</span><i>02</i></div>
+  <h2>Inheritance is where land records go wrong, and the papers arrive as copies of copies.</h2>
+  <div class="grid g3" style="margin-top: 10px">
+    <div class="num"><div class="big">48–52<small style="font-size:.4em"> lakh</small></div><span>dead landowners still named on Karnataka RTCs, per Revenue Department figures in the press. Each is a family that has to bring papers to someone.</span></div>
+    <div class="num"><div class="big" style="font-size:96px">Old, faint, fake</div><span>Papers in older Kannada, shop prints, photos of photos. And an RTC that looks real can now be made with an image generator in a minute.</span></div>
+    <div class="num"><div class="big">1 desk</div><span>The JanAI Café operator is where these papers first meet a system. A wrong reading there travels all the way to the Nada Kacheri, or to a buyer.</span></div>
+  </div>
+  <div class="foot"><span>Sources: docs/sources.md (S-DEAD-PRESS, S-BHOOMI, S-SYNTHID)</span><span>Vamsha 2.0</span></div>
+</section>
+
+<!-- 3. What the mentor broke -->
+<section class="s">
+  <div class="k"><span>Mentor review</span><i>03 · what broke in version 1</i></div>
+  <h2>A mentor broke our first version in six ways. We rebuilt it around each one.</h2>
+  <div class="grid g3">
+    <div class="item"><em>Broke</em><b>An image-generated RTC was trusted</b><span>Now a copy is never proof. Every family paper is diffed against the official copy the operator fetched.</span></div>
+    <div class="item"><em>Broke</em><b>A check never expired</b><span>Land sold the next day still showed the old owner. Now every result is "true as of" a time and goes stale after 72 h.</span></div>
+    <div class="item"><em>Broke</em><b>Hale Kannada was read with confidence</b><span>Now a weak line, garbled letters or old letters gate the whole page for a person. Nothing is guessed.</span></div>
+    <div class="item"><em>Broke</em><b>Land was split equally</b><span>A will can leave land to anyone, in any share. Now no share is ever computed; bequests are copied as written.</span></div>
+    <div class="item"><em>Broke</em><b>Voice was taken as proof</b><span>Now identity comes only from a video check like RBI's video KYC, reviewed by a second person. No voice input at all.</span></div>
+    <div class="item"><em>Broke</em><b>Agents decided</b><span>Now agents can only make a case stricter. A person approves every field; risky flags need a second person.</span></div>
+  </div>
+</section>
+
+<!-- 4. Rules -->
+<section class="s">
+  <div class="k"><span>Eight rules</span><i>04 · each one enforced in code and a test</i></div>
+  <h2>Eight rules the desk cannot break.</h2>
+  <div class="grid g2" style="gap: 18px 56px">
+    <div class="rule"><i>R1</i><b>No assumption</b><span>Not read with confidence and a valid format? The field stays empty and goes to a person.</span></div>
+    <div class="rule"><i>R2</i><b>A person approves every field</b><span>Maker-checker: high-risk clears, will marks and identity need someone other than the maker.</span></div>
+    <div class="rule"><i>R3</i><b>Flag, don't fix</b><span>Some flags can never be cleared by anyone: a forged copy, a sale found at re-check, one witness.</span></div>
+    <div class="rule"><i>R4</i><b>No share calculation</b><span>Bequests are typed as written. Code only checks they add up to the land.</span></div>
+    <div class="rule"><i>R5</i><b>A copy is not proof</b><span>Only the field-by-field diff against the official RTC counts.</span></div>
+    <div class="rule"><i>R6</i><b>True as of a time</b><span>Every result carries a time and expires after 72 h. Re-check shows exactly what changed.</span></div>
+    <div class="rule"><i>R7</i><b>Video identity only</b><span>Random head turns and a random phrase, reviewed by a person. No voice input, no voice will.</span></div>
+    <div class="rule"><i>R8</i><b>People check wills</b><span>A checklist and a signature panel. Software never approves a will.</span></div>
+  </div>
+</section>
+
+<!-- 5. Reading -->
+<section class="s">
+  <div class="k"><span>Feature A · reading</span><i>05 · R1, R2, R3</i></div>
+  <h2>It says "I can't read this" instead of guessing.</h2>
+  <div class="split">
+    <ul>
+      <li>Tesseract reads Kannada and English in the browser. The papers stay on the operator's machine.</li>
+      <li>A value is suggested only if every word is confident and the format is valid. "5160800೩" is not a name.</li>
+      <li>A page with a weak line, garbled letters or old letters (ೞ, ಱ) is gated whole. The operator reads it from an enhanced view and types it.</li>
+      <li>Every suggestion is boxed on the image. The operator approves, retypes or rejects it, and the log records who.</li>
+    </ul>
+    <div class="grid" style="gap: 18px">
+      <div class="crop" style="height:262px"><img src="../img/desk-read.png"></div>
+      <div class="crop" style="height:262px"><img src="../img/desk-old.png"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Official copy + recheck -->
+<section class="s">
+  <div class="k"><span>Feature A · the official copy</span><i>06 · R5, R6</i></div>
+  <h2>A forgery fails on content, not looks. A sale shows up at re-check.</h2>
+  <div class="grid g2" style="flex:1; gap: 40px">
+    <div style="display:grid; gap: 16px; align-content:start">
+      <div class="crop"><img src="../img/desk-fake.png"></div>
+      <p style="font-size:22px">The family's RTC names Ravi as owner of 5 acres. The official copy the operator fetched names Ramaiah and 4 acres. <b>No one can clear this flag.</b></p>
+    </div>
+    <div style="display:grid; gap: 16px; align-content:start">
+      <div class="crop"><img src="../img/desk-sold.png"></div>
+      <p style="font-size:22px">The operator fetches the official copy again: it now shows a sale to Basavaraju. Re-check names each changed field, both values and both portal dates. After 72 h a result goes stale anyway.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Two people + video -->
+<section class="s">
+  <div class="k"><span>Feature B · people in the loop</span><i>07 · R2, R7</i></div>
+  <h2>Two people, a signed log, and a video check the government already uses.</h2>
+  <div class="split">
+    <ul>
+      <li>Meena (operator) approves fields. Ravi (second reviewer) must clear high-risk flags, mark the will and review identity. The desk refuses if Meena tries.</li>
+      <li>Every clear needs a written reason. If the evidence changes later, the clearance becomes void.</li>
+      <li>Identity: a 15-second clip with head turns in random order, then a random four-word Kannada phrase, modelled on RBI's video KYC. A person compares it with the photo ID. No automatic pass, no Aadhaar face match.</li>
+      <li>Clips stay in the browser's memory and are never sent anywhere.</li>
+    </ul>
+    <div class="crop"><img src="../img/desk-cleared.png"></div>
+  </div>
+  <div class="foot"><span>Source: RBI KYC Directions 2025, para 27 (V-CIP) · docs/sources.md S-VCIP</span><span>Vamsha 2.0</span></div>
+</section>
+
+<!-- 8. Wills -->
+<section class="s">
+  <div class="k"><span>Wills</span><i>08 · R4, R8</i></div>
+  <h2>A will can leave land to anyone. So Vamsha copies, checks and never divides.</h2>
+  <div class="split">
+    <ul>
+      <li>Bequests are typed exactly as written: 3 acres to the son and 1 acre to Kempaiah, a neighbour, are accepted as they stand. Vamsha only checks the total matches the land and the survey number matches.</li>
+      <li>One witness? The Indian Succession Act s.63 needs two. That flag cannot be cleared.</li>
+      <li>Unregistered is not invalid (registration is optional) but it is shown to the reviewer.</li>
+      <li>The will's signature is cropped beside the reference signature at the same scale. A second person marks signature, witnesses and original. Software marks nothing.</li>
+    </ul>
+    <div class="crop"><img src="../img/desk-will.png"></div>
+  </div>
+  <div class="foot"><span>Sources: Indian Succession Act 1925 s.63 · Registration Act 1908 s.18 · docs/sources.md</span><span>Vamsha 2.0</span></div>
+</section>
+
+<!-- 9. Lyzr -->
+<section class="s s--dark">
+  <div class="k"><span>Lyzr agents</span><i>09 · they can make a case stricter, never looser</i></div>
+  <h2>Four Lyzr agents, one goal per case, memory under the case id.</h2>
+  <div class="grid g4">
+    <div class="item"><em>vamsha-reader</em><b>Cross-checks the OCR</b><span>If it disagrees with Tesseract on any field, that field goes to a person.</span></div>
+    <div class="item"><em>vamsha-skeptic</em><b>Doubts every paper</b><span>Adds checks for the operator, in Kannada and English. It can only add flags.</span></div>
+    <div class="item"><em>vamsha-will-checker</em><b>Lists the will</b><span>Witnesses, registration and bequests exactly as written. It marks nothing.</span></div>
+    <div class="item"><em>vamsha-explainer</em><b>Writes to the family</b><span>A plain Kannada note from the open flags only. The operator reads it first.</span></div>
+  </div>
+  <p class="lead" style="font-size:24px">Agent output is sanitised in code: any field it suggests is compared, never accepted. Without a key, a local fallback runs and the desk labels it as local.</p>
+</section>
+
+<!-- 10. Numbers -->
+<section class="s">
+  <div class="k"><span>What we measured</span><i>10 · real OCR, synthetic pages · npm run bench</i></div>
+  <h2>180 page images, read by Tesseract, checked against what was printed.</h2>
+  <div class="grid g4">
+    <div class="num"><div class="big">0</div><span>wrong values among the 1,410 Vamsha suggested before any person looked</span></div>
+    <div class="num"><div class="big">225</div><span>fields of 1,635 sent to a person instead of guessed (14%)</span></div>
+    <div class="num"><div class="big">30/30</div><span>forged family copies flagged against the official copy. 0 of 60 genuine copies falsely flagged.</span></div>
+    <div class="num"><div class="big">20/20</div><span>old, degraded pages gated for a person, with nothing suggested from them</span></div>
+  </div>
+  <p style="font-size:22px; color: var(--soft); max-width: 60em">Plus 19 rule tests and an 18-check self-test that runs in one click on the site. Honest limits: these are synthetic printed pages; real phone photos and handwriting are harder, which is why the gate fails towards a person.</p>
+</section>
+
+<!-- 11. Will not do -->
+<section class="s">
+  <div class="k"><span>Boundaries</span><i>11 · what Vamsha will not do</i></div>
+  <h2>What Vamsha will not do, on purpose.</h2>
+  <div class="grid g3">
+    <div class="item"><b>Judge a paper by its looks</b><span>Image hints (no camera data, editing software, AI credentials) only add a flag. They never pass a paper.</span></div>
+    <div class="item"><b>Divide land</b><span>No share engine exists in the code, and a test checks that.</span></div>
+    <div class="item"><b>Approve a will or an identity</b><span>Only a second person can mark them.</span></div>
+    <div class="item"><b>Call a government API</b><span>The operator fetches the official RTC from the portal and adds it. We don't pretend to an integration we don't have.</span></div>
+    <div class="item"><b>Match faces with Aadhaar</b><span>That needs UIDAI licensing. A person compares the clip with the ID.</span></div>
+    <div class="item"><b>Run on a Raspberry Pi</b><span>We considered it. OCR already runs offline in the browser, a Pi 3 is slower, and fraud is stopped by the diff and two people, not a device.</span></div>
+  </div>
+</section>
+
+<!-- 12. Business + links -->
+<section class="s s--dark">
+  <div class="k"><span>Business and scale</span><i>12</i></div>
+  <h2>Paid per case by the desks that carry the risk.</h2>
+  <div class="grid g3">
+    <div class="item"><b>Who pays</b><span>JanAI Cafés and document writers, per case. It protects them from fraud and rework, and the family pays little or nothing.</span></div>
+    <div class="item"><b>Who relies on it</b><span>A bank or revenue office can rely on the signed log and the two-person rule, not on our AI.</span></div>
+    <div class="item"><b>How it scales</b><span>A new state adds field layouts and its rules. The gate, the flags, the two-person rule and the agents stay the same.</span></div>
+  </div>
+  <p class="lead" style="font-size:24px">Not yet tested: prices, and the desk with a real operator and a real bank branch. Those are the next two weeks of work, not claims.</p>
+  <div class="grid g3" style="margin-top: auto; font-size: 22px">
+    <div><span style="color:oklch(0.7 0.03 150)">Live prototype</span><br>[deployed URL]</div>
+    <div><span style="color:oklch(0.7 0.03 150)">Code</span><br>github.com/keshav-kr-agrawal/Vamsha</div>
+    <div><span style="color:oklch(0.7 0.03 150)">Every page in the prototype</span><br>is synthetic and says so</div>
+  </div>
+</section>
+
+</body>
+</html>

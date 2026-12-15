@@ -1,5 +1,12 @@
 # Vamsha: positioning (re-checked against the proven playbook, 12 Dec 2026)
 
+> **v2 note (15 Dec 2026).** After the mentor review, the product is now the JanAI Café operator's desk, not a
+> family-facing agent. The problem line below still holds. The answer has changed: Vamsha no longer computes shares,
+> builds a lender file or takes voice answers. It reads honestly, diffs against the official copy, time-stamps every
+> result and needs two people. See `docs/v2-design.md`. Lines below that promise shares, a lender file or "one sitting"
+> are v1 and must not be reused.
+
+
 ## The one-line problem
 Candidates we wrote and weighed:
 1. "Land records are too unclear to sell, inherit or borrow against." (the statement's own words; a judge has read it 200 times)
