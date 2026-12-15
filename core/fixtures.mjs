@@ -3,6 +3,8 @@
 // RTC (Pahani, Form 16), a mutation register extract, a death certificate and a family tree (vamshavruksha)
 // certificate, but none of it is a real record. Every document carries "SYNTHETIC" on its first line.
 import { toKannadaDigits } from "./text.mjs";
+import { parcelKey, appendEntry } from "./ledger.mjs";
+import { sha256 } from "./attest.mjs";
 
 const NAMES_M = [["Ramaiah", "ರಾಮಯ್ಯ"], ["Ningappa", "ನಿಂಗಪ್ಪ"], ["Siddappa", "ಸಿದ್ದಪ್ಪ"], ["Basavaraju", "ಬಸವರಾಜು"],
   ["Manjunatha", "ಮಂಜುನಾಥ"], ["Chikkanna", "ಚಿಕ್ಕಣ್ಣ"], ["Nagaraju", "ನಾಗರಾಜು"], ["Puttaswamy", "ಪುಟ್ಟಸ್ವಾಮಿ"],
@@ -34,7 +36,21 @@ const pad = (n) => String(n).padStart(2, "0");
 const date = (d, m, y) => `${pad(d)}/${pad(m)}/${y}`;
 const fakeAadhaar = (r) => Array.from({ length: 3 }, () => String(1000 + Math.floor(r() * 9000))).join(" ");
 
-export const FAULTS = ["SHARES_SUM", "MISSING_HEIR", "NAME_MISMATCH", "SURVEY_MISMATCH", "EXTENT_MISMATCH", "DATE_ORDER", "MISSING_DOC", "CONSENT_REFUSED"];
+export const FAULTS = [
+  "SHARES_SUM", "MISSING_HEIR", "NAME_MISMATCH", "SURVEY_MISMATCH", "EXTENT_MISMATCH", "DATE_ORDER", "MISSING_DOC",
+  "DUPLICATE_SALE", "CHAIN_GAP", "OPEN_MORTGAGE", "POSSESSION_CONFLICT", "TORN_PAGE", "MISSING_ENDORSEMENT",
+  "AMBIGUOUS_SPAN", "NOTICE_OBJECTION", "TENURE_FLAG", "SELLER_SHARE_EXCEEDS",
+  "CONSENT_REFUSED",
+];
+
+const FAULT_TO_CODE = {
+  DUPLICATE_SALE: "CLAIM_CONFLICT",
+  OPEN_MORTGAGE: "ENCUMBRANCE_OPEN",
+  POSSESSION_CONFLICT: "POSSESSION_UNVERIFIED",
+  TORN_PAGE: "DOC_INCOMPLETE",
+  MISSING_ENDORSEMENT: "DOC_INCOMPLETE",
+  AMBIGUOUS_SPAN: "LANGUAGE_UNATTESTED",
+};
 
 // Builds one synthetic case. opts.faults: subset of FAULTS; opts.variants: true to use tolerated spelling/digit variants.
 export function makeCase(seed, opts = {}) {
@@ -161,15 +177,123 @@ export function makeCase(seed, opts = {}) {
   const guidancePerAcre = { Doddaballapura: 2400000, Devanahalli: 4200000, Nelamangala: 3000000, Kanakapura: 1800000, Magadi: 1500000 }[place.taluk[0]];
   const comparables = Array.from({ length: 2 + Math.floor(r() * 4) }, () => Math.round(guidancePerAcre * (1.1 + r() * 0.9) / 10000) * 10000);
 
-  const codes = [...faults].filter((f) => f !== "CONSENT_REFUSED");
-  const verdict = codes.length ? "refused" : faults.has("CONSENT_REFUSED") ? "stopped" : "ready";
+  const codes = [...new Set([...faults].filter((f) => f !== "CONSENT_REFUSED" && f !== "ARCHAIC_TERM").map((f) => FAULT_TO_CODE[f] || f))];
+  const isIncompleteOnly = codes.length === 1 && codes[0] === "DOC_INCOMPLETE";
+  const verdict = isIncompleteOnly ? "incomplete" : codes.length ? "refused" : faults.has("CONSENT_REFUSED") ? "stopped" : "ready";
+
+  if (faults.has("ARCHAIC_TERM")) {
+    rtc.push("ಷರಾ / Remarks: ಹಿಸ್ಸಾ ಮತ್ತು ಫೋಡಿ ಪೂರ್ಣವಾಗಿದೆ · ದೊಡ್ಡಬಳ್ಳಾಪುಱ");
+  }
+  if (faults.has("TENURE_FLAG")) {
+    rtc.push("ಷರಾ / Remarks: Granted land (PTCL) · ದರಖಾಸ್ತು ಮಂಜೂರು");
+  }
+  if (faults.has("AMBIGUOUS_SPAN")) {
+    rtc[7] = "ಖರಾಬು / Kharab (A-G): [AMBIGUOUS: 0-02 | 0-20]";
+  }
+
+  let ledger = null;
+  let publicRecords = null;
+  if (faults.has("DUPLICATE_SALE")) {
+    const pKey = parcelKey(place, surveyNo);
+    const priorHash = sha256(`prior-sale-${seed}`);
+    const newHash = sha256(`second-sale-${seed}`);
+    let entries = appendEntry([], {
+      parcel: pKey, kind: "sale", assertedBy: owner[0], assertedShare: "1",
+      docHash: priorHash, docRef: "EC-Sale-1", registeredNo: "DOC-101/2021-22", registeredAt: "12/05/2021", source: "public-record",
+    });
+    entries = appendEntry(entries, {
+      parcel: pKey, kind: "sale", assertedBy: owner[0], assertedShare: "1",
+      docHash: newHash, docRef: "Deed-2 (family)", registeredNo: "DOC-204/2024-25", registeredAt: "18/08/2024", source: "app-claim",
+    });
+    ledger = entries;
+    publicRecords = {
+      mode: "stub",
+      label: "Synthetic stub (demo fixture, not a live government API)",
+      ecRows: [{ parcel: pKey, kind: "sale", transferor: owner[0], registeredNo: "DOC-101/2021-22", registeredAt: "12/05/2021", docRef: "EC Line 4" }],
+      cersai: { status: "clear" },
+      ecourts: { status: "clear" },
+    };
+  }
+  if (faults.has("OPEN_MORTGAGE")) {
+    publicRecords = {
+      ...(publicRecords || { mode: "stub", label: "Synthetic stub (demo fixture, not a live government API)" }),
+      ecRows: [...(publicRecords?.ecRows || []), { kind: "mortgage", registeredNo: "MORT-44/2020", assertedBy: "Kaveri Grameena Bank", discharged: false }],
+      cersai: { status: "subsisting", ref: "CERSAI-991", detail: "Active charge by Kaveri Grameena Bank" },
+    };
+  }
+  if (faults.has("NOTICE_OBJECTION")) {
+    publicRecords = {
+      ...(publicRecords || { mode: "stub", label: "Synthetic stub (demo fixture, not a live government API)" }),
+      ecRows: publicRecords?.ecRows || [],
+      notice: { registered: false, daysElapsed: 6, objectionOnRecord: true, objectionDetail: "Objection filed on day 6 of the 15-day statutory notice window" },
+    };
+  }
+
+  let chain = null;
+  if (faults.has("CHAIN_GAP")) {
+    chain = {
+      lookbackYears: 30,
+      searchedYears: 12,
+      searchWindow: { from: "2014-01-01", to: "2026-12-15", years: 12 },
+      transfers: [
+        { executionDate: "10/03/2014", transferor: father[0], transferee: "Subbanna", extent: extentStr(ownerExtentG) },
+        { executionDate: "15/07/2019", transferor: owner[0], transferee: owner[0], extent: extentStr(ownerExtentG) },
+      ],
+    };
+  }
+
+  let deed = null;
+  if (faults.has("TORN_PAGE") || faults.has("MISSING_ENDORSEMENT")) {
+    deed = {
+      totalPages: 4,
+      sro: `Sub-Registrar, ${place.taluk[0]}`,
+      pages: [
+        { pageNo: 1, sharpness: 92, contrast: 0.7, glareFraction: 0.04, inkCoverage: 0.14 },
+        { pageNo: 2, sharpness: 88, contrast: 0.68, glareFraction: 0.05, inkCoverage: 0.12 },
+        faults.has("TORN_PAGE")
+          ? { pageNo: 3, torn: true, sharpness: 9, contrast: 0.1, glareFraction: 0.1, inkCoverage: 0.04 }
+          : { pageNo: 3, sharpness: 85, contrast: 0.65, glareFraction: 0.04, inkCoverage: 0.13 },
+        { pageNo: 4, sharpness: 90, contrast: 0.72, glareFraction: 0.03, inkCoverage: 0.11 },
+      ],
+      parts: {
+        partiesAndRecitals: true,
+        propertySchedule: true,
+        executantSignature: true,
+        twoWitnesses: true,
+        identifyingWitness: true,
+        subRegistrarEndorsement: faults.has("MISSING_ENDORSEMENT")
+          ? { docNo: "112/2018", bookNo: "Book I", regDate: "14/06/2018", feeAndStamp: null, sealPresent: false, sro: `Sub-Registrar, ${place.taluk[0]}` }
+          : { docNo: "112/2018", bookNo: "Book I", regDate: "14/06/2018", feeAndStamp: "Rs 1,240 paid", sealPresent: true, sro: `Sub-Registrar, ${place.taluk[0]}` },
+      },
+    };
+  }
+
+  const application = {
+    date: appDate,
+    type: faults.has("POSSESSION_CONFLICT") ? "Sale deed verification" : "Mutation by inheritance (pauti khata)",
+    ...(faults.has("POSSESSION_CONFLICT") ? { mode: "sale" } : {}),
+  };
+  const possession = faults.has("POSSESSION_CONFLICT")
+    ? { verified: false }
+    : faults.has("SELLER_SHARE_EXCEEDS")
+      ? { verified: true, evidence: "Tax paid receipt" }
+      : null;
+  const seller = members.find((m) => m.alive);
+  const sale = faults.has("SELLER_SHARE_EXCEEDS") && seller ? { seller: seller.name, share: "1" } : null;
+
   return {
     id: `SYN-${String(seed).padStart(4, "0")}`, synthetic: true,
     title: `${place.village[0]}, Sy. No. ${surveyNo} (synthetic)`,
     language: "kn",
     docs: { rtc, mutation, deathCert, genealogy },
     interview, family, claimed, consent,
-    application: { date: appDate, type: "Mutation by inheritance (pauti khata)" },
+    application,
+    ...(ledger ? { ledger } : {}),
+    ...(publicRecords ? { publicRecords } : {}),
+    ...(chain ? { chain } : {}),
+    ...(deed ? { deed } : {}),
+    ...(possession ? { possession } : {}),
+    ...(sale ? { sale } : {}),
     market: { guidancePerAcre, comparables, note: "Illustrative numbers for the demo, not official guidance values" },
     truth: {
       verdict, codes: codes.sort(), omitted: omitted?.name || null,
@@ -184,11 +308,13 @@ function isoOf(ddmmyyyy) { const [d, m, y] = ddmmyyyy.split("/"); return `${y}-$
 // paired faults and refused consents.
 export function benchmarkSet(n = 240, seed = 2026) {
   const r = rng(seed); const out = [];
+  const coreFaults = FAULTS.slice(0, 7);
+  const allSingle = FAULTS;
   for (let i = 0; i < n; i++) {
     const k = r(); let faults = [];
-    if (k < 0.40) faults = [];
-    else if (k < 0.85) faults = [pick(r, FAULTS)];
-    else { const a = pick(r, FAULTS.slice(0, 7)); let b; do b = pick(r, FAULTS.slice(0, 7)); while (b === a || (a === "MISSING_DOC" && b === "NAME_MISMATCH") || (b === "MISSING_DOC" && a === "NAME_MISMATCH")); faults = [a, b]; }
+    if (k < 0.40) faults = i % 5 === 0 ? ["ARCHAIC_TERM"] : [];
+    else if (k < 0.85) faults = [pick(r, allSingle)];
+    else { const a = pick(r, coreFaults); let b; do b = pick(r, coreFaults); while (b === a || (a === "MISSING_DOC" && b === "NAME_MISMATCH") || (b === "MISSING_DOC" && a === "NAME_MISMATCH")); faults = [a, b]; }
     out.push(makeCase(seed + i, { faults, variants: r() < 0.5 }));
   }
   return out;
@@ -202,5 +328,8 @@ export const SHOWCASE = [
   { key: "name", label: "The certificate names someone else", seed: 47, faults: ["NAME_MISMATCH"] },
   { key: "survey", label: "Two survey numbers", seed: 59, faults: ["SURVEY_MISMATCH"] },
   { key: "consent", label: "A co-heir says no", seed: 71, faults: ["CONSENT_REFUSED"] },
+  { key: "duplicate", label: "Double sale: two deeds for the same parcel", seed: 83, faults: ["DUPLICATE_SALE"] },
+  { key: "ambiguous", label: "Old Kannada with an ambiguous reading", seed: 89, faults: ["AMBIGUOUS_SPAN"] },
+  { key: "torn", label: "Torn page and missing endorsement (s.57 copy)", seed: 97, faults: ["TORN_PAGE"] },
 ];
 export const showcase = (key) => { const s = SHOWCASE.find((x) => x.key === key) || SHOWCASE[0]; const c = makeCase(s.seed, s); c.label = s.label; c.key = s.key; return c; };

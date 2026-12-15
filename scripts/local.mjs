@@ -1,5 +1,5 @@
 // One command, no installs: runs the real stage code on an in-memory bus and prints every message between stages.
-// Usage: node scripts/local.mjs [clean|shares|heir|name|survey|consent|all]
+// Usage: node scripts/local.mjs [clean|shares|heir|name|survey|consent|duplicate|ambiguous|torn|all]
 import { showcase, SHOWCASE } from "../core/fixtures.mjs";
 import { runCase } from "../core/pipeline.mjs";
 import { followCase } from "../core/journey.mjs";
@@ -21,6 +21,8 @@ for (const k of keys) {
     console.log(`  ${C.g}${C.b}READY${C.x} heir tree: ${st.verdict.shares.map((s) => `${s.name} ${s.share}`).join(", ")} · lender file ${st.lenderFile.bytes} bytes · value Rs ${(st.value.low / 1e5).toFixed(1)}-${(st.value.high / 1e5).toFixed(1)} lakh (${st.value.confidence}, illustrative)`);
     const j = await followCase(st, { lyzr });
     for (const e of j.events) console.log(`  ${C.dim}day ${String(e.day).padStart(2)}${C.x} [${e.who}] ${e.what}`);
+  } else if (st.outcome === "incomplete") {
+    console.log(`  ${C.y}${C.b}INCOMPLETE${C.x} never sent to a lender. Generate ${st.certifiedCopyApp?.section || "s.57"} certified-copy application (${st.certifiedCopyApp?.fields?.documentNumber || ""})`);
   } else console.log(`  ${st.outcome === "stopped" ? C.y : C.r}${C.b}${st.outcome.toUpperCase()}${C.x} nothing sent to a lender. Next step: ${st.plan.steps[0].title}`);
   console.log(`  ${C.dim}checked in ${st.clockMs} ms${C.x}`);
 }

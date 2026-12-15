@@ -81,6 +81,7 @@ async function check() {
 function render(r) {
   const v = r.verdict; const head = { ready: ["Ready for a lender", "stamp--ok", "Every check passed and every living co-heir said yes. The lender file is built and sent only to the lender the family chose."],
     refused: ["Refused · not sent", "", `The verifier found ${v.codes.length === 1 ? "a problem" : v.codes.length + " problems"}. Nothing goes to co-heirs or a lender until ${v.codes.length === 1 ? "it is" : "they are"} fixed; the plan below says how.`],
+    incomplete: ["Incomplete · s.57 copy", "", "A page is torn, unreadable, or missing its sub-registrar endorsement. Never sent to a lender; apply for a certified copy under Registration Act s.57."],
     stopped: ["Stopped · mediation", "", "A co-heir said no. Vamsha stops here and offers a mediator; it never pushes."], waiting: ["Waiting for co-heirs", "", "The record is clean; some co-heirs have not replied yet."] }[r.outcome];
   let h = `<div class="verdict"><div class="verdict__head"><span class="stamp verdict__stamp ${head[1]}">${head[0]}</span><span class="caps muted">${esc(r.caseId)} · checked in ${r.clockMs} ms</span></div><p class="verdict__line">${head[2]}</p></div>`;
 
@@ -91,6 +92,35 @@ function render(r) {
 
   const p = r.plan; h += `<div class="block"><p class="block__h">The plan <small>${esc(p.office)}</small></p><ol class="steps">${p.steps.map((s) => `<li><p class="s__t">${esc(s.title)} <span class="s__kn" lang="kn">${esc(s.title_kn || "")}</span></p><p class="s__d">${esc(s.detail)}</p>${s.docs?.length ? `<p class="s__d">Bring: ${esc(s.docs.join("; "))}</p>` : ""}<p class="s__o">${esc(s.office)}</p></li>`).join("")}</ol>
     <div class="spoken"><p class="caps muted">Said aloud to the family by ${esc(r.hops.find((x) => x.stage === "plan")?.component.replace("code: planner + ", ""))}</p><p lang="kn">${esc(p.spoken?.spoken_kn || "")}</p><button class="btn" id="sayPlan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9c1 1 1 5 0 6"/></svg>Hear the plan</button></div></div>`;
+
+  if (r.gapReport && r.certifiedCopyApp) {
+    const gr = r.gapReport; const app57 = r.certifiedCopyApp;
+    h += `<div class="block"><p class="block__h">Gap report &amp; s.57 certified-copy application <small>${esc(app57.section)} · never a lender file</small></p>`;
+    if (gr.missingParts?.length) h += `<p class="check__e">Missing parts: ${esc(gr.missingParts.map((m) => `${m.label} (${m.consequence})`).join("; "))}</p>`;
+    if (gr.unreadablePages?.length) h += `<p class="check__e">Unreadable pages: ${esc(gr.unreadablePages.map((p) => `Page ${p.pageNo} [${p.state}: ${p.reason}]`).join("; "))}</p>`;
+    if (gr.missingPages?.length) h += `<p class="check__e">Absent pages: ${esc(gr.missingPages.map((p) => `Page ${p.pageNo} [${p.state}: ${p.reason}]`).join("; "))}</p>`;
+    h += `<div class="spoken"><p class="caps muted">Application (English &amp; Kannada)</p><p>${esc(app57.application_en.join(" · "))}</p><p lang="kn">${esc(app57.application_kn.join(" · "))}</p></div></div>`;
+  }
+
+  if (kase.ledger?.length) {
+    h += `<div class="block"><p class="block__h">Claim ledger <small>tamper-evident hash chain</small></p><ol class="steps">${kase.ledger.map((e) => {
+      const label = e.source === "public-record" ? "VERIFIED IN PUBLIC RECORD" : "APP-SIDE CLAIM ONLY";
+      return `<li><p class="s__t"><span class="caps">${esc(label)}</span> · ${esc(e.kind)} by ${esc(e.assertedBy)} (share ${esc(e.assertedShare)})</p><p class="s__d">Doc hash: ${esc(e.docHash.slice(0, 16))}… · Reg: ${esc(e.registeredNo || "unregistered")} (${esc(e.registeredAt || "no date")})</p></li>`;
+    }).join("")}</ol></div>`;
+  }
+
+  const fieldEntries = Object.entries(r.extraction || {}).filter(([, val]) => val && typeof val === "object" && "state" in val && (val.state !== "CONFIRMED" || val.normalised?.length));
+  if (fieldEntries.length) {
+    h += `<div class="block"><p class="block__h">Reading panel <small>raw Kannada span, normalisation, state &amp; alternatives</small></p><ol class="steps">${fieldEntries.map(([k, f]) => {
+      const lbl = f.state === "ATTESTED" ? "ATTESTED BY A PERSON" : f.state;
+      return `<li><p class="s__t">${esc(k)} · <span class="caps">${esc(lbl)}</span> (conf ${f.confidence})</p><p class="s__d">Raw: <span lang="kn">${esc(f.raw)}</span>${f.normalised?.length ? ` · Normalised: ${esc(f.normalised.join(", "))}` : ""}${f.alternatives?.length ? ` · Alternatives: ${esc(f.alternatives.join(" | "))}` : ""}</p></li>`;
+    }).join("")}</ol></div>`;
+  }
+
+  if (r.integrity) {
+    const ig = r.integrity;
+    h += `<div class="block"><p class="block__h">Document integrity <small>${esc(ig.label)}</small></p><p class="s__d">Document hash: <code>${esc(ig.documentHash.slice(0, 24))}…</code></p><p class="s__d">${Object.entries(ig.pages).map(([pn, pv]) => `${esc(pn)}: ${esc(pv.hash.slice(0, 12))}…`).join(" · ")}</p><p class="caps muted">${esc(ig.disclaimer)}</p></div>`;
+  }
 
   if (r.consentNotes) h += `<div class="block"><p class="block__h">Co-heirs’ consent <small>voice notes, replies simulated</small></p><div class="consent">${Object.entries(r.consentNotes).map(([name, n]) => `<div class="heir"><b>${esc(name)}</b><span class="heir__toggle"><button class="yes" aria-pressed="${consent[name] === "agree"}" data-h="${esc(name)}" data-v="agree">Yes</button><button class="no" aria-pressed="${consent[name] === "disagree"}" data-h="${esc(name)}" data-v="disagree">No</button></span><p class="heir__note" lang="kn">${esc(n.note_kn)}</p><p class="heir__note">Reply: ${esc(n.reply || "none yet")} → ${esc(r.consent?.[name] || "pending")}</p></div>`).join("")}</div></div>`;
 

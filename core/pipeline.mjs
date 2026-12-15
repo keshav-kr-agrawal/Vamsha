@@ -6,6 +6,9 @@ import { verify } from "./verifier.mjs";
 import { buildPlan, valueRange } from "./plan.mjs";
 import { lenderFilePdf, lenderFileModel } from "./lenderfile.mjs";
 import { maskIds } from "./text.mjs";
+import { freezeDocument } from "./attest.mjs";
+import { buildAttestationSheet } from "./glossary.mjs";
+import { inspectDeed, certifiedCopyApplication } from "./deed.mjs";
 
 export const STAGES = ["intake", "read", "interview", "verify", "plan", "consent", "value", "lenderFile"];
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -40,28 +43,47 @@ export async function runCase(kase, opts = {}) {
     opts.crashAt?.(stage, "after");
   };
 
-  await hop("intake", "code: intake", async () => ({ patch: { opened: new Date(t0).toISOString(), consentToProcess: true },
-    summary: `Case ${kase.id} opened with the family's consent to process their records; ID numbers masked from here on` }));
+  await hop("intake", "code: intake", async () => {
+    const integrity = freezeDocument(kase.docs);
+    return {
+      patch: { opened: new Date(t0).toISOString(), consentToProcess: true, integrity },
+      summary: `Case ${kase.id} opened with consent; ${Object.keys(integrity.pages).length} docs hashed (${integrity.label})`,
+    };
+  });
 
-  await hop("read", "", async () => { const r = await runAgent("reader", { docs: kase.docs }, ctx);
+  await hop("read", "", async () => {
+    const r = await runAgent("reader", { docs: kase.docs }, ctx);
     const n = Object.values(r.out).filter((v) => v?.doc).length + (r.out.owners?.length || 0) * 3 + (r.out.genealogy?.length || 0);
-    return { component: r.component, fallback: r.fallback, patch: { extraction: r.out }, summary: `${n} fields read, each with the line it came from` }; });
+    const attestationSheet = buildAttestationSheet({ ...kase, docHash: st.integrity?.documentHash }, r.out, kase.attestation || null);
+    return { component: r.component, fallback: r.fallback, patch: { extraction: r.out, attestationSheet }, summary: `${n} fields read, each with the line it came from` };
+  });
 
-  await hop("interview", "", async () => { const r = await runAgent("interviewer", { interview: kase.interview }, ctx);
-    return { component: r.component, fallback: r.fallback, patch: { family: r.out, transcript: kase.interview.map((t) => ({ ...t, a_en: maskIds(t.a_en) })) }, summary: `${r.out.members.length} family members from ${kase.interview.length} spoken answers` }; });
+  await hop("interview", "", async () => {
+    const r = await runAgent("interviewer", { interview: kase.interview }, ctx);
+    return { component: r.component, fallback: r.fallback, patch: { family: r.out, transcript: kase.interview.map((t) => ({ ...t, a_en: maskIds(t.a_en) })) }, summary: `${r.out.members.length} family members from ${kase.interview.length} spoken answers` };
+  });
 
   // Consent is collected before the final verify so the verifier sees the replies; the co-heir agent drafts and classifies.
   await hop("verify", "code: verifier", async () => {
     const pre = verify(kase, st.extraction, st.family, { consent: {} });
-    return { patch: { preVerdict: pre }, summary: pre.codes.length ? `REFUSED: ${pre.codes.join(", ")}` : `All record checks pass; shares ${pre.shares.map((s) => s.share).join(" + ")} = ${pre.sharesTotal}` };
+    const patch = { preVerdict: pre };
+    if (pre.verdict === "incomplete" && kase.deed) {
+      patch.gapReport = inspectDeed(kase.deed).gapReport;
+      patch.certifiedCopyApp = certifiedCopyApplication(kase.deed, kase);
+    }
+    const label = pre.verdict === "incomplete" ? `INCOMPLETE: ${pre.codes.join(", ")}` : pre.codes.length ? `REFUSED: ${pre.codes.join(", ")}` : `All record checks pass; shares ${pre.shares.map((s) => s.share).join(" + ")} = ${pre.sharesTotal}`;
+    return { patch, summary: label };
   });
 
-  await hop("plan", "", async () => { const plan = buildPlan(kase, st.preVerdict);
+  await hop("plan", "", async () => {
+    const plan = buildPlan(kase, st.preVerdict);
     const r = await runAgent("caseworker", { plan, findings: st.preVerdict.checks.filter((c) => c.status === "fail") }, ctx);
-    return { component: `code: planner + ${r.component}`, fallback: r.fallback, patch: { plan: { ...plan, spoken: r.out } }, summary: `${plan.steps.length} steps; first: ${plan.steps[0].title}` }; });
+    return { component: `code: planner + ${r.component}`, fallback: r.fallback, patch: { plan: { ...plan, spoken: r.out } }, summary: `${plan.steps.length} steps; first: ${plan.steps[0].title}` };
+  });
 
-  if (st.preVerdict.codes.length) { // refused: nothing goes to co-heirs or lenders
-    st.verdict = st.preVerdict; return finish(st, kase, tStart, opts, store);
+  if (st.preVerdict.codes.length) { // refused or incomplete: nothing goes to co-heirs or lenders
+    st.verdict = st.preVerdict;
+    return finish(st, kase, tStart, opts, store);
   }
 
   await hop("consent", "", async () => {
@@ -75,14 +97,19 @@ export async function runCase(kase, opts = {}) {
     return { component: comp, patch: { consent: replies, consentNotes: notes }, summary: Object.entries(replies).map(([k, v]) => `${k}: ${v}`).join(", ") };
   });
 
-  await hop("value", "", async () => { const verdict = verify(kase, st.extraction, st.family, { consent: st.consent });
-    const value = valueRange(kase, st.extraction, verdict); const r = await runAgent("valuer", { value }, ctx);
-    return { component: `code: value range + ${r.component}`, patch: { verdict, value: { ...value, spoken: r.out } }, summary: verdict.verdict === "ready" ? `Rs ${(value.low / 1e5).toFixed(1)}-${(value.high / 1e5).toFixed(1)} lakh, ${value.confidence} confidence` : `Not valued for lending: ${verdict.verdict}` }; });
+  await hop("value", "", async () => {
+    const verdict = verify(kase, st.extraction, st.family, { consent: st.consent });
+    const value = valueRange(kase, st.extraction, verdict);
+    const r = await runAgent("valuer", { value }, ctx);
+    return { component: `code: value range + ${r.component}`, patch: { verdict, value: { ...value, spoken: r.out } }, summary: verdict.verdict === "ready" ? `Rs ${(value.low / 1e5).toFixed(1)}-${(value.high / 1e5).toFixed(1)} lakh, ${value.confidence} confidence` : `Not valued for lending: ${verdict.verdict}` };
+  });
 
   if (st.verdict.verdict === "ready") {
     await hop("lenderFile", "code: lender file + mock lender inbox", async () => {
-      const bytes = lenderFilePdf(st); const fresh = await store.deliver(kase.id, bytes);
-      return { patch: { lenderFile: { bytes: bytes.length, delivered: true, duplicateBlocked: !fresh } }, summary: `${bytes.length} byte PDF delivered to the family's chosen lender (mock inbox)${fresh ? "" : "; already there, not sent twice"}` }; });
+      const bytes = lenderFilePdf(st);
+      const fresh = await store.deliver(kase.id, bytes);
+      return { patch: { lenderFile: { bytes: bytes.length, delivered: true, duplicateBlocked: !fresh } }, summary: `${bytes.length} byte PDF delivered to the family's chosen lender (mock inbox)${fresh ? "" : "; already there, not sent twice"}` };
+    });
   }
   return finish(st, kase, tStart, opts, store);
 }

@@ -77,9 +77,11 @@ Every stage writes to a case log, so a case picks up where it stopped after a cr
 
 ## Limits, plainly
 
-- The records are synthetic and made by us, so the benchmark proves the checks, not the reading of real paper. Measuring the reader on real Kannada records, collected with consent, is next.
-- One rule set: Hindu Succession Act, male intestate, separate property. Other cases are routed to a person.
-- Ownership decisions stay with the revenue authorities and courts. Vamsha prepares the case and never decides it.
+- **No app can prevent a second paper sale.** Vamsha cannot stop a seller from executing two paper deeds; it records claims in a tamper-evident ledger, reconciles them against typed-in or stubbed public records (EC, CERSAI, e-Courts), and refuses to send any conflicting or unverified file to a lender.
+- **What is real:** the append-only SHA-256 claim ledger and conflict rules, 30-year chain-of-title checks, manual public-record reconciliation logic, historical Kannada script normalisation and glossary, four-state reading model and bilingual attestation sheet, deed anatomy and s.57 certified-copy application, all 18 deterministic verifier checks, and the refusal.
+- **What is fixture or manual:** all records in the demo are synthetic (`core/fixtures.mjs`). The EC, CERSAI, e-Courts, Nadakacheri/sub-registrar, lender inbox, and co-heirs' replies are simulated or manual-entry. Licensed timestamps require `TSA_URL` (without it, the label is `hash: yes, licensed timestamp: no`).
+- **Out of scope:** preventing a double sale, adjudicating title (ownership decisions stay with the revenue authorities and courts), palm-leaf manuscripts, documents before ~1900, non-Kannada scripts (e.g. Marathi/Urdu records), handwriting recognition accuracy claims without a consented annotated dataset, and automatic translation of legal effect.
+- One succession rule set: Hindu Succession Act, male intestate, separate property. Other cases are routed to a person.
 - The value range uses illustrative guidance values and comparable sales.
 
 ## Rubric

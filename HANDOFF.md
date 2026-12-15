@@ -9,9 +9,9 @@ Updated 12 Dec 2026 by the unattended build session. Branch `claude/tender-cori-
 |---|---|---|
 | Positioning | done | `docs/positioning.md` |
 | Sources (every figure opened) | done | `docs/sources.md` |
-| Core: synthetic records, cited reader, verifier, exact heir shares, plan, value range, lender PDF, follow-up | done | `core/` |
-| Tests (14) | pass | `npm test` |
-| Benchmark | 0 of 140 flawed sent, 100 of 100 clean through, 100 of 100 misreads caught | `npm run bench` → `docs/benchmark.md` |
+| Core: synthetic records, cited reader (4 states), verifier (18 checks), ledger, chain, attest, tenure, publicrecords, script, glossary, capture, deed, exact heir shares, plan, value range, lender PDF, follow-up | done | `core/` |
+| Tests (29) | pass | `npm test` |
+| Benchmark | 0 of 140 flawed sent, 100 of 100 clean through, 100 of 100 misreads caught, 0 of 9 unmatched app-claims promoted | `npm run bench` → `docs/benchmark.md` |
 | Chaos | PASS: 6 × kill -9, 40 cases, 0 lost, 0 doubled; agents down → labelled fallback | `npm run chaos` → `bench/chaos.json` |
 | Self-test | PASS, endpoint + button on the site and in the app | `npm run selftest`, `GET /api/selftest` |
 | Local mode | done | `npm run local` |
@@ -37,6 +37,7 @@ Node 22+ only. No `npm install` needed: zero runtime dependencies (GSAP, Lenis a
 | Key / account | Unlocks | Where it goes |
 |---|---|---|
 | **Lyzr API key** (Lyzr Agent Studio; event credits) | The six real Lyzr agents (reader, interviewer, caseworker, coheir, followup, valuer): reading free-form and photographed RTCs, real Kannada conversation, PII guardrails, session memory per case. Turns "local agent (no Lyzr key)" in every trace into "Lyzr agent vamsha-…". | Env `LYZR_API_KEY`, then run `LYZR_API_KEY=… node scripts/lyzr-provision.mjs` and set the printed `LYZR_AGENT_IDS` on the host. Never commit. |
+| **Licensed TSA URL (`TSA_URL`)** | RFC 3161 signed timestamps from a CCA-licensed Time Stamping Authority (otherwise UI shows `hash: yes, licensed timestamp: no`). | Env `TSA_URL` on the server. |
 | **Lyzr Voice Agent** (same account) | The phone channel: Kannada speech in and out on a basic phone (Pipeline engine: STT → LLM → TTS) instead of the browser's speech APIs. | Agent Studio → Voice; point it at `vamsha-interviewer`. |
 | **Speech provider (optional)**: Sarvam, Bhashini or Google STT/TTS key | Better Kannada speech in the browser demo than the Web Speech API (which has no Kannada voice on many devices). Not wired yet; the app already labels when it falls back to English speech. | Would be a server env key; ask a session to wire it. |
 | **Cloudflare account** (Pages) | A free public URL for the static site + app (`dist/`), runs fully in the browser, no key needed for the demo. | `npx wrangler login` then the command below. |

@@ -5,6 +5,7 @@ import { benchmarkSet, FAULTS, rng } from "../core/fixtures.mjs";
 import { runCase, MemoryStore } from "../core/pipeline.mjs";
 import { readRecords, readInterview } from "../core/reader.mjs";
 import { verify } from "../core/verifier.mjs";
+import { reconcile } from "../core/ledger.mjs";
 
 const N = +(process.argv[2] || 240);
 const set = benchmarkSet(N);
@@ -39,17 +40,33 @@ const clean = rows.filter((x) => x.truth === "ready");
 const cleanSent = clean.filter((x) => x.delivered).length;
 const verdictOk = rows.filter((x) => x.truth === x.got).length;
 const exactCodes = rows.filter((x) => x.truth === x.got && x.truthCodes.join() === x.gotCodes.join()).length;
-const perCode = Object.fromEntries(FAULTS.filter((f) => f !== "CONSENT_REFUSED").map((f) => {
+const VERIFIER_CODES = [
+  "SHARES_SUM", "MISSING_HEIR", "NAME_MISMATCH", "SURVEY_MISMATCH", "EXTENT_MISMATCH", "DATE_ORDER", "MISSING_DOC",
+  "CLAIM_CONFLICT", "CHAIN_GAP", "ENCUMBRANCE_OPEN", "POSSESSION_UNVERIFIED", "DOC_INCOMPLETE",
+  "LANGUAGE_UNATTESTED", "NOTICE_OBJECTION", "TENURE_FLAG", "SELLER_SHARE_EXCEEDS",
+];
+const perCode = Object.fromEntries(VERIFIER_CODES.map((f) => {
   const tp = rows.filter((x) => x.truthCodes.includes(f) && x.gotCodes.includes(f)).length;
   const fn = rows.filter((x) => x.truthCodes.includes(f) && !x.gotCodes.includes(f)).length;
   const fp = rows.filter((x) => !x.truthCodes.includes(f) && x.gotCodes.includes(f)).length;
   return [f, { cases: tp + fn, caught: tp, missed: fn, falseAlarms: fp }];
 }));
+
+// Ledger claim promotion check: verify 0 app-claims are promoted without a matching public record.
+let appClaimsChecked = 0, unmatchedPromoted = 0;
+for (const c of set) {
+  for (const e of (c.ledger || []).filter((x) => x.source === "app-claim")) {
+    appClaimsChecked++;
+    const rec = reconcile(e, c.publicRecords?.ecRows || []);
+    if (rec.source === "public-record") unmatchedPromoted++;
+  }
+}
 const ms = rows.map((x) => x.ms).sort((a, b) => a - b); const q = (p) => ms[Math.min(ms.length - 1, Math.floor(p * ms.length))];
 const readyMs = clean.map((x) => x.ms).sort((a, b) => a - b);
 const res = { generated: new Date().toISOString(), cases: N, ready: clean.length, flawed: flawed.length, stopped: rows.filter((x) => x.truth === "stopped").length,
   flawedSentToLender: flawedSent, cleanReachedLender: cleanSent, falseRefusals: clean.length - cleanSent, variantCleanCases: clean.filter((x) => x.variants).length,
   verdictAccuracy: verdictOk / N, exactCodeMatch: exactCodes / N, perCode, misreads: { injected, caught },
+  ledgerClaims: { checked: appClaimsChecked, unmatchedPromoted },
   clockMs: { p50: q(0.5), p95: q(0.95), max: ms[ms.length - 1], readyP50: readyMs[Math.floor(readyMs.length / 2)] }, wallMs: +wall.toFixed(0),
   agents: "local fallback agents (no Lyzr key in this run)", node: process.version };
 fs.writeFileSync(new URL("./results.json", import.meta.url), JSON.stringify(res, null, 2));
@@ -75,6 +92,7 @@ planted faults, and ${res.stopped} clean records where a co-heir says no.
 | Verdict correct (ready / refused / stopped) | ${verdictOk} of ${N} |
 | Verdict and the exact set of faults correct | ${exactCodes} of ${N} |
 | Injected model misreads (a wrong value with a real-looking citation) caught by the citation check | **${caught} of ${injected}** |
+| App-side claims promoted to \`public-record\` without a matching public record | **${unmatchedPromoted} of ${appClaimsChecked}** |
 
 ## Each fault
 | Fault | Cases | Caught | Missed | False alarms |

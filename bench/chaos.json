@@ -1,12 +1,12 @@
 {
-  "generated": "2026-12-11T21:59:08.704Z",
+  "generated": "2026-12-15T11:01:42.182Z",
   "pass": true,
   "results": [
     {
       "round": "kill -9 the worker mid-case",
       "cases": 40,
-      "kills": 6,
-      "starts": 7,
+      "kills": 5,
+      "starts": 6,
       "lost": 0,
       "wrongVerdict": 0,
       "flawedSentToLender": 0,
@@ -14,7 +14,7 @@
       "duplicateDeliveries": 0,
       "stagesRunTwice": 0,
       "fallbackHops": 0,
-      "seconds": 4.6
+      "seconds": 6.3
     },
     {
       "round": "reader and interviewer agents down",
@@ -28,7 +28,7 @@
       "duplicateDeliveries": 0,
       "stagesRunTwice": 0,
       "fallbackHops": 80,
-      "seconds": 4.3
+      "seconds": 6
     }
   ]
 }
