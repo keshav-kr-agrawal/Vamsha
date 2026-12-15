@@ -1,0 +1,55 @@
+{
+ "thresholds": {
+  "WORD_MIN": 70,
+  "PAGE_MEAN_MIN": 72,
+  "LINE_MIN": 50
+ },
+ "suggested": 1410,
+ "suggestedWrong": [],
+ "toPerson": 225,
+ "fields": 1635,
+ "byKind": {
+  "clean": {
+   "n": 20,
+   "gated": 0,
+   "suggestedFromGated": 0,
+   "caught": 0,
+   "falseMismatch": 0,
+   "suggested": 362,
+   "wrong": 0,
+   "toPerson": 2
+  },
+  "fake": {
+   "n": 30,
+   "gated": 0,
+   "suggestedFromGated": 0,
+   "caught": 30,
+   "falseMismatch": 0,
+   "suggested": 511,
+   "wrong": 0,
+   "toPerson": 19
+  },
+  "blur": {
+   "n": 20,
+   "gated": 0,
+   "suggestedFromGated": 0,
+   "caught": 0,
+   "falseMismatch": 0,
+   "suggested": 349,
+   "wrong": 0,
+   "toPerson": 18
+  },
+  "old": {
+   "n": 20,
+   "gated": 20,
+   "suggestedFromGated": 0,
+   "caught": 0,
+   "falseMismatch": 0,
+   "suggested": 188,
+   "wrong": 0,
+   "toPerson": 186
+  }
+ },
+ "ms": 139961,
+ "pages": 180
+}

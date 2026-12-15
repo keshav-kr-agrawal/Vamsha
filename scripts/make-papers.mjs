@@ -31,13 +31,14 @@ export function paperHtml(p, { degrade } = {}) {
     const sig = /^Signature/.test(l) && p.sig ? `<span class="sig">${signatureSvg(p.sig)}</span>` : "";
     return `<div class="l${i === 0 ? " h" : ""}">${esc(l)}${sig}</div>`;
   }).join("");
-  const old = degrade === "old";
+  const old = degrade === "old"; const blur = degrade === "blur";
   return `<!doctype html><meta charset="utf-8"><style>
   @font-face{font-family:K;src:url(${font})} @font-face{font-family:K;src:url(${fontL});unicode-range:U+0000-024F}
   body{margin:0;background:${old ? "#b9a47a" : "#e9e6df"}}
   .page{width:1000px;margin:24px;padding:36px 44px;background:${old ? "#d8c49a" : "#fdfcf7"};border:1px solid #bbb;
     font:24px/1.5 K, "Noto Sans Kannada", sans-serif;color:${old ? "#4a3b22" : "#1b1b1b"};
-    ${old ? "transform:rotate(-1.6deg);filter:blur(1.5px) contrast(.7);font-style:italic;letter-spacing:1px" : ""}}
+    ${old ? "transform:rotate(-1.6deg);filter:blur(1.5px) contrast(.7);font-style:italic;letter-spacing:1px" : ""}
+    ${blur ? "transform:rotate(.8deg);filter:blur(.9px) contrast(.8) brightness(.93)" : ""}}
   .l{padding:4px 0;border-bottom:1px solid ${old ? "transparent" : "#ece9df"};display:flex;align-items:center;gap:18px}
   .h{font-weight:600;border-bottom:2px solid #333;margin-bottom:8px}
   .sig svg{display:block}
