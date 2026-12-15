@@ -1,6 +1,7 @@
+// npm run selftest: every demo case through the desk's rules, with the OCR as Tesseract read the synthetic papers.
+import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
 import { selfTest } from "../core/selftest.mjs";
-import { lyzrConfig } from "../core/agents.mjs";
-const r = await selfTest({ lyzr: lyzrConfig() });
-for (const [k, side] of [["GOOD", r.good], ["BAD", r.bad]]) { console.log(`\n${k} ${side.caseId} -> ${side.outcome}`); for (const h of [...side.hops, ...(side.journey || [])]) console.log(`  ${h.stage.padEnd(11)} ${h.component.padEnd(52)} ${h.summary}`); }
-console.log(""); for (const c of r.checks) console.log(`${c.pass ? "PASS" : "FAIL"}  ${c.name}`);
-console.log(`\nSELF-TEST ${r.pass ? "PASS" : "FAIL"} in ${r.seconds}s`); process.exit(r.pass ? 0 : 1);
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const r = selfTest(JSON.parse(fs.readFileSync(path.join(root, "test/fixtures/ocr.json"))));
+for (const x of r.results) console.log(`${x.pass ? "PASS" : "FAIL"}  [${x.case}] ${x.name}`);
+console.log(r.pass ? `SELF-TEST PASS (${r.results.length} checks, ${r.ms} ms)` : "SELF-TEST FAIL"); process.exit(r.pass ? 0 : 1);
