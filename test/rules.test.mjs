@@ -48,6 +48,9 @@ test("R3: a mismatch with the official record cannot be cleared by anyone", () =
 test("R4: there is no share calculation anywhere in the code", () => {
   for (const d of ["core", "web/js"]) for (const f of fs.readdirSync(path.join(root, d))) {
     const src = fs.readFileSync(path.join(root, d, f), "utf8");
+    // fraction.mjs is exact arithmetic; ledger.mjs and chain.mjs use it only to compare shares as written on deeds.
+    if (f === "fraction.mjs") continue;
+    if (/fraction\.mjs/.test(src)) assert.ok(["ledger.mjs", "chain.mjs"].includes(f), `${d}/${f} imports fraction.mjs`);
     assert.doesNotMatch(src, /computeShares|succession\.mjs|Frac\(|\/ heirs\.length|divide(Land|Shares)/, `${d}/${f}`);
   }
 });

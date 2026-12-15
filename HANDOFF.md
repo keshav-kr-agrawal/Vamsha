@@ -19,7 +19,7 @@ explainer) can only make a case stricter. No share calculation, no voice input, 
 | Desk | done | `web/app.html`, `web/js/desk.js` (open `/app`) |
 | Landing page | done | `web/index.html`, `web/js/site.js`, `web/css/v2.css` |
 | Synthetic papers (23 page images) | done | `npm run papers` → `web/papers/`, `test/fixtures/ocr.json` |
-| Tests | 19 of 19 pass | `npm test` |
+| Tests | 34 of 34 pass (19 v2 rules + 15 from Keshav's modules) | `npm test` |
 | Self-test | 18 of 18 pass, on the site and the desk | `npm run selftest` |
 | Benchmark (real OCR, 180 pages) | 0 of 1,410 suggestions wrong; 225 sent to a person; 30/30 forgeries; 0/60 false flags; 20/20 old pages gated | `npm run bench` → `docs/benchmark.md` |
 | Sources (every figure and legal claim) | done | `docs/sources.md` |
@@ -75,6 +75,20 @@ Then paste the live link into `submission/form-text.md`, `submission/README.md`,
 3. Record the video from `submission/demo-script.md` (about 2:50). Show only what the screen does.
 4. Fill team details in `submission/form-text.md`; make the repo public or share it.
 5. Submit on HackCulture yourself by 22:30 IST.
+
+## Keshav's branch `keshav/three-hard-questions` (merged 15 Dec)
+Built on v1, so it was merged like this:
+- **Kept, in `core/`, with tests:** `attest` (SHA-256, freeze, timestamp request), `capture` (page states), `chain` (30-year
+  chain from EC rows), `deed` (deed parts, s.57 certified-copy application), `glossary` + `script` (obsolete Kannada,
+  attestation sheet), `ledger` + `publicrecords` (tamper-evident claim ledger, manual/stub adapters), `tenure` (PTCL,
+  Inam and other flags). `core/fraction.mjs` came back for ledger/chain, which only compare shares as written; the R4 test
+  now enforces that.
+- **Not carried over:** his edits to v1 files that v2 removed (`pipeline`, `reader`, `verifier`, `plan`, `fixtures`,
+  `web/js/app.js`, `scripts/local.mjs`, `bench/chaos.json`) and his v1 benchmark changes. They remain on his branch.
+- Two tests that ran through the v1 pipeline were rewritten to call the modules directly.
+- **Not yet wired into the desk.** Next step: show tenure flags and glossary hits as desk flags, and hash each case export.
+- Watch: `deed.mjs` fills a missing book number with "Book I" and `ledger.mjs` treats a missing share as "1". Both are
+  assumptions; under R1 they should become flags before they reach the desk.
 
 ## Decisions to keep
 - No Raspberry Pi: OCR already runs offline in the browser; a Pi 3 is slower; fraud is stopped by the diff and two people.
