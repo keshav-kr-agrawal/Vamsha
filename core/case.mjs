@@ -108,7 +108,9 @@ const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.ch
 export function flags(st, now = new Date()) {
   const out = [];
   const add = (id, severity, title, detail, { clearable = false, fix = "", cites = [] } = {}) => {
-    const f = { id, severity, title, detail, clearable, fix, cites, evidence: hash(title + detail) };
+    // hard: no person can clear it; it only goes away if the facts change. Otherwise a non-clearable flag goes away
+    // when the missing action is done (a paper added, a check marked).
+    const f = { id, severity, title, detail, clearable, hard: !clearable && /^No one can clear this/.test(fix), fix, cites, evidence: hash(title + detail) };
     const c = st.clears[id];
     if (c && c.evidence === f.evidence) { f.cleared = { by: c.by, at: c.at, reason: c.reason }; }
     out.push(f);
@@ -183,7 +185,8 @@ export function flags(st, now = new Date()) {
     for (const m of members) if (beq.length && !beq.some((x) => x.b && sameName(x.b.to, m)))
       add(`x:left-out:${nameKey(m)}`, "normal", `${m} gets nothing under the will`, "This is the testator's choice and can be valid, but heirs left out often contest. The family should know before they file.", { clearable: true, fix: "Note that the family was told." });
     const wit = multi(will, "witness");
-    if (wit.length < 2) add("will:witnesses", "high", `The will shows ${wit.length} attesting witness${wit.length === 1 ? "" : "es"}`, "The Indian Succession Act (s.63) needs two attesting witnesses.", { fix: "No one can clear this. Bring a properly attested will or a court order." });
+    const willPending = Object.values(will.fields).some((f) => f.status === "suggested" || f.status === "needs_human");
+    if (!willPending && wit.length < 2) add("will:witnesses", "high", `The will shows ${wit.length} attesting witness${wit.length === 1 ? "" : "es"}`, "The Indian Succession Act (s.63) needs two attesting witnesses.", { fix: "No one can clear this. Bring a properly attested will or a court order." });
     const reg = val(will, "registration");
     if (reg && /not registered/i.test(reg)) add("will:unregistered", "normal", "The will is not registered", "Registering a will is optional in law, but an unregistered will gets more scrutiny and is easier to dispute.", { clearable: true, fix: "Note it; a second person clears it." });
     for (const [item, text] of Object.entries(WILL_ITEMS)) {

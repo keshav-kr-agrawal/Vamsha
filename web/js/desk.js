@@ -1,0 +1,299 @@
+// The operator's desk. Everything the rules decide comes from /core (the same code the tests and the self-test
+// run); this file only shows the case and records what people do. OCR runs here, in the browser (Tesseract,
+// vendored, offline). Papers and the case log stay in this browser (IndexedDB); agents get OCR text only.
+import * as C from "../core/case.mjs";
+import { normalise } from "../core/ocr.mjs";
+import { SPECS } from "../core/fields.mjs";
+import { imageSignals } from "../core/imagesig.mjs";
+import { reportPdf } from "../core/report.mjs";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const KINDS = { rtc: "RTC (Pahani)", official_rtc: "RTC (Pahani), official copy", death: "Death certificate", family_tree: "Family tree certificate", will: "Will", ref_signature: "Earlier registered document (signature page)", old_record: "Old record / other" };
+
+let INDEX = [], key = null, log = [], sel = null, selField = null, view = "orig", hoursLater = 0, api = null, busy = false;
+const images = new Map(); // paperId -> HTMLImageElement
+const clips = new Map();  // personId -> blob URL (kept in memory only, never in the log or the report)
+const now = () => new Date(Date.now() + hoursLater * 3600e3);
+const who = () => $("#who").value;
+const st = () => C.reduce(log);
+
+// ---------- storage (IndexedDB, this browser only) ----------
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open("vamsha-desk", 1); r.onupgradeneeded = () => r.result.createObjectStore("cases"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function save() { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").put(log, key); }
+async function load(k) { const db = await idb(); return new Promise((res) => { const r = db.transaction("cases").objectStore("cases").get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); }
+async function drop(k) { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").delete(k); }
+
+// ---------- OCR ----------
+let worker = null;
+async function ocr(src, size) {
+  if (!worker) {
+    const abs = (p) => new URL(p, location.href).href;
+    worker = await Tesseract.createWorker(["kan", "eng"], 1, { workerPath: abs("vendor/tesseract/worker.min.js"), corePath: abs("vendor/tesseract/core"), langPath: abs("vendor/tesseract/lang"), gzip: true });
+  }
+  const r = await worker.recognize(src, {}, { blocks: true });
+  return normalise(r.data, size);
+}
+const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+
+// ---------- agents (Lyzr via the server when it has a key; otherwise the labelled local fallback) ----------
+async function health() {
+  if (api !== null) return api;
+  try { const r = await fetch("api/health", { cache: "no-store" }); api = r.ok ? await r.json() : false; } catch { api = false; }
+  $("#runtime").textContent = api ? `Agents: ${api.runtime}.` : "Agents: in this browser, local fallback (no server, no Lyzr key).";
+  return api;
+}
+async function agent(job, input) {
+  if (await health()) { try { const r = await fetch(`api/agent/${job}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ input, caseId: key }) }); if (r.ok) return r.json(); } catch {} }
+  const a = await import("../core/agents.mjs"); return a.runAgent(job, input, { lyzr: null });
+}
+async function agentEvent(job, paperId, input) {
+  const r = await agent(job, input);
+  log.push({ type: "agent", job, paperId, component: r.component, out: r.out, by: `agent:${job}`, at: now().toISOString() });
+}
+
+// ---------- adding a paper ----------
+async function addPaper({ paperId, kind, title, role, file, ref, bytes, signals = true }) {
+  progress(`Reading “${title}” with Tesseract (Kannada + English), in this browser…`);
+  const img = await loadImg(file); images.set(paperId, img);
+  const o = await ocr(img, { w: img.naturalWidth, h: img.naturalHeight });
+  const sig = signals && bytes && role === "family" ? imageSignals(bytes) : [];
+  log.push(C.addPaperEvent({ paperId, kind, title, role, file, ocr: o, signals: sig, by: who(), at: now().toISOString(), ref }));
+  const p = st().papers[paperId];
+  if (p.gate.readable && SPECS[kind]?.length) {
+    progress(`Second reading by the reader agent…`);
+    await agentEvent("reader", paperId, { kind, lines: o.lines, keys: SPECS[kind].map((s) => s[0]) });
+  }
+  if (role === "family" && ["rtc", "will", "death"].includes(kind)) await agentEvent("skeptic", paperId, { kind, fields: Object.fromEntries(Object.values(p.fields).filter((f) => f.value).map((f) => [f.key, f.value])) });
+  if (kind === "will") await agentEvent("will_checker", paperId, { lines: o.lines });
+  await save();
+}
+
+async function openCase(k) {
+  key = k; sel = null; selField = null; images.clear(); hoursLater = 0;
+  const saved = await load(k);
+  if (saved) { log = saved; for (const id of st().order) images.set(id, await loadImg(st().papers[id].file)); }
+  else {
+    const c = INDEX.find((x) => x.key === k);
+    log = [{ type: "open", caseId: k, at: now().toISOString(), by: who() }];
+    render();
+    for (const p of c?.papers || []) await addPaper({ paperId: p.id, kind: p.kind, title: p.title, role: p.kind === "official_rtc" ? "official" : "family", file: p.file, ref: p.kind === "official_rtc" ? "Bhoomi RTC (simulated)" : null, signals: false });
+    await save();
+  }
+  sel = st().order[0] || null; progress(""); render();
+}
+
+// ---------- actions (every one is checked by the rules before it is written) ----------
+function act(e) {
+  const full = { ...e, by: who(), at: now().toISOString() };
+  const why = C.refuse(log, full, now());
+  if (why) { toast(why, true); return false; }
+  log.push(full); save(); render(); return true;
+}
+
+// ---------- render ----------
+function render() {
+  const s = st(); const v = C.status(s, now());
+  const sb = $("#status"); sb.className = "dbar__status " + (v.cleared ? "is-ok" : "is-no");
+  sb.innerHTML = `<b>${esc(v.label)}</b><span class="caps muted">${v.freshness.asOf ? `True as of ${esc(C.fmtIst(v.freshness.asOf))} · expires ${esc(C.fmtIst(v.freshness.expires))}` : "No official copy yet: nothing is true as of any time"}${hoursLater ? ` · demo clock +${hoursLater} h` : ""}</span>`;
+  renderPapers(s); renderViewer(s); renderFields(s); renderFlags(s, v); renderId(s); renderAudit();
+}
+
+function paperState(p) {
+  if (!p.gate.readable) return ["needs human reading", "s--human"];
+  const f = Object.values(p.fields);
+  const waiting = f.filter((x) => x.status === "suggested").length, human = f.filter((x) => x.status === "needs_human").length;
+  if (human) return [`${human} to read`, "s--human"];
+  if (waiting) return [`${waiting} to approve`, "s--wait"];
+  return ["checked", "s--ok"];
+}
+function renderPapers(s) {
+  $("#pCount").textContent = `${s.order.length} on file`;
+  $("#plist").innerHTML = s.order.map((id) => { const p = s.papers[id]; const [t, c] = paperState(p);
+    return `<li><button data-p="${esc(id)}" aria-current="${id === sel}"><span class="t">${esc(p.title)}</span><span class="s ${c}">${esc(t)}</span><span class="r">${p.role === "official" ? `official copy · fetched ${esc(C.fmtIst(p.at))}` : "brought by the family · a copy, not proof"}</span></button></li>`; }).join("");
+  const c = INDEX.find((x) => x.key === key);
+  const hasLater = c?.later && !s.papers[c.later.id];
+  $("#recheckBox").innerHTML = C.officials(s).length ? `<p class="caps muted">Checks expire ${C.TTL_HOURS} h after the official copy was fetched. Before anyone relies on this case, fetch the RTC again.</p>
+    <div class="fx">${hasLater ? `<button class="dbtn dbtn--solid" id="recheck">Re-check: fetch the official RTC again (simulated, 18 Dec)</button>` : `<span class="caps muted">To re-check a real case, add the new official copy under “Add a paper”.</span>`}
+    <button class="dbtn" id="later">${hoursLater ? "Back to now" : `Look at this case ${C.TTL_HOURS + 1} h later`}</button></div>` : "";
+}
+
+function boxesSvg(p) {
+  const { w, h } = p.ocr.size || { w: 1, h: 1 };
+  const rects = Object.values(p.fields).filter((f) => f.bbox).map((f) => {
+    const cls = f.status === "needs_human" ? "box--h" : f.status === "suggested" ? "box--s" : f.status === "rejected" ? "" : "box--a";
+    const b = f.bbox; return cls ? `<rect class="box ${cls}${f.key === selField ? " box--hl" : ""}" x="${b.x0 - 4}" y="${b.y0 - 4}" width="${b.x1 - b.x0 + 8}" height="${b.y1 - b.y0 + 8}" rx="4"/>` : ""; }).join("");
+  const gate = !p.gate.readable ? p.ocr.lines.map((l) => `<rect class="box box--h" x="${l.bbox.x0 - 4}" y="${l.bbox.y0 - 4}" width="${l.bbox.x1 - l.bbox.x0 + 8}" height="${l.bbox.y1 - l.bbox.y0 + 8}"/>`).join("") : "";
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${rects}${gate}</svg>`;
+}
+function enhanced(img) {
+  // A reading aid for a person: grey, contrast stretched between the 2nd and 98th percentile, drawn at 2x.
+  const c = document.createElement("canvas"); c.width = img.naturalWidth * 2; c.height = img.naturalHeight * 2;
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height); const px = d.data; const hist = new Array(256).fill(0);
+  for (let i = 0; i < px.length; i += 4) { const g = (px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11) | 0; px[i] = g; hist[g]++; }
+  const n = px.length / 4; let lo = 0, hi = 255, acc = 0; for (; lo < 255 && (acc += hist[lo]) < n * .02; lo++); acc = 0; for (; hi > 0 && (acc += hist[hi]) < n * .02; hi--);
+  for (let i = 0; i < px.length; i += 4) { const g = Math.max(0, Math.min(255, ((px[i] - lo) * 255) / Math.max(1, hi - lo))); px[i] = px[i + 1] = px[i + 2] = g; }
+  x.putImageData(d, 0, 0); return c;
+}
+function renderViewer(s) {
+  const p = s.papers[sel]; const box = $("#vImg");
+  if (!p) { box.innerHTML = `<p class="progress" style="padding:1em" id="prog"></p>`; $("#vTitle").textContent = ""; $("#vCap").textContent = ""; return; }
+  $("#vTitle").textContent = p.title; box.innerHTML = "";
+  const img = images.get(sel);
+  if (img) { const el = view === "enh" ? enhanced(img) : img.cloneNode(); box.appendChild(el); box.insertAdjacentHTML("beforeend", boxesSvg(p)); }
+  $("#vOrig").setAttribute("aria-pressed", view === "orig"); $("#vEnh").setAttribute("aria-pressed", view === "enh");
+  $("#vCap").textContent = view === "enh" ? "Enhanced view: grey, contrast stretched, 2× size. A reading aid for you; the original is the record." : `Violet: suggested, waiting for a person. Dashed red: a person must read this. Green: approved by a person. Tesseract mean confidence ${p.ocr.meanConf}%.`;
+}
+
+function renderFields(s) {
+  const p = s.papers[sel];
+  if (!p) { $("#ftable").innerHTML = ""; $("#gateBox").innerHTML = ""; $("#addField").innerHTML = ""; $("#willBox").innerHTML = ""; $("#agentBox").innerHTML = ""; $("#fSub").textContent = ""; return; }
+  $("#fSub").textContent = `${KINDS[p.kind] || p.kind} · ${p.role === "official" ? "official copy" : "family's copy"}`;
+  $("#gateBox").innerHTML = p.gate.readable ? "" : `<div class="gate"><b>Needs human reading. Vamsha suggests nothing from this page.</b>${p.gate.reasons.map((r) => `<span>${esc(r)}</span>`).join("")}<span class="caps">Use the enhanced view, read it yourself, and type only what you can read.</span></div>`;
+  const rows = Object.values(p.fields).map((f) => {
+    const st = { suggested: "suggested", needs_human: "read it yourself", approved: `approved · ${f.by}`, corrected: `typed · ${f.by}`, rejected: `rejected · ${f.by}` }[f.status];
+    const val = f.value != null ? esc(f.value) : "—";
+    const sub = f.status === "needs_human" ? `<small>${esc(f.reason)}${f.seen ? ` · OCR saw “${esc(f.seen)}” (not used)` : ""}</small>` : f.conf != null && f.src === "ocr" ? `<small>OCR ${f.conf}% · line ${f.line}</small>` : f.note ? `<small>${esc(f.note)}</small>` : "";
+    const acts = [f.status === "suggested" ? `<button class="dbtn dbtn--solid" data-a="approve" data-k="${esc(f.key)}">Approve</button>` : "",
+      f.status !== "approved" ? `<button class="dbtn" data-a="type" data-k="${esc(f.key)}">${f.status === "corrected" ? "Retype" : "Type"}</button>` : "",
+      ["suggested", "needs_human"].includes(f.status) ? `<button class="dbtn dbtn--red" data-a="reject" data-k="${esc(f.key)}">Reject</button>` : ""].join("");
+    return `<tr class="${f.status === "needs_human" ? "is-h" : ""}" data-row="${esc(f.key)}"><td>${esc(f.label)}</td><td class="v">${val}${sub}</td><td class="st">${esc(st)}</td><td><div class="act">${acts}</div></td></tr>`;
+  }).join("");
+  const nSug = Object.values(p.fields).filter((f) => f.status === "suggested").length;
+  $("#gateBox").insertAdjacentHTML("beforeend", nSug > 1 ? `<button class="dbtn" id="approveAll">Approve all ${nSug} suggested: I compared each with the image</button>` : "");
+  $("#ftable").innerHTML = rows ? `<tr><th>Field</th><th>Value</th><th>Status</th><th></th></tr>${rows}` : `<tr><td class="muted">No fields suggested. Type what you can read below.</td></tr>`;
+  const keys = (SPECS[p.kind] || []).map((x) => x[0]);
+  $("#addField").innerHTML = `<details><summary class="caps muted">Type a field the machine missed</summary><div class="addp__body">
+    <label>Field <input class="inl" id="nfKey" list="nfKeys" placeholder="e.g. owner, testator, witness2"></label><datalist id="nfKeys">${keys.map((k) => `<option>${esc(k)}</option>`).join("")}</datalist>
+    <label>Exactly as written <input class="inl" id="nfVal"></label><button class="dbtn" id="nfAdd">Add as typed by me</button></div></details>`;
+  renderWill(s, p); renderAgents(s, p);
+}
+
+function sigCrop(paperId) {
+  const p = st().papers[paperId]; const img = images.get(paperId); if (!p || !img) return null;
+  const l = p.ocr.lines.find((x) => /^Signature/i.test(x.text)); if (!l) return null;
+  const words = l.words.filter((w) => /Signature|testator|:/.test(w.text)); const x0 = Math.max(...words.map((w) => w.bbox.x1), l.bbox.x0) + 8;
+  const c = document.createElement("canvas"); const H = 90, W = 300; c.width = W; c.height = H;
+  c.getContext("2d").drawImage(img, x0, l.bbox.y0 - 30, W, H, 0, 0, W, H); return c;
+}
+function renderWill(s, p) {
+  if (p.kind !== "will") { $("#willBox").innerHTML = ""; return; }
+  const ref = s.order.find((id) => s.papers[id].kind === "ref_signature");
+  const items = Object.entries(C.WILL_ITEMS).map(([k, t]) => { const m = s.will[k];
+    return `<li><span>${esc(t)}</span>${m ? `<span class="m ${m.mark === "ok" ? "m--ok" : "m--no"}">${m.mark === "ok" ? "checked" : "problem"} · ${esc(m.by)}: ${esc(m.note)}</span>` : `<span class="fx" style="display:flex;gap:.4em;flex-wrap:wrap"><input class="inl" data-wn="${k}" placeholder="What you looked at"><button class="dbtn" data-w="${k}" data-m="ok">Checked</button><button class="dbtn dbtn--red" data-w="${k}" data-m="problem">Problem</button></span>`}</li>`; }).join("");
+  $("#willBox").innerHTML = `<div class="panel"><h3>Will checklist</h3><p class="hint">People mark these, never the software. A second person (not the one who approved the fields) must do it. Vamsha never divides land: bequests are taken exactly as written.</p>
+    <div class="sigs"><figure><figcaption class="caps muted">Signature on this will</figcaption><div id="sigA"></div></figure><figure><figcaption class="caps muted">${ref ? "Reference: earlier registered document" : "No reference signature on file. Add one."}</figcaption><div id="sigB"></div></figure></div>
+    <ul class="wl">${items}</ul></div>`;
+  const a = sigCrop(p.id), b = ref && sigCrop(ref); if (a) $("#sigA").appendChild(a); if (b) $("#sigB").appendChild(b);
+}
+function renderAgents(s, p) {
+  const notes = s.agents.filter((a) => a.paperId === p.id);
+  $("#agentBox").innerHTML = notes.length ? `<div class="panel"><h3>What the agents said (advice only)</h3>${notes.map((a) => `<p class="hint"><b>${esc(a.component)}</b> · ${esc(a.job)}: ${esc(summary(a))}</p>`).join("")}</div>` : "";
+}
+const summary = (a) => a.job === "reader" ? (a.out.fields.length ? `${a.out.fields.length} fields compared with the OCR` : "no disagreement with the OCR") : a.job === "skeptic" ? (a.out.checks.map((c) => c.title).join("; ") || "nothing to add") : a.job === "will_checker" ? `${a.out.witnesses.length} witness line(s) found; registration: ${a.out.registration || "not found"}; ${a.out.bequests.length} bequest(s) copied as written` : "";
+
+function renderFlags(s, v) {
+  const order = (f) => (f.cleared ? 2 : 0) + (f.severity === "high" ? 0 : 1);
+  const fl = [...v.flags].sort((a, b) => order(a) - order(b));
+  $("#flSub").textContent = `${v.open} open · ${v.high} high · ${v.pending} to approve`;
+  $("#flags").innerHTML = fl.map((f) => `<li class="flag ${f.severity === "high" ? "flag--high" : ""} ${f.cleared ? "is-cleared" : ""}">
+    <span class="ft">${esc(f.title)}</span><span class="fd">${esc(f.detail)}</span>
+    ${f.cleared ? `<span class="ff">Cleared by ${esc(f.cleared.by)} · ${esc(C.fmtIst(f.cleared.at))}: ${esc(f.cleared.reason)}</span>` : `<span class="ff">${esc(f.fix)}</span>`}
+    <span class="fx"><span class="tag">${f.severity}${f.hard ? " · no one can clear this" : f.clearable ? " · a person clears it with a reason" : " · goes away when done"}</span>
+      ${(f.cites || []).filter((c) => c.paper).map((c) => `<button class="dbtn" data-cite="${esc(c.paper)}">Show ${esc(s.papers[c.paper]?.title || c.paper)}</button>`).join("")}
+      ${f.clearable && !f.cleared ? `<input class="inl" style="flex:1;min-width:10em" data-cr="${esc(f.id)}" placeholder="Why you are clearing it"><button class="dbtn" data-clear="${esc(f.id)}">Clear</button>` : ""}</span></li>`).join("") || `<li class="muted">No flags.</li>`;
+  $("#explainBox").innerHTML = `<div class="panel"><h3>For the family</h3><p class="hint">The explainer agent drafts a plain-language note from the open flags only. Read it before you show it.</p><button class="dbtn" id="explain">Draft the note</button><div id="explainOut"></div></div>`;
+}
+
+function renderId(s) {
+  const ids = Object.values(s.identities);
+  $("#idBox").innerHTML = `<div class="panel"><h3>Identity: video check</h3><p class="hint">Like video KYC: the applicant turns their head as asked, in a random order, then reads a random phrase aloud. A second person watches the clip against their photo ID. Nothing passes on its own. No voice-only answers are taken.</p>
+    ${ids.map((i) => `<div class="panel"><b>${esc(i.name)}</b><span class="hint">Recorded ${esc(C.fmtIst(i.at))} by ${esc(i.by)} · asked: ${esc(i.order.join(" → "))} · phrase “${esc(i.phrase)}”</span>
+      ${clips.get(i.personId) ? `<video src="${clips.get(i.personId)}" controls playsinline style="width:100%"></video>` : `<span class="hint">The clip is not on this computer any more (clips are never stored in the case log).</span>`}
+      ${i.review ? `<span class="m ${i.review.mark === "match" ? "m--ok" : "m--no"}">${esc(i.review.mark)} · ${esc(i.review.by)}: ${esc(i.review.note)}</span>` : `<input class="inl" data-in="${esc(i.personId)}" placeholder="What you compared (photo ID, phrase)"><span style="display:flex;gap:.4em;flex-wrap:wrap"><button class="dbtn" data-rv="${esc(i.personId)}" data-m="match">Same person, phrase right</button><button class="dbtn dbtn--red" data-rv="${esc(i.personId)}" data-m="no_match">Does not match</button><button class="dbtn" data-rv="${esc(i.personId)}" data-m="redo">Record again</button></span>`}</div>`).join("")}
+    <div id="cam"></div><span style="display:flex;gap:.4em;flex-wrap:wrap"><input class="inl" id="idName" placeholder="Applicant's name as on their photo ID" style="flex:1"><button class="dbtn dbtn--solid" id="idRec">Record the check</button></span></div>`;
+}
+function renderAudit() {
+  $("#audit").innerHTML = log.map((e) => `<li>${esc(C.fmtIst(e.at))} · ${esc(e.by)} · ${esc(e.type)}${e.key ? ` ${esc(e.key)}` : ""}${e.action ? ` ${esc(e.action)}` : ""}${e.flagId ? ` ${esc(e.flagId)}` : ""}${e.item ? ` ${esc(e.item)} ${esc(e.mark)}` : ""}${e.component ? ` · ${esc(e.component)}` : ""}${e.title ? ` · ${esc(e.title)}` : ""}</li>`).join("");
+}
+
+// ---------- identity capture ----------
+const WORDS = [["ಹಸಿರು", "green"], ["ಹೊಲ", "field"], ["ನದಿ", "river"], ["ಮಳೆ", "rain"], ["ಬೆಟ್ಟ", "hill"], ["ಏಳು", "seven"], ["ಮೂರು", "three"], ["ಕೆಂಪು", "red"], ["ಆನೆ", "elephant"], ["ಮನೆ", "house"], ["ಹೂವು", "flower"], ["ಒಂಬತ್ತು", "nine"]];
+const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const CUE = { up: "Look up ⬆ · ಮೇಲೆ ನೋಡಿ", down: "Look down ⬇ · ಕೆಳಗೆ ನೋಡಿ", left: "Turn left ⬅ · ಎಡಕ್ಕೆ ತಿರುಗಿ", right: "Turn right ➡ · ಬಲಕ್ಕೆ ತಿರುಗಿ" };
+async function recordIdentity() {
+  const name = $("#idName").value.trim(); if (!name) return toast("Type the applicant's name as it is on their photo ID.", true);
+  if (!navigator.mediaDevices?.getUserMedia) return toast("No camera here. Identity can only be checked by video, so this stays open.", true);
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); } catch { return toast("Camera not allowed or not found. Identity stays unchecked.", true); }
+  const order = shuffle(["up", "down", "left", "right"]); const ph = shuffle(WORDS).slice(0, 4);
+  const phrase = `${ph.map((w) => w[0]).join(" ")} (${ph.map((w) => w[1]).join(" ")})`;
+  $("#cam").innerHTML = `<div class="cam"><video autoplay muted playsinline></video><div class="cam__cue" id="cue">Look at the camera · ಕ್ಯಾಮರಾ ನೋಡಿ</div></div>`;
+  const v = $("#cam video"); v.srcObject = stream;
+  const rec = new MediaRecorder(stream); const chunks = []; rec.ondataavailable = (e) => chunks.push(e.data); rec.start();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(2000); for (const d of order) { $("#cue").textContent = CUE[d]; await wait(2500); }
+  $("#cue").textContent = `Read aloud · ಜೋರಾಗಿ ಓದಿ: ${ph.map((w) => w[0]).join(" ")}`; await wait(5000);
+  rec.stop(); await new Promise((r) => (rec.onstop = r)); stream.getTracks().forEach((t) => t.stop()); $("#cam").innerHTML = "";
+  const personId = "p" + Date.now().toString(36); clips.set(personId, URL.createObjectURL(new Blob(chunks, { type: "video/webm" })));
+  act({ type: "identity", personId, name, order, phrase });
+}
+
+// ---------- events ----------
+document.addEventListener("click", async (ev) => {
+  const t = ev.target.closest("button, tr[data-row]"); if (!t) return;
+  const d = t.dataset;
+  if (d.p) { sel = d.p; selField = null; render(); }
+  else if (d.row && !ev.target.closest("button")) { selField = d.row; renderViewer(st()); }
+  else if (d.a === "approve") act({ type: "field", paperId: sel, key: d.k, action: "approve" });
+  else if (d.a === "type") { const f = st().papers[sel].fields[d.k]; const td = t.closest("tr").querySelector(".v");
+    td.innerHTML = `<input class="inl" id="ty" value="${esc(f.value ?? "")}" placeholder="Exactly as written on the paper"><button class="dbtn" id="tyOk">Save as typed by me</button>`; $("#ty").focus();
+    $("#tyOk").onclick = () => act({ type: "field", paperId: sel, key: d.k, action: "correct", value: $("#ty").value, reason: "read from the paper by a person" }); }
+  else if (t.id === "approveAll") { for (const f of Object.values(st().papers[sel].fields)) if (f.status === "suggested") { const e = { type: "field", paperId: sel, key: f.key, action: "approve", by: who(), at: now().toISOString() }; if (!C.refuse(log, e, now())) log.push(e); } save(); render(); }
+  else if (d.a === "reject") act({ type: "field", paperId: sel, key: d.k, action: "reject", reason: "not legible or not on the paper" });
+  else if (t.id === "nfAdd") act({ type: "field", paperId: sel, key: $("#nfKey").value.trim(), action: "correct", value: $("#nfVal").value, reason: "typed by a person; not read by the machine", label: $("#nfKey").value.trim() });
+  else if (d.cite) { sel = d.cite; render(); }
+  else if (d.clear) act({ type: "clear", flagId: d.clear, evidence: C.flags(st(), now()).find((f) => f.id === d.clear)?.evidence, reason: document.querySelector(`[data-cr="${CSS.escape(d.clear)}"]`).value });
+  else if (d.w) act({ type: "will_mark", item: d.w, mark: d.m, note: document.querySelector(`[data-wn="${d.w}"]`).value.trim() });
+  else if (d.rv) act({ type: "identity_review", personId: d.rv, mark: d.m, note: document.querySelector(`[data-in="${CSS.escape(d.rv)}"]`).value.trim() || (d.m === "match" ? "" : "see clip") }) ;
+  else if (t.id === "idRec") recordIdentity();
+  else if (t.id === "vOrig" || t.id === "vEnh") { view = t.id === "vEnh" ? "enh" : "orig"; renderViewer(st()); }
+  else if (t.id === "later") { hoursLater = hoursLater ? 0 : C.TTL_HOURS + 1; render(); }
+  else if (t.id === "recheck" && !busy) { busy = true; const c = INDEX.find((x) => x.key === key); await addPaper({ paperId: c.later.id, kind: c.later.kind, title: c.later.title + " (re-check)", role: "official", file: c.later.file, ref: "Bhoomi RTC (simulated), re-check", signals: false }); busy = false; sel = c.later.id; progress(""); render(); }
+  else if (t.id === "explain") { const open = C.flags(st(), now()).filter((f) => !f.cleared); $("#explainOut").innerHTML = `<p class="progress">Asking the explainer…</p>`;
+    const r = await agent("explainer", { flags: open.map((f) => ({ title: f.title, fix: f.fix })) }); log.push({ type: "agent", job: "explainer", component: r.component, out: r.out, by: "agent:explainer", at: now().toISOString() }); save();
+    $("#explainOut").innerHTML = `<p lang="kn" style="font-size:1.15em">${esc(r.out.kn)}</p><p>${esc(r.out.en)}</p><p class="hint">${esc(r.component)} · a draft for you to read first; it adds no facts.</p>`; renderAudit(); }
+  else if (t.id === "pdfBtn") { const b = new Blob([reportPdf(st(), now())], { type: "application/pdf" }); window.open(URL.createObjectURL(b), "_blank"); }
+  else if (t.id === "stBtn") selfTestDialog();
+  else if (t.id === "dlgClose") $("#dlg").close();
+});
+$("#casePick").addEventListener("change", async (e) => { if (e.target.value === "__reset") { await drop(key); e.target.value = key; return openCase(key); } if (e.target.value === "__new") { key = "new-" + Date.now().toString(36); log = [{ type: "open", caseId: key, at: now().toISOString(), by: who() }]; sel = null; images.clear(); await save(); render(); $("#addp").open = true; return; } openCase(e.target.value); });
+$("#addFile").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return; const role = $("#addRole").value; const kind = $("#addKind").value;
+  if (role === "official" && !$("#addRef").value.trim()) { toast("Write the portal reference for the official copy.", true); e.target.value = ""; return; }
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const file = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+  const id = "u" + Date.now().toString(36);
+  await addPaper({ paperId: id, kind: role === "official" ? "official_rtc" : kind, title: (role === "official" ? KINDS.official_rtc : KINDS[kind]) + ` (${f.name.slice(0, 30)})`, role, file, ref: $("#addRef").value.trim() || null, bytes });
+  sel = id; progress(""); render(); e.target.value = "";
+});
+$("#who").addEventListener("change", render);
+
+async function selfTestDialog() {
+  const [{ selfTest }, ocrMap] = await Promise.all([import("../core/selftest.mjs"), fetch("data/ocr.json").then((r) => r.json())]);
+  const r = selfTest(ocrMap);
+  $("#dlgBody").innerHTML = `<h2 style="font-size:1.8em;margin-bottom:.4em">${r.pass ? "Self-test passed" : "Self-test FAILED"}</h2><p class="hint">Every demo case replayed through the same rules as this desk, with the OCR exactly as Tesseract read the synthetic papers, and scripted actions by an operator and a second reviewer. ${r.results.length} checks in ${r.ms} ms, in this browser.</p><ol>${r.results.map((x) => `<li class="${x.pass ? "pass" : "fail"}">${x.pass ? "PASS" : "FAIL"} [${esc(x.case)}] ${esc(x.name)}</li>`).join("")}</ol>`;
+  $("#dlg").showModal();
+}
+function toast(msg, bad) { const t = document.createElement("div"); t.className = "toast" + (bad ? " toast--no" : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 4200); }
+function progress(msg) { const p = $("#prog"); if (p) p.textContent = msg; else if (msg) { $("#vImg").innerHTML = `<p class="progress" style="padding:1em" id="prog">${esc(msg)}</p>`; } }
+
+// ---------- boot ----------
+(async () => {
+  health();
+  INDEX = await fetch("papers/index.json").then((r) => r.json());
+  $("#addKind").innerHTML = Object.entries(KINDS).filter(([k]) => k !== "official_rtc").map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("");
+  $("#casePick").innerHTML = INDEX.map((c) => `<option value="${c.key}">${esc(c.label)}</option>`).join("") + `<option value="__new">New case: upload papers</option><option value="__reset">Start this case again</option>`;
+  const want = new URLSearchParams(location.search).get("case") || INDEX[0].key; $("#casePick").value = want;
+  await openCase(want);
+})();

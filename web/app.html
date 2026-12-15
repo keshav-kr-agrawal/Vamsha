@@ -3,73 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vamsha · open a case</title>
-<meta name="description" content="Open a synthetic land-record case: Vamsha reads the RTC with citations, interviews the family in Kannada, verifies every share in code and builds a lender-ready file.">
+<title>Vamsha · the operator's desk</title>
+<meta name="description" content="The JanAI Café operator's desk for an inheritance case: Vamsha reads what it can, flags what it can't, compares every paper with the official record, and nothing moves without two people.">
 <meta name="theme-color" content="#13291d">
 <link rel="icon" href="img/mark.svg" type="image/svg+xml">
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/site.css">
-<link rel="stylesheet" href="css/app.css">
-<script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.insertAdjacentHTML("afterbegin",'<div style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#F3F7F2;color:#13291D;font:18px/1.5 system-ui;padding:2em;text-align:center"><div><h1 style="font-size:28px;margin:0 0 .5em">Vamsha needs a small local server</h1><p>Browsers block this page\'s code when it is opened as a file. In the project folder run <b>npm start</b>, then open <b>http://localhost:8080</b>.</p></div></div>')});</script>
+<link rel="stylesheet" href="css/desk.css">
+<script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="padding:3em;font:18px system-ui">Vamsha needs a small local server. In the project folder run <b>npm start</b>, then open <b>http://localhost:8080/app</b>.</p>'});</script>
 </head>
-<body class="app">
-<header class="bar">
-  <a class="nav__logo" href="./" aria-label="Vamsha home"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="20" y="27" text-anchor="middle" font-size="19" font-weight="500" fill="currentColor" font-family="Anek Kannada">ವ</text></svg><span>Vamsha</span></a>
-  <label class="bar__case"><span class="caps muted">Case</span><select id="casePick" aria-label="Choose a synthetic case"></select></label>
-  <div class="bar__clock" aria-live="off"><span class="caps muted">This sitting</span><b id="clock">0:00.0</b><span class="caps muted" id="machine"></span></div>
-  <div class="bar__btns"><button class="pill pill--ghost" id="juryBtn" aria-expanded="false"><span class="pill__stone"></span>For the jury</button><button class="pill" id="stBtn"><span class="pill__stone"></span>Check every stage</button></div>
+<body class="desk-app">
+<header class="dbar">
+  <a class="dbar__logo" href="./" aria-label="Vamsha home"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="20" y="27" text-anchor="middle" font-size="19" font-weight="500" fill="currentColor" font-family="Anek Kannada">ವ</text></svg><span>Vamsha desk</span></a>
+  <label class="dbar__field"><span class="caps muted">Case</span><select id="casePick" aria-label="Choose a case"></select></label>
+  <label class="dbar__field"><span class="caps muted">You are</span><select id="who" aria-label="Who is acting">
+    <option>Meena (operator)</option><option>Ravi (second reviewer)</option></select></label>
+  <div class="dbar__status" id="status" aria-live="polite"></div>
+  <div class="dbar__btns"><button class="dbtn" id="stBtn">Self-test</button><button class="dbtn dbtn--solid" id="pdfBtn">Desk report (PDF)</button></div>
 </header>
-<p class="synthetic caps">Synthetic records for the demo. No real person’s land. Offices, lender and co-heir replies are simulated. <span id="runtime"></span></p>
+<p class="dnote caps">Synthetic papers only, no real person's land. Official copies are simulated: in real use the operator fetches the RTC from the land records portal. <span id="runtime"></span></p>
 
-<aside class="jury" id="jury" hidden>
-  <h2>For the jury</h2>
-  <ol>
-    <li><b>Read the record</b> on the left. It is a synthetic RTC; line 9 names the owner who died.</li>
-    <li><b>Answer the interview</b> in the middle: press “Hear it” for the Kannada question, “Speak” to answer by voice, or “Use the family’s answer”. Then press “Check the case”.</li>
-    <li><b>Read the verdict</b> on the right. Click any check to light up the lines it used. A ready case gives a heir tree, a plan, co-heir consent, a value range and a lender PDF.</li>
-    <li><b>Make it fail:</b> choose “Shares that add up to more than the land” or “A daughter left out”. It is refused with the evidence, and nothing goes to a lender. Or flip a co-heir to “No” and watch the case stop.</li>
-    <li><b>Check every stage:</b> the self-test runs a good and a bad case through every hop and names the part that handled each.</li>
-  </ol>
-  <p class="caps muted">Proof you can rerun: npm run bench (0 of 140 flawed files sent), npm run chaos (kill -9, nothing lost), npm run local.</p>
-  <button class="pill pill--ghost" id="juryClose"><span class="pill__stone"></span>Close</button>
-</aside>
-
-<main class="desk">
-  <section class="col col--docs" aria-labelledby="docsH">
-    <h2 id="docsH" class="col__h">The record</h2>
-    <div class="tabs" role="tablist" id="docTabs"></div>
-    <div id="docView"></div>
-  </section>
-
-  <section class="col col--talk" aria-labelledby="talkH">
-    <h2 id="talkH" class="col__h">The family, in Kannada</h2>
-    <div class="q" id="q">
-      <p class="q__step caps muted" id="qStep"></p>
-      <p class="q__kn" id="qKn" lang="kn"></p>
-      <p class="q__en" id="qEn"></p>
-      <div class="q__btns">
-        <button class="btn" id="hearBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9c1 1 1 5 0 6M18.5 7c2 2.5 2 7.5 0 10"/></svg>Hear it</button>
-        <button class="btn" id="speakBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg><span>Speak</span></button>
-        <button class="btn btn--solid" id="useBtn">Use the family’s answer</button>
+<main class="dgrid">
+  <section class="dcol" aria-labelledby="pH">
+    <div class="dcol__head"><h2 id="pH">Papers</h2><span class="caps muted" id="pCount"></span></div>
+    <ol class="plist" id="plist"></ol>
+    <details class="addp" id="addp"><summary class="caps">Add a paper (photo, scan or the official copy)</summary>
+      <div class="addp__body">
+        <label>Paper <select id="addKind"></select></label>
+        <label>Where it came from <select id="addRole"><option value="family">Brought by the family (a copy, not proof)</option><option value="official">Official copy I fetched from the portal just now</option></select></label>
+        <label>Portal reference (official copy) <input id="addRef" placeholder="e.g. RTC download ref no."></label>
+        <label class="dbtn"><input type="file" id="addFile" accept="image/*" hidden>Choose image…</label>
       </div>
-      <p class="q__heard caps" id="heard" aria-live="polite"></p>
-    </div>
-    <ol class="transcript" id="transcript" aria-live="polite"></ol>
-    <button class="pill pill--big" id="checkBtn" disabled><span class="pill__stone"></span>Check the case</button>
+    </details>
+    <div class="recheck" id="recheckBox"></div>
+    <figure class="viewer" id="viewer">
+      <div class="viewer__bar"><span id="vTitle" class="caps"></span>
+        <div class="seg" role="group" aria-label="View"><button id="vOrig" aria-pressed="true">Original</button><button id="vEnh" aria-pressed="false">Enhanced (reading aid)</button></div></div>
+      <div class="viewer__img" id="vImg"></div>
+      <figcaption class="caps muted" id="vCap"></figcaption>
+    </figure>
   </section>
 
-  <section class="col col--out" aria-labelledby="outH">
-    <h2 id="outH" class="col__h">The verdict</h2>
-    <div id="out" class="out"><p class="empty">Answer the questions, then press “Check the case”. Nothing is decided until the code has checked every document.</p></div>
+  <section class="dcol" aria-labelledby="fH">
+    <div class="dcol__head"><h2 id="fH">What the paper says</h2><span class="caps muted" id="fSub"></span></div>
+    <div id="gateBox"></div>
+    <table class="ftable" id="ftable"></table>
+    <div id="addField"></div>
+    <div id="willBox"></div>
+    <div id="agentBox"></div>
+  </section>
+
+  <section class="dcol" aria-labelledby="flH">
+    <div class="dcol__head"><h2 id="flH">Flags</h2><span class="caps muted" id="flSub"></span></div>
+    <ol class="flags" id="flags"></ol>
+    <div class="idbox" id="idBox"></div>
+    <div class="explain" id="explainBox"></div>
+    <details class="audit"><summary class="caps">Audit log (append-only)</summary><ol id="audit"></ol></details>
   </section>
 </main>
 
-<dialog class="stdialog" id="stDialog" aria-labelledby="stH">
-  <div class="stdialog__head"><h2 id="stH">Every stage, one good case and one bad</h2><button class="btn" id="stClose">Close</button></div>
-  <ol class="hops hops--light" id="stHops"></ol>
-</dialog>
-
-<script type="module" src="js/app.js"></script>
+<dialog class="ddlg" id="dlg"><div id="dlgBody"></div><button class="dbtn" id="dlgClose">Close</button></dialog>
+<script src="vendor/tesseract/tesseract.min.js"></script>
+<script type="module" src="js/desk.js"></script>
 </body>
 </html>
