@@ -1,99 +1,56 @@
-# Vamsha
+# Vamsha 2.0
 
-**The land is the family's, but the record still names a man who died, and until it changes they can't borrow on it, sell it or claim a scheme.** About 48 lakh owners named on Karnataka's land records have died without the land moving to their heirs ([source](../docs/sources.md)). Vamsha is a voice-first case worker in Kannada that reads the record, finds what blocks it, works out who inherits and how much, and refuses to send a file to a lender until code has checked every line.
+**Vamsha is the JanAI Café operator's desk for inheritance land papers. It reads what it can, says plainly what it can't, holds every paper against the official record, stamps each check with the time it was true, and nothing moves until two people sign.**
+
+When a farmer in Karnataka dies, the RTC can keep his name for years. Press figures from the Revenue Department put it at about 48 to 52 lakh dead landowners still on the records ([sources](../docs/sources.md)). The family arrives at the desk with a pile of papers: some old, some unreadable, and some possibly fake. Vamsha is built for that moment and for the person behind the counter.
 
 Tech4Bharat 2026 · Theme 1, Real Estate and Land · Statement 1.2 · built on Lyzr agents.
 
-## For the jury
+## Why version 2 exists
+A mentor broke version 1 in an afternoon. It trusted an image-generated RTC, its checks never expired, it read Hale Kannada as confident nonsense, it split land equally when a will can leave it to anyone, it took voice as proof, and its agents made decisions. We rebuilt Vamsha around those findings. The design, with each problem, its fix and how we prove it, is in [docs/v2-design.md](../docs/v2-design.md).
 
-| | |
-|---|---|
-| **The number** | **0 of 140** flawed files reached a lender in our 240-case benchmark, while **100 of 100** clean files went through ([benchmark](../docs/benchmark.md)) |
-| **What it does when it fails** | It refuses, says why, and cites the line: shares that add up to 5/4 are stopped and the law's 1/5 each is shown instead. Kill the worker mid-case and nothing is lost or sent twice ([chaos](../bench/chaos.json)). If a Lyzr agent is down, a labelled local fallback takes the hop and the trace says so. |
-| **Live link** | *Paste after deploy (see [HANDOFF](../HANDOFF.md)).* Locally: `npm start`, then http://localhost:8080 and http://localhost:8080/app.html |
-| **Check it yourself in one click** | "For the jury" in the app opens the self-test: a good case and a bad case through every stage, in about a second. `GET /api/selftest` returns the same as JSON. |
-
-![The case desk refusing a file whose shares add up to 5/4](./img/app-refused.png)
-
-Everything in the demo is synthetic and says so on line 1 of every document. The revenue office, the lender's inbox and the co-heirs' replies are simulated. No real person's land is shown.
-
-## Run it in ten minutes
-
-Node 22 or newer. There is nothing to install: the code has no runtime dependencies.
-
-```bash
-git clone https://github.com/Ishaan-Gpt/gavs-hackathon && cd gavs-hackathon
-```
-```bash
-npm run local      # every stage, for all six demo cases, in the terminal
-```
-```bash
-npm test           # 14 tests
-```
-```bash
-npm run bench      # the 240-case benchmark → docs/benchmark.md
-```
-```bash
-npm run chaos      # kill -9 the worker mid-case, then take two agents down
-```
-```bash
-npm start          # site, case desk and API on http://localhost:8080
-```
-
-To run the six agents on Lyzr, set `LYZR_API_KEY`, run `node scripts/lyzr-provision.mjs`, and set the `LYZR_AGENT_IDS` it prints. Without a key the same stages run locally, and every hop in the trace says which one ran.
-
-## Why Lyzr is load-bearing
-
-| What the family needs | What does it | Lyzr part |
+## The rules, enforced in code and tests
+| | Rule | Where it lives |
 |---|---|---|
-| Someone to read a Kannada RTC and say which line every fact comes from | `vamsha-reader` | Agent with a structured output; each field returns `{value, doc, line}` |
-| A conversation in Kannada, not a form | `vamsha-interviewer` | Agent (and Lyzr Voice for the phone channel) |
-| The right application, papers, office and days | `vamsha-caseworker` | Agent with case memory: `session_id` is the case id |
-| Co-heirs asked in their own language, and a stop if one says no | `vamsha-coheir` | Agent, approval-gated |
-| A returned application read and re-planned weeks later | `vamsha-followup` | Agent with the same case memory |
-| A value a lender can trust | `vamsha-valuer` | Agent, range plus confidence, leaning low |
-| A promise that the model can't push a wrong share through | **the verifier** | Deliberately *not* an agent: plain code the agents cannot override |
+| R1 | **No assumption.** A value is suggested only if every word is confident and it has the right shape; otherwise the box goes to a person and no value is kept. | `core/ocr.mjs`, `core/fields.mjs` |
+| R2 | **A person approves every field.** High-risk flags, will checks and identity need a second person who approved no fields (maker-checker). | `core/case.mjs` `refuse()` |
+| R3 | **Flag, don't fix.** Mismatches with the official record, a changed record on re-check, a will with one witness: no one can clear these. | `core/case.mjs` `flags()` |
+| R4 | **No share calculation.** Bequests are copied from the will as written; code only checks they add up to the land. | `core/case.mjs` |
+| R5 | **A copy is not proof.** The family's RTC is compared field by field with the official copy the operator fetched. | `core/case.mjs` |
+| R6 | **True as of a time.** Every result carries "true as of" and expires after 72 hours; a re-check names what changed. | `core/case.mjs` `freshness()` |
+| R7 | **Identity by video only**, like RBI's video KYC: random head turns and a random phrase, reviewed by a person. No voice input anywhere. | `web/js/desk.js` |
+| R8 | **Wills: people check, software never approves.** A checklist, with the signature shown beside an earlier registered one. | `core/case.mjs`, `web/js/desk.js` |
 
-## How it works
+## The numbers (real OCR on 180 synthetic pages, `npm run bench`)
+- **0 of 1,410** values the machine suggested on its own were wrong. **225** fields went to a person instead of being guessed.
+- **30 of 30** forged family copies were flagged against the official copy; **0 of 60** genuine copies were falsely flagged.
+- **20 of 20** old, degraded pages were gated for human reading, with nothing suggested from them.
 
+Method and limits: [docs/benchmark.md](../docs/benchmark.md).
+
+## Run it
+Node 22 or newer.
+```bash
+npm install
 ```
-voice / photo ──► reader ──► interviewer ──► VERIFIER (code) ──► case plan ──► co-heir consent ──► valuer ──► lender file
-                 (Lyzr)       (Lyzr)          8 checks, exact       (Lyzr)          (Lyzr)            (Lyzr)      once only
-                                              fractions, cites
-                                              every line
+```bash
+npm start
+```
+Then open http://localhost:8080 (the site) and http://localhost:8080/app (the desk). Everything else:
+```bash
+npm test          # 19 rule tests
+npm run selftest  # five demo cases through every rule
+npm run bench     # the benchmark (needs Playwright to render pages)
+npm run build     # dist/: a static copy, OCR and rules run in the browser
 ```
 
-The verifier checks that every finding cites a real line, that the required papers are there, that one survey number and one set of extents (1 acre = 40 guntas) run through every document, that the owner is the same person across Kannada and English spellings, that dates run in order, that every heir on the family tree certificate is in the case, and that the shares follow the Hindu Succession Act and add up to exactly one. Shares are exact fractions, not decimals. A co-heir who says no stops the case before anything is filed.
+## The four Lyzr agents
+`vamsha-reader` (a second reader: disagreement sends a field to a person), `vamsha-skeptic` (raises checks to look at), `vamsha-will-checker` (lists the will's witnesses and bequests as written) and `vamsha-explainer` (a note for the family, from the open flags only, read by the operator first). **Each can make a case stricter; none can make it looser or approve anything.** With `LYZR_API_KEY` and `LYZR_AGENT_IDS` set on the server (`node scripts/lyzr-provision.mjs`), they run on Lyzr; otherwise a labelled local fallback runs, and every log line says which.
 
-Every stage writes to a case log, so a case picks up where it stopped after a crash, a stage is never run twice, and the lender file is delivered once.
+## What is real and what is not
+- **Real:** OCR (Tesseract, Kannada + English, in the browser), the gate, fields, flags, maker-checker, expiry, re-check, will checklist, signature panel, video capture, desk report, audit log, tests and benchmark.
+- **Synthetic:** every paper, name and survey number. Each page says SYNTHETIC.
+- **Simulated:** the official RTC copies. In real use the operator fetches them from the land records portal; Vamsha has no portal API and does not pretend to.
+- **Not done, on purpose:** forgery detection from pixels, share division, Aadhaar face matching (needs UIDAI licensing), and a Raspberry Pi booth (weighed, no real gain).
 
-## Why this stack
-
-| Option | Why not |
-|---|---|
-| **Chosen: zero-dependency Node, the same modules in the server, the tests and the browser** | One verifier, run everywhere. The static build runs a whole case in the judge's browser with no server, and the chaos test can kill a real process. Nothing to install. |
-| Python (FastAPI) + React | Two languages means the browser demo would need its own copy of the verifier, or a server that is always up. |
-| Next.js on a serverless host | Good for the site, but serverless functions don't keep a worker you can kill and resume, which is the thing the chaos test proves. |
-
-## Limits, plainly
-
-- The records are synthetic and made by us, so the benchmark proves the checks, not the reading of real paper. Measuring the reader on real Kannada records, collected with consent, is next.
-- One rule set: Hindu Succession Act, male intestate, separate property. Other cases are routed to a person.
-- Ownership decisions stay with the revenue authorities and courts. Vamsha prepares the case and never decides it.
-- The value range uses illustrative guidance values and comparable sales.
-
-## Rubric
-
-| Criterion | Where to look |
-|---|---|
-| Architecture | `core/pipeline.mjs` (stages, case log, deliver-once), `core/agents.mjs` (Lyzr), the diagram above |
-| Quality of AI | Six agents, each with one job; the verifier that keeps them honest (`core/verifier.mjs`) |
-| Working prototype | The case desk, the self-test button, `npm run local` |
-| Innovation | The refusal: a file the code can't prove never reaches a lender, and the law's shares are shown instead |
-| Problem relevance | 48 lakh dead owners still on the record ([sources](../docs/sources.md)) |
-| Market | Lenders, banks, NBFCs and cooperatives, who turn away land they can't verify, while half of farm households are in debt (50.2%, NSO, [sources](../docs/sources.md)) |
-| Business model | Lenders pay per complete file; families pay little or nothing; operators earn per case |
-| Scalability | Same agents and verifier; each state adds a reading adapter and its rules |
-| Job creation | Document writers and JanAI Café staff become paid operators |
-
-More: [positioning](../docs/positioning.md) · [sources](../docs/sources.md) · [website reference map](../docs/web-reference.md) · [deck](./Vamsha-Tech4Bharat-2026.pdf) · [demo script](./demo-script.md)
+Vamsha helps a desk check papers. Ownership is decided by the revenue authorities and courts.

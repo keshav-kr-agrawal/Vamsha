@@ -147,7 +147,7 @@ export function flags(st, now = new Date()) {
     if (offs.length > 1) { const prev = offs[offs.length - 2];
       const changed = SAME_AS_OFFICIAL.concat(["mode", "liabilities", "pending"]).filter((k) => { const a = val(prev, k), b = val(off, k); return a != null && b != null && !sameValue(k, a, b); });
       if (changed.length) add(`recheck:${off.id}`, "high", "The official record changed since the last check",
-        changed.map((k) => `${k}: “${val(prev, k)}” → “${val(off, k)}”`).join("; ") + `. Earlier copy fetched ${fmtIst(prev.at)}, this one ${fmtIst(off.at)}.`,
+        changed.map((k) => `${k}: “${val(prev, k)}” → “${val(off, k)}”`).join("; ") + `. Earlier copy fetched ${fmtIst(prev.at)}${val(prev, "generated") ? ` (portal date ${val(prev, "generated")})` : ""}, this one ${fmtIst(off.at)}${val(off, "generated") ? ` (portal date ${val(off, "generated")})` : ""}.`,
         { fix: "No one can clear this. Everything checked before this change is void; start the case again on the current record.", cites: [{ paper: prev.id }, { paper: off.id }] });
     }
     const li = val(off, "liabilities"), pend = val(off, "pending");
