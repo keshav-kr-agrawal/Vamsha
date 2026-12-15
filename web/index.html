@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vamsha · the land, out of a dead man's name</title>
-<meta name="description" content="Vamsha is a Kannada voice case worker. One sitting takes a farming family from a dead owner's land record to a verified heir tree and a lender-ready file, and code checks every share before a lender sees it.">
+<title>Vamsha · nothing moves until two people sign</title>
+<meta name="description" content="Vamsha is the JanAI Café operator's desk for inheritance land papers. It reads what it can, flags what it can't, checks every paper against the official record, stamps each check with a time, and nothing moves until two people sign.">
 <meta name="theme-color" content="#13291d">
 <link rel="icon" href="img/mark.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/anek-kannada-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/v2.css">
 <script>try{if(sessionStorage.getItem("vamsha-intro"))document.documentElement.classList.add("no-intro")}catch(e){}</script>
-<script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.insertAdjacentHTML("afterbegin",'<div style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#F3F7F2;color:#13291D;font:18px/1.5 system-ui;padding:2em;text-align:center"><div><h1 style="font-size:28px;margin:0 0 .5em">Vamsha needs a small local server</h1><p>Browsers block this page\'s code when it is opened as a file. In the project folder run <b>npm start</b>, then open <b>http://localhost:8080</b>.</p></div></div>')});</script>
+<script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.insertAdjacentHTML("afterbegin",'<div style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#F3F7F2;color:#13291D;font:18px/1.5 system-ui;padding:2em;text-align:center"><div><h1 style="font-size:28px;margin:0 0 .5em">Vamsha needs a small local server</h1><p>In the project folder run <b>npm start</b>, then open <b>http://localhost:8080</b>.</p></div></div>')});</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -24,140 +25,106 @@
 <header class="nav" data-tone="paper">
   <button class="nav__menu" aria-expanded="false" aria-controls="menu"><span class="nav__lines"><i></i><i></i></span><span>Menu</span></button>
   <a class="nav__logo" href="./" aria-label="Vamsha home"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="20" y="27" text-anchor="middle" font-size="19" font-weight="500" fill="currentColor" font-family="Anek Kannada">ವ</text></svg><span>Vamsha</span></a>
-  <a class="nav__cta" href="app.html">Open a case</a>
+  <a class="nav__cta" href="app.html">Open the desk</a>
 </header>
 
 <nav class="menu" id="menu" aria-label="Menu" hidden>
   <div class="menu__panel">
-    <a href="app.html">Open a case</a><a href="#proof">The numbers</a><a href="#selftest">Check every stage</a><a href="#cases">Six cases</a><a href="#jury">For the jury</a><a href="#honest">What is mocked</a>
+    <a href="app.html">Open the desk</a><a href="#broke">What broke v1</a><a href="#desk">How the desk works</a><a href="#proof">The numbers</a><a href="#selftest">Run the self-test</a><a href="#cases">Five cases</a><a href="#not">What it will not do</a>
   </div>
   <button class="menu__close">Close</button>
 </nav>
 
 <main id="main">
-  <!-- S0 hero -->
   <section class="hero" data-tone="paper">
     <div class="grid-rules" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="hero__sticky">
-      <h1 class="hero__h1" data-split>His land, still in his&nbsp;name.</h1>
-      <a class="pill hero__pill" href="app.html"><span class="pill__stone"></span>Open a case</a>
+      <h1 class="hero__h1" data-split>Nothing moves until two people&nbsp;sign.</h1>
+      <a class="pill hero__pill" href="app.html"><span class="pill__stone"></span>Open the desk</a>
       <div class="hero__rule"></div>
-      <p class="caps hero__cap hero__cap--l"><b>One sitting</b> from the record to a verified heir tree and a lender-ready file</p>
-      <p class="caps hero__cap hero__cap--r"><b>0 of 140</b> flawed files reached a lender in our benchmark</p>
-      <div class="hero__object" aria-hidden="true"><div class="hero__card" id="heroCard"></div></div>
+      <p class="caps hero__cap hero__cap--l"><b>True as of a time,</b> never for ever: every check expires in 72 hours</p>
+      <p class="caps hero__cap hero__cap--r"><b id="capNum">0 of 1,410</b> values the machine suggested were wrong; the rest went to a person</p>
+      <div class="hero__object" aria-hidden="true"><div class="hero__card v2card"><img src="papers/clean-rtc.png" alt=""><span class="v2card__flag">Khatedar: read it yourself</span></div></div>
       <div class="hero__strap">
-        <p class="lead-xl" data-split>When a farmer dies, his family can’t borrow on the land, sell it or claim a scheme until the record names them.</p>
-        <p class="caps">Vamsha is a Kannada voice case worker that gets them there, and code checks every share before a lender sees it.</p>
+        <p class="lead-xl" data-split>When a farmer dies, his family brings a pile of land papers to the JanAI Café, and some of them are old, some are unreadable and some may be fake.</p>
+        <p class="caps">Vamsha is the operator's desk for that moment. It reads what it can, says plainly what it can't, holds every paper against the official record, and leaves every decision to people.</p>
       </div>
     </div>
   </section>
 
-  <!-- S1 tile wipe -->
   <div class="wipe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
-  <!-- S2 tension -->
-  <section class="tension" data-tone="paper">
-    <div class="tension__sticky">
-      <div class="grid-rules grid-rules--flow" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <h2 class="tension__line tension__line--a"><span>The record names a man who died,</span></h2>
-      <div class="tension__window" aria-hidden="true"><div id="windowLine"></div></div>
-      <h2 class="tension__line tension__line--b"><span>and the family can’t use the land.</span></h2>
-      <p class="caps tension__note">An RTC (Pahani) is the record a bank, a buyer and every scheme ask for. Line 9 says whose land it is.</p>
-      <div class="tension__tree" id="tensionTree" aria-hidden="true"></div>
-      <div class="tension__stat"><p class="num">48 lakh</p><p class="lead">owners named on Karnataka’s land records have died, and their land never moved to their heirs.</p></div>
-      <p class="caps tension__cite">Village officers’ reports, in a land-records study prepared for the Department of Land Resources (IIHS, 2025). The law asks heirs to report within three months, and the late fee is a few rupees, so most families never start.</p>
+  <section class="v2broke" id="broke" data-tone="paper">
+    <div class="v2wrap">
+      <h2 data-split>A mentor broke our first version in an afternoon, so we rebuilt it around what he found.</h2>
+      <ol class="v2list">
+        <li><b>A fake RTC passed.</b><span>Version one read an image-generated copy and trusted it. Now a family's paper is only a copy: it is compared field by field with the official RTC the operator fetches, and any difference is a flag that nobody can clear.</span></li>
+        <li><b>A check never expired.</b><span>Land sold the next day still showed in the old owner's name. Now every result reads “true as of” the moment the official copy was fetched, expires after 72 hours, and a re-check names exactly what changed.</span></li>
+        <li><b>Old Kannada was misread.</b><span>Real family papers in Hale Kannada came out as confident nonsense. Now a page with one weak line, garbled letters or older letters is sent to a person whole, and the machine suggests nothing from it.</span></li>
+        <li><b>It split the land equally.</b><span>A father can leave his land to anyone, in any share. Now Vamsha computes no shares at all: bequests are copied from the will exactly as written, and code only checks that they add up to the land on record.</span></li>
+        <li><b>Voice counted as proof.</b><span>A spoken answer can be coached or forced. Now identity is a video check like video KYC, random head turns and a random phrase, which a second person reviews, and no answer is taken by voice.</span></li>
+        <li><b>Agents decided.</b><span>Now four Lyzr agents read, doubt, list and explain, but none of them can approve anything, and every high-risk step needs a second person who did not approve the fields.</span></li>
+      </ol>
     </div>
   </section>
 
-  <!-- S3 turn: scrubbed sequence -->
-  <section class="turn" data-tone="moss">
-    <div class="turn__sticky">
-      <canvas class="turn__canvas" id="scene" aria-label="The owner's name on line 9 lifts off the record and becomes the root of the family tree; the plot splits by each heir's share, which adds up to exactly 1"></canvas>
-      <h2 class="turn__h turn__h--tl" data-split>Vamsha reads the record, asks the family and draws the tree.</h2>
-      <h2 class="turn__h turn__h--br" data-split>Code, not a model, decides the shares.</h2>
-      <div class="turn__cards">
-        <article class="card"><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 8h18M7 13h18M7 18h11" /><path d="M21 22l3 3 5-7" class="ico--v"/></svg><h3>Reads with citations</h3><p class="caps">Every field it takes from the RTC points to the line it came from, and a value that isn’t on that line is thrown out.</p></article>
-        <article class="card"><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="7" width="18" height="18" rx="2"/><path d="M12 16h8M16 12v8" /></svg><h3>Checks in code</h3><p class="caps">Names, survey numbers, extents, dates and heirs are compared across every document, and the shares must add up to exactly one.</p></article>
-        <article class="card"><svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6v8M16 14c-5 0-8 4-8 10M16 14c5 0 8 4 8 10M16 14v10"/></svg><h3>Prepares the file</h3><p class="caps">The case plan, the co-heirs’ consent by voice note, a cautious value range and a lender-ready PDF, each step approved by the family.</p></article>
+  <section class="v2desk split" id="desk" data-tone="paper">
+    <div class="split__media"><div class="panel v2shot"><img src="papers/clean-will.png" alt="A synthetic will on the desk, with its fields boxed for approval"></div></div>
+    <div class="split__text">
+      <h2 data-split>One desk, two features, done in depth.</h2>
+      <div class="v2steps">
+        <article class="card"><h3>Read with honest confidence</h3><p class="caps">Tesseract reads Kannada and English in the browser. A value is suggested only when every word is confident and the value has the right shape; everything else is boxed on the image for a person, with an enhanced view to read it by.</p></article>
+        <article class="card"><h3>Checked against the record, by two people</h3><p class="caps">The family's copy is held against the official RTC, the will against the land and the death certificate, the signature against an earlier registered one. The operator approves; a second person clears what is risky; the identity video is reviewed, not trusted.</p></article>
       </div>
+      <p class="caps muted">Out comes a desk report: who checked what, every open flag, and “true as of 15/12/2026 12:17 IST, expires 18/12/2026”. It is never a title opinion.</p>
     </div>
   </section>
 
-  <!-- S4 proof by numbers -->
   <section class="numbers split" id="proof" data-tone="paper">
-    <div class="split__media"><div class="panel" id="verifierPanel" aria-label="The verifier's checks on a clean synthetic case"></div></div>
     <div class="split__text">
-      <h2 data-split>Measured, not promised.</h2>
+      <h2 data-split>Measured on 180 rendered pages, with real OCR.</h2>
       <ul class="stats" id="stats">
-        <li><span class="num" data-k="flawed">0 of 140</span><span class="caps">flawed or disputed files sent to a lender</span></li>
-        <li><span class="num" data-k="clean">100 of 100</span><span class="caps">clean files that got through</span></li>
-        <li><span class="num" data-k="misreads">100 of 100</span><span class="caps">injected model misreads caught by the citation check</span></li>
-        <li><span class="num" data-k="chaos">6 kills, 0 lost</span><span class="caps">kill -9 mid-run on 40 cases, none lost, none doubled</span></li>
-        <li><span class="num" data-k="clock">2.5 ms</span><span class="caps">p95 machine time from record to verdict</span></li>
+        <li><span class="num" data-k="wrong">0 of 1,410</span><span class="caps">values the machine suggested on its own that turned out wrong</span></li>
+        <li><span class="num" data-k="person">225</span><span class="caps">fields it sent to a person instead of guessing, shown, not hidden</span></li>
+        <li><span class="num" data-k="fakes">30 of 30</span><span class="caps">forged family copies flagged against the official copy, none clearable</span></li>
+        <li><span class="num" data-k="old">20 of 20</span><span class="caps">old, degraded pages gated for human reading, with nothing suggested from them</span></li>
+        <li><span class="num" data-k="false">0 of 60</span><span class="caps">genuine copies falsely flagged as not matching</span></li>
       </ul>
-      <p class="caps muted">240 synthetic cases with planted faults. Rerun with npm run bench and npm run chaos.</p>
+      <p class="caps muted">Every page is synthetic. Rerun it with npm run bench; the method and its limits are in docs/benchmark.md.</p>
     </div>
+    <div class="split__media"><div class="panel v2shot"><img src="papers/old-old.png" alt="A simulated old, degraded page in older Kannada letters"><span class="v2card__flag v2card__flag--big">Needs human reading. Nothing suggested.</span></div></div>
   </section>
 
-  <!-- S5 the refusal -->
-  <section class="refusal split split--mirror" data-tone="paper">
-    <div class="split__text">
-      <h2 data-split>When the shares add up to more than the land, nothing moves.</h2>
-      <p class="lead" id="refusalEvidence">A document writer’s draft gave five heirs a quarter each.</p>
-      <a class="pill pill--ghost" href="app.html?case=shares"><span class="pill__stone"></span>See it refused</a>
-    </div>
-    <div class="split__media"><div class="panel panel--stamp" id="refusalPanel"></div></div>
-  </section>
-
-  <!-- S6 depth -->
-  <section class="depth" data-tone="paper">
-    <div class="depth__sticky">
-      <div class="depth__marquee" aria-hidden="true"><span>ಪಹಣಿ</span><i></i><span>ವಂಶವೃಕ್ಷ</span><i></i><span>ಸಾಲ</span><em>record, family tree, loan</em></div>
-      <div class="depth__mask" aria-hidden="true"><div class="depth__plot" id="depthPlot"></div></div>
-      <p class="depth__statement" id="lyzrStatement">Six Lyzr agents read the record, talk with the family in Kannada, explain each step, reach the co-heirs and read the office’s notices, and one piece of code they cannot override decides what is true.</p>
-      <ul class="chips" aria-label="Lyzr agents">
-        <li>vamsha-reader</li><li>vamsha-interviewer</li><li>vamsha-caseworker</li><li>vamsha-coheir</li><li>vamsha-followup</li><li>vamsha-valuer</li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- S7 reach and honesty -->
-  <section class="reach" data-tone="paper">
-    <div class="reach__a"><h2 data-split>Built for the phone already in the house.</h2><p class="caps">Kannada voice on a basic Android phone, and a JanAI Café operator for anything that needs a login, an OTP or an office visit. 94.2% of rural households own a phone (NSO, 2023).</p></div>
-    <div class="reach__phone" aria-hidden="true"><div class="phone"><p class="phone__q">ಪಹಣಿಯಲ್ಲಿ ಯಾರ ಹೆಸರಿದೆ?</p><p class="phone__en">Whose name is on the record?</p><div class="phone__wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p class="phone__a">ರಾಮಯ್ಯ, ನನ್ನ ತಂದೆ</p></div></div>
-    <div class="reach__honest" id="honest">
-      <h3>What is real, and what is mocked</h3>
-      <details><summary>Real</summary><p>The reader, verifier, heir-share maths, case plan, consent flow, value-range method, lender PDF, case log, chaos recovery and self-test all run the code in this repository.</p></details>
-      <details><summary>Synthetic</summary><p>Every record, name, survey number, guidance value and comparable sale is invented and marked SYNTHETIC. No real person’s land is shown.</p></details>
-      <details><summary>Mocked</summary><p>The Nadakacheri, the lender’s inbox and co-heirs’ replies are simulated; no government or bank system is called. Without a Lyzr key, a labelled local fallback stands in for the six Lyzr agents.</p></details>
-      <details><summary>Not claimed</summary><p>Vamsha prepares cases; ownership is decided by the revenue authorities and courts. A value is always a range, never an appraisal.</p></details>
-    </div>
-    <a class="reach__jury" id="jury" href="app.html#jury">
-      <h3>For the jury</h3>
-      <ol class="caps"><li>Open a case, no login. Press “Use the family’s answer” for each question, then “Check the case”.</li><li>Switch to “Shares that add up to more than the land” and watch it refused, with the evidence.</li><li>Press “Check every stage” for the live self-test; each hop names its component.</li></ol>
-      <span class="pill pill--light"><span class="pill__stone"></span>Open the app</span>
-    </a>
-  </section>
-
-  <!-- S8 proof by doing -->
   <section class="selftest" id="selftest" data-tone="moss">
-    <div class="selftest__head"><h2 data-split>Check every stage, right here.</h2><p class="caps">One good case and one bad case run through every stage on this page, and each hop names the part that handled it.</p></div>
+    <div class="selftest__head"><h2 data-split>Run every rule, right here.</h2><p class="caps">Five cases replay through the desk's own code in your browser, with the OCR exactly as Tesseract read the papers, an operator and a second reviewer acting as they would.</p></div>
     <button class="drop" id="runSelftest"><span class="drop__pulse"></span><span class="drop__label">Run the self-test</span></button>
     <ol class="hops" id="hops" aria-live="polite"></ol>
   </section>
 
-  <!-- S9 range -->
   <section class="cases" id="cases" data-tone="paper">
-    <div class="cases__head"><h2 data-split>Six families, six ways a record goes wrong.</h2><p class="caps">Each opens in the app with its own synthetic records.</p></div>
+    <div class="cases__head"><h2 data-split>Five families, five ways it goes wrong.</h2><p class="caps">Each opens on the desk with its own synthetic papers, read live.</p></div>
     <div class="cases__track" id="caseTrack"></div>
   </section>
 
-  <!-- S10 invitation -->
+  <section class="v2not" id="not" data-tone="paper">
+    <div class="v2wrap">
+      <h2 data-split>What Vamsha will not do, on purpose.</h2>
+      <div class="v2cols">
+        <div><h3>It will not judge a paper by its looks.</h3><p>A good fake carries no marks, so image hints (no camera data, editing software, AI content credentials) are only hints; the official record decides.</p></div>
+        <div><h3>It will not divide land.</h3><p>Shares come from a will, a partition deed or the authority's order, typed as written. Without one, the case goes to the Nada Kacheri.</p></div>
+        <div><h3>It will not stand in for the state.</h3><p>No Aadhaar face match, no live portal API: the operator fetches the official RTC and a person compares faces. We say so on every screen.</p></div>
+        <div><h3>It will not run on a gadget for show.</h3><p>We weighed a Raspberry Pi booth and left it out: the browser already reads offline, and a device adds no safety that the two-person rule doesn't.</p></div>
+      </div>
+      <ul class="chips v2chips" aria-label="Lyzr agents"><li>vamsha-reader</li><li>vamsha-skeptic</li><li>vamsha-will-checker</li><li>vamsha-explainer</li></ul>
+      <p class="caps muted">Four Lyzr agents. Each can make a case stricter, none can make it looser.</p>
+    </div>
+  </section>
+
   <section class="invite" data-tone="moss">
     <div class="invite__sticky">
-      <h2 class="invite__h">Open a case.</h2>
-      <p class="caps">No login. Synthetic records, real checks.</p>
-      <div class="invite__btns"><a class="pill pill--light" href="app.html"><span class="pill__stone"></span>Open a case</a><a class="pill pill--ghost-light" href="#jury"><span class="pill__stone"></span>For the jury</a></div>
+      <h2 class="invite__h">Open the desk.</h2>
+      <p class="caps">No login. Synthetic papers, real OCR, real rules.</p>
+      <div class="invite__btns"><a class="pill pill--light" href="app.html"><span class="pill__stone"></span>Open the desk</a><a class="pill pill--ghost-light" href="#selftest"><span class="pill__stone"></span>Run the self-test</a></div>
     </div>
   </section>
   <div class="wipe wipe--foot" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -165,13 +132,13 @@
 
 <footer class="foot" data-tone="paper">
   <div class="foot__cols">
-    <div><p class="caps">Product</p><a href="app.html">Open a case</a><a href="#selftest">Self-test</a><a href="#proof">The numbers</a></div>
-    <div><p class="caps">Proof</p><a href="https://github.com/Ishaan-Gpt/gavs-hackathon/blob/main/docs/benchmark.md">Benchmark</a><a href="https://github.com/Ishaan-Gpt/gavs-hackathon/blob/main/docs/sources.md">Sources</a><a href="https://github.com/Ishaan-Gpt/gavs-hackathon">Code</a></div>
-    <div><p class="caps">Honest labels</p><a href="#honest">What is mocked</a><span>All records are synthetic.</span></div>
+    <div><p class="caps">Product</p><a href="app.html">Open the desk</a><a href="#selftest">Self-test</a><a href="#proof">The numbers</a></div>
+    <div><p class="caps">Proof</p><a href="https://github.com/keshav-kr-agrawal/Vamsha/blob/main/docs/benchmark.md">Benchmark</a><a href="https://github.com/keshav-kr-agrawal/Vamsha/blob/main/docs/v2-design.md">Design</a><a href="https://github.com/keshav-kr-agrawal/Vamsha">Code</a></div>
+    <div><p class="caps">Honest labels</p><a href="#not">What it will not do</a><span>All papers are synthetic.</span></div>
     <div><p class="caps">Tech4Bharat 2026</p><span>Theme 1 · Statement 1.2</span><span>AI partner: Lyzr</span></div>
   </div>
   <p class="foot__mark" aria-hidden="true">ವಂಶ</p>
-  <p class="caps foot__legal">Vamsha prepares cases. Ownership is decided by the revenue authorities and courts.</p>
+  <p class="caps foot__legal">Vamsha helps a desk check papers. Ownership is decided by the revenue authorities and courts.</p>
 </footer>
 
 <script src="vendor/gsap.min.js" defer></script>
