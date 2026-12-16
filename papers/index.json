@@ -1,0 +1,174 @@
+[
+ {
+  "key": "clean",
+  "label": "A will to a son and a neighbour (all papers consistent)",
+  "papers": [
+   {
+    "id": "rtc",
+    "kind": "rtc",
+    "title": "RTC (Pahani), family's copy",
+    "file": "papers/clean-rtc.png"
+   },
+   {
+    "id": "official",
+    "kind": "official_rtc",
+    "title": "RTC (Pahani), official copy fetched by the operator",
+    "file": "papers/clean-official.png"
+   },
+   {
+    "id": "death",
+    "kind": "death",
+    "title": "Death certificate",
+    "file": "papers/clean-death.png"
+   },
+   {
+    "id": "tree",
+    "kind": "family_tree",
+    "title": "Family tree (vamshavruksha) certificate",
+    "file": "papers/clean-tree.png"
+   },
+   {
+    "id": "will",
+    "kind": "will",
+    "title": "Will",
+    "file": "papers/clean-will.png"
+   },
+   {
+    "id": "refsig",
+    "kind": "ref_signature",
+    "title": "Earlier registered document (signature page)",
+    "file": "papers/clean-refsig.png"
+   }
+  ],
+  "later": null
+ },
+ {
+  "key": "fake",
+  "label": "A family copy made with an image generator (owner and extent changed)",
+  "papers": [
+   {
+    "id": "rtc",
+    "kind": "rtc",
+    "title": "RTC (Pahani), family's copy",
+    "file": "papers/fake-rtc.png"
+   },
+   {
+    "id": "official",
+    "kind": "official_rtc",
+    "title": "RTC (Pahani), official copy fetched by the operator",
+    "file": "papers/fake-official.png"
+   },
+   {
+    "id": "death",
+    "kind": "death",
+    "title": "Death certificate",
+    "file": "papers/fake-death.png"
+   },
+   {
+    "id": "tree",
+    "kind": "family_tree",
+    "title": "Family tree (vamshavruksha) certificate",
+    "file": "papers/fake-tree.png"
+   }
+  ],
+  "later": null
+ },
+ {
+  "key": "old",
+  "label": "An old, degraded record in older Kannada",
+  "papers": [
+   {
+    "id": "old",
+    "kind": "old_record",
+    "title": "Old record",
+    "file": "papers/old-old.png"
+   },
+   {
+    "id": "official",
+    "kind": "official_rtc",
+    "title": "RTC (Pahani), official copy fetched by the operator",
+    "file": "papers/old-official.png"
+   }
+  ],
+  "later": null
+ },
+ {
+  "key": "sold",
+  "label": "Land sold after the first check (re-check catches it)",
+  "papers": [
+   {
+    "id": "rtc",
+    "kind": "rtc",
+    "title": "RTC (Pahani), family's copy",
+    "file": "papers/sold-rtc.png"
+   },
+   {
+    "id": "official",
+    "kind": "official_rtc",
+    "title": "RTC (Pahani), official copy fetched by the operator",
+    "file": "papers/sold-official.png"
+   },
+   {
+    "id": "death",
+    "kind": "death",
+    "title": "Death certificate",
+    "file": "papers/sold-death.png"
+   },
+   {
+    "id": "tree",
+    "kind": "family_tree",
+    "title": "Family tree (vamshavruksha) certificate",
+    "file": "papers/sold-tree.png"
+   }
+  ],
+  "later": {
+   "id": "official2",
+   "kind": "official_rtc",
+   "title": "RTC (Pahani), official copy fetched by the operator",
+   "file": "papers/sold-official2.png"
+  }
+ },
+ {
+  "key": "will",
+  "label": "A will with one witness and a different signature",
+  "papers": [
+   {
+    "id": "rtc",
+    "kind": "rtc",
+    "title": "RTC (Pahani), family's copy",
+    "file": "papers/will-rtc.png"
+   },
+   {
+    "id": "official",
+    "kind": "official_rtc",
+    "title": "RTC (Pahani), official copy fetched by the operator",
+    "file": "papers/will-official.png"
+   },
+   {
+    "id": "death",
+    "kind": "death",
+    "title": "Death certificate",
+    "file": "papers/will-death.png"
+   },
+   {
+    "id": "tree",
+    "kind": "family_tree",
+    "title": "Family tree (vamshavruksha) certificate",
+    "file": "papers/will-tree.png"
+   },
+   {
+    "id": "will",
+    "kind": "will",
+    "title": "Will",
+    "file": "papers/will-will.png"
+   },
+   {
+    "id": "refsig",
+    "kind": "ref_signature",
+    "title": "Earlier registered document (signature page)",
+    "file": "papers/will-refsig.png"
+   }
+  ],
+  "later": null
+ }
+]

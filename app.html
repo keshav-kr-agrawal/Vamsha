@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vamsha · the operator's desk</title>
+<meta name="description" content="The JanAI Café operator's desk for an inheritance case: Vamsha reads what it can, flags what it can't, compares every paper with the official record, and nothing moves without two people.">
+<meta name="theme-color" content="#13291d">
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/desk.css">
+<script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="padding:3em;font:18px system-ui">Vamsha needs a small local server. In the project folder run <b>npm start</b>, then open <b>http://localhost:8080/app</b>.</p>'});</script>
+</head>
+<body class="desk-app">
+<header class="dbar">
+  <a class="dbar__logo" href="./" aria-label="Vamsha home"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="20" y="27" text-anchor="middle" font-size="19" font-weight="500" fill="currentColor" font-family="Anek Kannada">ವ</text></svg><span>Vamsha desk</span></a>
+  <label class="dbar__field"><span class="caps muted">Case</span><select id="casePick" aria-label="Choose a case"></select></label>
+  <label class="dbar__field"><span class="caps muted">You are</span><select id="who" aria-label="Who is acting">
+    <option>Meena (operator)</option><option>Ravi (second reviewer)</option></select></label>
+  <div class="dbar__status" id="status" aria-live="polite"></div>
+  <div class="dbar__btns"><button class="dbtn" id="stBtn">Self-test</button><button class="dbtn dbtn--solid" id="pdfBtn">Desk report (PDF)</button></div>
+</header>
+<p class="dnote caps">Synthetic papers only, no real person's land. Official copies are simulated: in real use the operator fetches the RTC from the land records portal. <span id="runtime"></span></p>
+
+<main class="dgrid">
+  <section class="dcol" aria-labelledby="pH">
+    <div class="dcol__head"><h2 id="pH">Papers</h2><span class="caps muted" id="pCount"></span></div>
+    <ol class="plist" id="plist"></ol>
+    <details class="addp" id="addp"><summary class="caps">Add a paper (photo, scan or the official copy)</summary>
+      <div class="addp__body">
+        <label>Paper <select id="addKind"></select></label>
+        <label>Where it came from <select id="addRole"><option value="family">Brought by the family (a copy, not proof)</option><option value="official">Official copy I fetched from the portal just now</option></select></label>
+        <label>Portal reference (official copy) <input id="addRef" placeholder="e.g. RTC download ref no."></label>
+        <label class="dbtn"><input type="file" id="addFile" accept="image/*" hidden>Choose image…</label>
+      </div>
+    </details>
+    <div class="recheck" id="recheckBox"></div>
+    <figure class="viewer" id="viewer">
+      <div class="viewer__bar"><span id="vTitle" class="caps"></span>
+        <div class="seg" role="group" aria-label="View"><button id="vOrig" aria-pressed="true">Original</button><button id="vEnh" aria-pressed="false">Enhanced (reading aid)</button></div></div>
+      <div class="viewer__img" id="vImg"></div>
+      <figcaption class="caps muted" id="vCap"></figcaption>
+    </figure>
+  </section>
+
+  <section class="dcol" aria-labelledby="fH">
+    <div class="dcol__head"><h2 id="fH">What the paper says</h2><span class="caps muted" id="fSub"></span></div>
+    <div id="gateBox"></div>
+    <table class="ftable" id="ftable"></table>
+    <div id="addField"></div>
+    <div id="willBox"></div>
+    <div id="agentBox"></div>
+  </section>
+
+  <section class="dcol" aria-labelledby="flH">
+    <div class="dcol__head"><h2 id="flH">Flags</h2><span class="caps muted" id="flSub"></span></div>
+    <ol class="flags" id="flags"></ol>
+    <div class="idbox" id="idBox"></div>
+    <div class="explain" id="explainBox"></div>
+    <details class="audit"><summary class="caps">Audit log (append-only)</summary><ol id="audit"></ol></details>
+  </section>
+</main>
+
+<dialog class="ddlg" id="dlg"><div id="dlgBody"></div><button class="dbtn" id="dlgClose">Close</button></dialog>
+<script src="vendor/tesseract/tesseract.min.js"></script>
+<script type="module" src="js/desk.js"></script>
+</body>
+</html>
