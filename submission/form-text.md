@@ -22,7 +22,7 @@ WHY IT IS AGENTIC, AND SAFE
 Four Lyzr agents pursue one goal per case with memory under the case id. The reader cross-checks the OCR, and any disagreement sends a field to a person. The skeptic raises checks for the operator. The will checker lists witnesses and bequests exactly as written. The explainer drafts a Kannada note for the family from the open flags only. Each one can make a case stricter, and none can make it looser.
 
 PROOF
-Real OCR on 180 synthetic pages: 0 of 1,410 machine suggestions wrong; 225 fields sent to a person instead of guessed; 30 of 30 forged copies flagged; 0 of 60 genuine copies falsely flagged; 20 of 20 old pages gated with nothing suggested. 19 rule tests and an 18-check self-test run in one click on the site and the desk.
+Real OCR on 180 synthetic pages: 0 of 1,410 machine suggestions wrong; 225 fields sent to a person instead of guessed; 30 of 30 forged copies flagged; 0 of 60 genuine copies falsely flagged; 20 of 20 old pages gated with nothing suggested. 35 tests and an 18-check self-test run in one click on the site and the desk.
 
 BOUNDARIES
 Vamsha does not judge a paper by its looks, divide land, match faces against Aadhaar or call a government API. The operator fetches the official record, and every page in the prototype is synthetic and says so.
@@ -31,7 +31,8 @@ BUSINESS MODEL AND SCALE
 JanAI Cafés and document writers pay per case for a desk that protects them from fraud and rework. The audit trail and the two-person rule are what a bank or revenue office can rely on. Each new state adds field layouts and rules; the gate, flags and agents stay the same.
 
 ## Links
-- Live prototype: [paste deployed URL]
+- Live prototype: https://keshav-kr-agrawal.github.io/Vamsha/ (desk: https://keshav-kr-agrawal.github.io/Vamsha/app.html)
 - Code: https://github.com/keshav-kr-agrawal/Vamsha
 - Demo video: [paste link]
-- Deck: submission/Vamsha-Tech4Bharat-2026.pdf
+- Deck: https://github.com/keshav-kr-agrawal/Vamsha/blob/main/submission/Vamsha-Tech4Bharat-2026.pdf
+- Full description: https://github.com/keshav-kr-agrawal/Vamsha/blob/main/PROJECT-DESCRIPTION.md

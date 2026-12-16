@@ -1,32 +1,84 @@
 # Vamsha 2.0
 
-**Vamsha is the JanAI Café operator's desk for inheritance land papers. It reads what it can, says plainly what it can't, holds every paper against the official record, stamps each check with the time it was true, and nothing moves until two people sign.**
+**A checking desk for inheritance land papers in Karnataka. It reads the papers, says clearly what it cannot read,
+compares them with the government record, and lets nothing go forward until two people have checked it.**
 
-When a farmer in Karnataka dies, the RTC can keep his name for years. Press figures from the Revenue Department put it at about 48 to 52 lakh dead landowners still on the records ([sources](../docs/sources.md)). The family arrives at the desk with a pile of papers: some old, some unreadable, and some possibly fake. Vamsha is built for that moment and for the person behind the counter.
+Tech4Bharat 2026 · Theme 1, Real Estate and Land · Problem statement 1.2 · AI partner: Lyzr
 
-Tech4Bharat 2026 · Theme 1, Real Estate and Land · Statement 1.2 · built on Lyzr agents.
+| | |
+|---|---|
+| **Live site** | https://keshav-kr-agrawal.github.io/Vamsha/ (desk: [/app.html](https://keshav-kr-agrawal.github.io/Vamsha/app.html)) |
+| **Full description** (English + ಕನ್ನಡ) | [PROJECT-DESCRIPTION.md](../PROJECT-DESCRIPTION.md) |
+| **Demo video script** | [submission/demo-script.md](demo-script.md) |
+| **Deck** | [submission/Vamsha-Tech4Bharat-2026.pdf](Vamsha-Tech4Bharat-2026.pdf) |
+| **Design and proof** | [docs/v2-design.md](../docs/v2-design.md) · [docs/benchmark.md](../docs/benchmark.md) · [docs/sources.md](../docs/sources.md) |
 
-## Why version 2 exists
-A mentor broke version 1 in an afternoon. It trusted an image-generated RTC, its checks never expired, it read Hale Kannada as confident nonsense, it split land equally when a will can leave it to anyone, it took voice as proof, and its agents made decisions. We rebuilt Vamsha around those findings. The design, with each problem, its fix and how we prove it, is in [docs/v2-design.md](../docs/v2-design.md).
+![The Vamsha desk](img/desk-read.png)
 
-## The rules, enforced in code and tests
-| | Rule | Where it lives |
+## The problem
+When a farmer dies, his name often stays on the land record (RTC / *pahani*) for years. About **48 to 52 lakh** dead
+landowners are still on Karnataka's records (Revenue Department figures in the press, [sources](../docs/sources.md)).
+Until the name changes, the family cannot borrow against the land, sell it fairly, or get schemes. The papers they
+bring are often old, hard to read, or fake. An AI tool can now make a real-looking RTC in a minute.
+
+## The solution
+Vamsha is the desk of the **JanAI Café operator**, the first person who sees these papers.
+
+1. **Read:** reads Kannada and English in the browser (Tesseract).
+2. **Doubt:** if it is not sure, it says "a person must read this" and guesses nothing.
+3. **Approve:** the operator approves or types every value, and her name is recorded.
+4. **Compare:** the family's RTC is checked against the official RTC from the portal. Any difference is a red flag
+   no one can clear. That is how fakes are caught.
+5. **Cross-check:** death certificate, family tree and will. Do names, survey number and land size match?
+6. **Identity:** a 15-second video (turn the head, read a random phrase), like bank video KYC, reviewed by a person.
+7. **Second person:** risky items need a different person, with a written reason.
+8. **Result:** "CLEARED" or "NOT CLEARED", **true as of** a time, and it **expires after 72 hours**, because land
+   can be sold tomorrow.
+
+**What Vamsha never does:** guess a value, divide land, approve a will or an identity, judge a paper by its looks,
+or decide who owns the land.
+
+> **ಕನ್ನಡದಲ್ಲಿ:** ರೈತರು ತೀರಿಕೊಂಡ ನಂತರವೂ ಪಹಣಿಯಲ್ಲಿ ಅವರ ಹೆಸರೇ ಇರುತ್ತದೆ. ವಂಶ JanAI Café ಆಪರೇಟರ್‌ಗೆ ಕುಟುಂಬದ
+> ಕಾಗದಗಳನ್ನು ಪರಿಶೀಲಿಸಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ: ಓದುತ್ತದೆ, ಓದಲು ಆಗದಿದ್ದರೆ ಹೇಳುತ್ತದೆ, ಸರ್ಕಾರಿ ಪಹಣಿಯ ಜೊತೆ ಹೋಲಿಸಿ ನಕಲಿಯನ್ನು
+> ಹಿಡಿಯುತ್ತದೆ. ಇಬ್ಬರು ವ್ಯಕ್ತಿಗಳು ಒಪ್ಪುವವರೆಗೆ ಯಾವುದೂ ಮುಂದೆ ಹೋಗುವುದಿಲ್ಲ. ಭೂಮಿಯನ್ನು ಹಂಚುವುದಿಲ್ಲ, ಊಹಿಸುವುದಿಲ್ಲ.
+> ವಿವರ: [PROJECT-DESCRIPTION.md](../PROJECT-DESCRIPTION.md#ಕನ್ನಡದಲ್ಲಿ-ವಂಶ-20).
+
+## Why "2.0"
+A mentor broke our first version. It accepted an AI-made fake RTC, its checks never expired, it misread old
+Kannada with confidence, it split land equally (a will can give land to anyone), it took voice as proof, and its AI
+made decisions. Version 2 fixes each of these with a rule in the code and a test. See [docs/v2-design.md](../docs/v2-design.md).
+
+## Lyzr AI agents
+| Agent | Job | Limit |
 |---|---|---|
-| R1 | **No assumption.** A value is suggested only if every word is confident and it has the right shape; otherwise the box goes to a person and no value is kept. | `core/ocr.mjs`, `core/fields.mjs` |
-| R2 | **A person approves every field.** High-risk flags, will checks and identity need a second person who approved no fields (maker-checker). | `core/case.mjs` `refuse()` |
-| R3 | **Flag, don't fix.** Mismatches with the official record, a changed record on re-check, a will with one witness: no one can clear these. | `core/case.mjs` `flags()` |
-| R4 | **No share calculation.** Bequests are copied from the will as written; code only checks they add up to the land. | `core/case.mjs` |
-| R5 | **A copy is not proof.** The family's RTC is compared field by field with the official copy the operator fetched. | `core/case.mjs` |
-| R6 | **True as of a time.** Every result carries "true as of" and expires after 72 hours; a re-check names what changed. | `core/case.mjs` `freshness()` |
-| R7 | **Identity by video only**, like RBI's video KYC: random head turns and a random phrase, reviewed by a person. No voice input anywhere. | `web/js/desk.js` |
-| R8 | **Wills: people check, software never approves.** A checklist, with the signature shown beside an earlier registered one. | `core/case.mjs`, `web/js/desk.js` |
+| `vamsha-reader` | Second reader of each paper | If it disagrees, the value goes to a person |
+| `vamsha-skeptic` | Lists what to double-check | Can only add checks |
+| `vamsha-will-checker` | Lists witnesses and gifts exactly as written | Marks nothing, calculates nothing |
+| `vamsha-explainer` | Short note for the family in Kannada and English | Uses only the open flags; operator reads it first |
 
-## The numbers (real OCR on 180 synthetic pages, `npm run bench`)
-- **0 of 1,410** values the machine suggested on its own were wrong. **225** fields went to a person instead of being guessed.
-- **30 of 30** forged family copies were flagged against the official copy; **0 of 60** genuine copies were falsely flagged.
-- **20 of 20** old, degraded pages were gated for human reading, with nothing suggested from them.
+**AI can make a case stricter, never looser.** No agent can approve or clear anything.
 
-Method and limits: [docs/benchmark.md](../docs/benchmark.md).
+**How they are connected:**
+```
+Browser (desk) ──► Vamsha server (server.mjs) ──► Lyzr Agent API (agent-prod.studio.lyzr.ai)
+                   POST /api/agent/<job>            POST /v3/inference/chat/   (x-api-key, session per case)
+```
+The key stays on the server and never reaches the browser. The server needs `LYZR_API_KEY` and `LYZR_AGENT_IDS`
+(template: [.env.example](../.env.example)). `node scripts/lyzr-provision.mjs` creates the four agents and prints their
+IDs. Lyzr ran live on 16 Dec 2026 ([screenshot](img/desk-lyzr-live.png)). Without a key, built-in agents
+run and the screen says "local". The GitHub Pages site has no server, so it always uses the built-in agents.
+
+## What we measured
+Real OCR on 180 test pages ([details](../docs/benchmark.md)):
+- **0 wrong** out of 1,410 values Vamsha suggested on its own. **225** values were sent to a person instead of guessed.
+- **30 / 30** fake copies caught. **0 / 60** genuine copies wrongly flagged.
+- **20 / 20** old, faded pages handed to a person, with nothing guessed.
+- **35 tests** and an **18-step self-test** pass. The self-test runs in one click on the site.
+
+## Business model
+JanAI Cafés and document writers pay a small fee **per case**. It protects them from fake papers and rework. The
+family pays little or nothing. Banks and revenue offices can rely on the signed two-person record. A new state adds
+its own paper layouts and rules, and everything else stays the same.
 
 ## Run it
 Node 22 or newer.
@@ -36,21 +88,37 @@ npm install
 ```bash
 npm start
 ```
-Then open http://localhost:8080 (the site) and http://localhost:8080/app (the desk). Everything else:
+Open http://localhost:8080 (site) and http://localhost:8080/app (desk). With Lyzr:
 ```bash
-npm test          # 19 rule tests
+cp .env.example .env
+```
+```bash
+set -a; . ./.env; set +a; npm start
+```
+Other commands:
+```bash
+npm test          # 35 tests
 npm run selftest  # five demo cases through every rule
-npm run bench     # the benchmark (needs Playwright to render pages)
-npm run build     # dist/: a static copy, OCR and rules run in the browser
+npm run bench     # the OCR benchmark (about 3 minutes)
+npm run build     # dist/: static site, used for GitHub Pages
 ```
 
-## The four Lyzr agents
-`vamsha-reader` (a second reader: disagreement sends a field to a person), `vamsha-skeptic` (raises checks to look at), `vamsha-will-checker` (lists the will's witnesses and bequests as written) and `vamsha-explainer` (a note for the family, from the open flags only, read by the operator first). **Each can make a case stricter; none can make it looser or approve anything.** With `LYZR_API_KEY` and `LYZR_AGENT_IDS` set on the server (`node scripts/lyzr-provision.mjs`), they run on Lyzr; otherwise a labelled local fallback runs, and every log line says which.
+## Project layout
+| Path | What it is |
+|---|---|
+| `core/case.mjs` | The rules: case log, flags, two-person rule, expiry, re-check |
+| `core/ocr.mjs`, `core/fields.mjs` | Reading confidence check and value format checks |
+| `core/agents.mjs` | The four Lyzr agents and their safe built-in versions |
+| `core/papers.mjs`, `scripts/make-papers.mjs` | The synthetic test papers |
+| `core/ledger.mjs`, `chain.mjs`, `deed.mjs`, `glossary.mjs`, `tenure.mjs` | Extra checks (claim ledger, 30-year chain, deed s.57, old Kannada, tenure flags); not yet shown on the desk |
+| `web/` | Website (`index.html`) and desk (`app.html`) |
+| `server.mjs` | Small Node server: site, desk, `/api/agent/*`, `/api/selftest` |
+| `test/`, `bench/` | Tests and benchmark |
 
 ## What is real and what is not
-- **Real:** OCR (Tesseract, Kannada + English, in the browser), the gate, fields, flags, maker-checker, expiry, re-check, will checklist, signature panel, video capture, desk report, audit log, tests and benchmark.
-- **Synthetic:** every paper, name and survey number. Each page says SYNTHETIC.
-- **Simulated:** the official RTC copies. In real use the operator fetches them from the land records portal; Vamsha has no portal API and does not pretend to.
-- **Not done, on purpose:** forgery detection from pixels, share division, Aadhaar face matching (needs UIDAI licensing), and a Raspberry Pi booth (weighed, no real gain).
+- **Real:** reading, doubt check, approvals, flags, two-person rule, expiry, re-check, will checklist, signature
+  comparison, video capture, desk report, audit log, Lyzr agents, tests and benchmark.
+- **Made up for testing:** every paper, name and survey number. Each page says SYNTHETIC.
+- **Simulated:** the official RTC copy. In real use the operator downloads it from the land records portal.
 
-Vamsha helps a desk check papers. Ownership is decided by the revenue authorities and courts.
+Vamsha helps a desk check papers. Who owns the land is decided by the revenue office and the courts.
