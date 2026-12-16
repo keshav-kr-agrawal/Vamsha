@@ -30,7 +30,7 @@
 
 <nav class="menu" id="menu" aria-label="Menu" hidden>
   <div class="menu__panel">
-    <a href="app.html">Open the desk</a><a href="#broke">What broke v1</a><a href="#desk">How the desk works</a><a href="#proof">The numbers</a><a href="#selftest">Run the self-test</a><a href="#cases">Five cases</a><a href="#not">What it will not do</a>
+    <a href="app.html">Open the desk</a><a href="#story">One family</a><a href="#broke">What broke v1</a><a href="#desk">How the desk works</a><a href="#proof">The numbers</a><a href="#selftest">Run the self-test</a><a href="#cases">Five cases</a><a href="#not">What it will not do</a>
   </div>
   <button class="menu__close">Close</button>
 </nav>
@@ -53,6 +53,65 @@
   </section>
 
   <div class="wipe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+
+  <section class="story" id="story" aria-label="One family, one desk">
+    <div class="story__rail" aria-hidden="true"><span class="story__railfill"></span></div>
+    <article class="chapter" data-ch="1">
+      <figure class="chapter__img"><img src="img/story-field.jpg" alt="A farming family standing in their green paddy field in Karnataka" loading="lazy"></figure>
+      <div class="chapter__txt"><p class="caps chapter__k">Chapter 1 · The land</p>
+      <h2>Rangappa farmed this land for forty years.</h2>
+      <p>Then he died. Years later, the land record, the RTC, still carries his name. He is one of <b>48 to 52 lakh</b> dead landowners still on Karnataka's records.</p></div>
+    </article>
+    <article class="chapter chapter--flip" data-ch="2">
+      <figure class="chapter__img"><img src="img/story-bank.jpg" alt="The family at a village bank counter, turned away" loading="lazy"></figure>
+      <div class="chapter__txt"><p class="caps chapter__k">Chapter 2 · The wall</p>
+      <h2>His family owns the land. On paper, they own nothing.</h2>
+      <p>No loan against the land. No fair sale. No government scheme that goes to the owner. Until the name changes, the family waits.</p></div>
+    </article>
+    <article class="chapter" data-ch="3">
+      <figure class="chapter__img"><img src="img/story-papers.jpg" alt="Old, faded Kannada land papers held in weathered hands" loading="lazy"></figure>
+      <div class="chapter__txt"><p class="caps chapter__k">Chapter 3 · The papers</p>
+      <h2>So they bring papers. Some are older than the children.</h2>
+      <p>RTC, death certificate, family tree, sometimes a will. Faded. Torn. Copies of copies. And today, a fake RTC that looks perfect takes one minute to make with AI.</p></div>
+    </article>
+    <article class="chapter chapter--flip" data-ch="4">
+      <figure class="chapter__img"><img src="img/story-desk.jpg" alt="Meena, the JanAI Café operator, checking the family's papers at her desk" loading="lazy"></figure>
+      <div class="chapter__txt"><p class="caps chapter__k">Chapter 4 · The desk</p>
+      <h2>Meet Meena. This is her desk, and her responsibility.</h2>
+      <p>At the JanAI Café, Meena is the first person to see these papers. Vamsha is her checking desk. It does not replace her. It makes sure nothing slips past her.</p></div>
+    </article>
+    <article class="chapter" data-ch="5">
+      <figure class="chapter__img"><img src="img/story-papers.jpg" alt="Close view of the land papers being read" loading="lazy"></figure>
+      <div class="chapter__txt"><p class="caps chapter__k">Chapter 5 · Read, then doubt</p>
+      <h2>It reads what it can. It says what it cannot.</h2>
+      <p>Kannada and English, read in the browser, papers never leave Meena's computer. Unsure? The box stays empty: <b>a person must read this.</b> Of 1,410 values it suggested, <b>0 were wrong</b>. 225 went to a person instead of a guess.</p></div>
+    </article>
+    <article class="chapter chapter--flip" data-ch="6">
+      <div class="chapter__compare" aria-label="Family copy compared with official RTC">
+        <div class="rtc rtc--fake"><p class="caps">Family copy</p><p class="rtc__row"><span>Owner</span><b>Rangappa</b></p><p class="rtc__row"><span>Survey</span><b>112/3</b></p><p class="rtc__row"><span>Extent</span><b>2.40 acre</b></p></div>
+        <div class="rtc__vs">≠</div>
+        <div class="rtc rtc--official"><p class="caps">Official RTC</p><p class="rtc__row"><span>Owner</span><b>Rangappa</b></p><p class="rtc__row"><span>Survey</span><b>112/3</b></p><p class="rtc__row"><span>Extent</span><b class="rtc__bad">1.90 acre</b></p></div>
+        <p class="rtc__flag">Red flag. No one can clear it.</p>
+      </div>
+      <div class="chapter__txt"><p class="caps chapter__k">Chapter 6 · The comparison</p>
+      <h2>A fake can look perfect. It cannot match the record.</h2>
+      <p>Every paper is held against the official RTC from the government portal, field by field. In testing, <b>30 of 30 fakes were caught</b>. 0 of 60 genuine copies were wrongly flagged.</p></div>
+    </article>
+    <article class="chapter" data-ch="7">
+      <figure class="chapter__img"><img src="img/story-desk.jpg" alt="Meena and a second reviewer checking the case together" loading="lazy"></figure>
+      <div class="chapter__txt"><p class="caps chapter__k">Chapter 7 · Two people</p>
+      <h2>Meena approves. She cannot clear her own flags.</h2>
+      <p>A second person reviews the risky items, watches the 15-second identity video, checks the will, and writes a reason. Four Lyzr agents advise. None of them can approve anything.</p></div>
+    </article>
+    <article class="chapter chapter--flip chapter--end" data-ch="8">
+      <figure class="chapter__img"><img src="img/story-field.jpg" alt="The family back on their land, the record finally in their name" loading="lazy"></figure>
+      <div class="chapter__txt"><p class="caps chapter__k">Chapter 8 · The name comes back</p>
+      <h2>Cleared for filing. True as of now.</h2>
+      <p>The result carries a time and expires in 72 hours, because land can be sold tomorrow. Then the family walks to the revenue office with papers that were checked twice, by people.</p>
+      <a class="pill" href="app.html"><span class="pill__stone"></span>Open Meena's desk</a></div>
+    </article>
+  </section>
 
   <section class="v2broke" id="broke" data-tone="paper">
     <div class="v2wrap">
@@ -146,5 +205,14 @@
 <script src="vendor/SplitText.min.js" defer></script>
 <script src="vendor/lenis.min.js" defer></script>
 <script type="module" src="js/site.js"></script>
+<script>
+(function(){var ch=[].slice.call(document.querySelectorAll('.chapter'));if(!ch.length)return;
+var fill=document.querySelector('.story__railfill');
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');
+if(fill)fill.style.height=((+e.target.dataset.ch)/ch.length*100)+'%';}})},{threshold:.35});
+ch.forEach(function(c){io.observe(c)});
+addEventListener('scroll',function(){ch.forEach(function(c){var r=c.getBoundingClientRect();var img=c.querySelector('.chapter__img img');
+if(img&&r.bottom>0&&r.top<innerHeight){var p=(r.top+r.height/2-innerHeight/2)/innerHeight;img.style.transform='scale(1.12) translateY('+(p*26)+'px)'}})},{passive:true});})();
+</script>
 </body>
 </html>
