@@ -30,6 +30,12 @@ explainer) can only make a case stricter. No share calculation, no voice input, 
 | Deploy | static build pushed to branch `gh-pages`; **GitHub Pages must be switched on once** (Settings → Pages → Deploy from a branch → `gh-pages` / root) → https://keshav-kr-agrawal.github.io/Vamsha/ . Server with live Lyzr (Render) not deployed | steps below |
 | v1 material | kept for the record | `docs/v1/`, `docs/round1/` |
 
+## Vercel (production host)
+The Vercel project `vamshaa` deploys this repo on every push to `main`. `vercel.json` sets the build to `npm run build` and
+serves `dist/`, and `api/health.js`, `api/agent/[job].js` and `api/selftest.js` are Vercel functions that call Lyzr
+server-side. In Vercel → Project → Settings → Environment Variables, set `LYZR_API_KEY` (the real key) and
+`LYZR_AGENT_IDS` (below), then redeploy. Check `/api/health`: it should say `"agents":"lyzr"`.
+
 ## Run it
 ```
 npm install           # only tesseract.js, used by the OCR scripts and the benchmark (the desk uses the vendored copy)
