@@ -96,3 +96,16 @@ test("the case log replays to the same state (append-only)", () => {
   const r = runScenario(CASES.find((c) => c.key === "clean"), OCR);
   const again = reduce(JSON.parse(JSON.stringify(r.log))); assert.deepEqual(status(again, NOW).label, status(r.st, NOW).label);
 });
+
+test("R1: the second reader agrees only on an exact match, either side of a two-language value", () => {
+  const c = CASES.find((x) => x.key === "clean"); const paper = c.papers[0];
+  const base = [addPaperEvent({ paperId: "p1", kind: paper.kind, title: "RTC", role: "family", file: "", ocr: OCR[`clean-${paper.id}.png`], by: "Meena", at: "2026-12-15T05:00:00Z" })];
+  const st0 = reduce(base); const keys = Object.entries(st0.papers.p1.fields).filter(([, f]) => f.status === "suggested");
+  assert.ok(keys.length >= 2);
+  const [[k1, f1], [k2, f2]] = keys;
+  const agent = { type: "agent", job: "reader", paperId: "p1", component: "Lyzr agent vamsha-reader", at: "2026-12-15T05:01:00Z",
+    out: { fields: [{ key: k1, value: `ಕನ್ನಡ / ${f1.value}` }, { key: k2, value: `${f2.value}x` }] } };
+  const st = reduce([...base, agent]);
+  assert.equal(st.papers.p1.fields[k1].status, "suggested");
+  assert.equal(st.papers.p1.fields[k2].status, "needs_human");
+});

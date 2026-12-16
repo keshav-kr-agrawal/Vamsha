@@ -26,7 +26,7 @@ explainer) can only make a case stricter. No share calculation, no voice input, 
 | Deck (12 slides) | done | `submission/Vamsha-Tech4Bharat-2026.pdf`, source `submission/deck/deck.html`, `node scripts/deck.mjs` |
 | Form text, demo script, README | done | `submission/` |
 | Static build | done, checked in a browser | `npm run build` → `dist/` |
-| Lyzr | **adapter + provisioning done; not run live (no key here)** | `core/agents.mjs`, `scripts/lyzr-provision.mjs` |
+| Lyzr | **live, 16 Dec**: four v2 agents created in the Lyzr account (named `vamsha-*-v2`), one full case run through them; screenshot `submission/img/desk-lyzr-live.png` | `core/agents.mjs`, `scripts/lyzr-provision.mjs` |
 | Deploy | **not deployed (no Cloudflare/Render login here)** | steps below |
 | v1 material | kept for the record | `docs/v1/`, `docs/round1/` |
 
@@ -70,7 +70,9 @@ Then paste the live link into `submission/form-text.md`, `submission/README.md`,
 - Without a Lyzr key, local agents stand in and are labelled.
 
 ## Left to do today (Ishaan)
-1. Lyzr key → provision → one live case; keep a screenshot of "Lyzr agent vamsha-reader" in the agent notes.
+1. Lyzr: done. Agent ids (not secret): `LYZR_AGENT_IDS='{"reader":"6b22cf0156bc823e55abfdc1","skeptic":"6b22cf018c744df3c9e518a3","will_checker":"6b22cf01fed9a4ee464226c4","explainer":"6b22cf0156bc823e55abfdc3"}'`.
+   On Render, set these and the real `LYZR_API_KEY`. In this cloud session the key is a proxy-injected network secret, so
+   scripts here run with `LYZR_API_KEY=proxy-injected NODE_USE_ENV_PROXY=1`. The six v1 agents (13 Dec) are still in the account, unused.
 2. Deploy A (and B if Lyzr works); paste the links; rebuild the deck.
 3. Record the video from `submission/demo-script.md` (about 2:50). Show only what the screen does.
 4. Fill team details in `submission/form-text.md`; make the repo public or share it.

@@ -8,7 +8,7 @@ const model = process.argv[2] || process.env.LYZR_MODEL || "gpt-4o-mini";
 const ids = {};
 for (const [job, a] of Object.entries(AGENTS)) {
   const res = await fetch(`${base}/v3/agents/`, { method: "POST", headers: { "x-api-key": key, "content-type": "application/json" },
-    body: JSON.stringify({ name: a.lyzrName, description: a.goal, agent_role: a.role, agent_goal: a.goal, agent_instructions: a.instructions,
+    body: JSON.stringify({ name: a.lyzrName + (process.env.LYZR_NAME_SUFFIX ?? "-v2"), description: a.goal, agent_role: a.role, agent_goal: a.goal, agent_instructions: a.instructions,
       provider_id: "OpenAI", model, temperature: 0, top_p: 1, llm_credential_id: "lyzr_openai", features: [], tools: [] }) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) { console.error(`${a.lyzrName}: HTTP ${res.status} ${JSON.stringify(j).slice(0, 400)}`); process.exit(1); }

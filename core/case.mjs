@@ -60,7 +60,10 @@ export function reduce(log) {
         if (e.job === "reader" && p) for (const r of e.out.fields || []) {
           const f = p.fields[r.key]; if (!f || f.status !== "suggested") continue;
           const norm = (x) => String(x ?? "").replace(/\s+/g, " ").trim().toLowerCase();
-          if (r.value == null || norm(r.value) !== norm(f.value)) Object.assign(f, { status: "needs_human", seen: f.value, value: null,
+          // Papers print "ಕನ್ನಡ / English"; the OCR value is the English side. A two-language answer agrees only if
+          // one side matches the OCR value exactly. Anything else is a disagreement.
+          const sides = (x) => [norm(x), ...String(x ?? "").split(" / ").map(norm)];
+          if (r.value == null || !sides(r.value).includes(norm(f.value))) Object.assign(f, { status: "needs_human", seen: f.value, value: null,
             reason: r.value == null ? `${e.component} says this looks misread` : `${e.component} read “${r.value}”, OCR read “${f.value}”: they disagree` });
         }
         break;
