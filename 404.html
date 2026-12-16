@@ -3,216 +3,201 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vamsha · nothing moves until two people sign</title>
-<meta name="description" content="Vamsha is the JanAI Café operator's desk for inheritance land papers. It reads what it can, flags what it can't, checks every paper against the official record, stamps each check with a time, and nothing moves until two people sign.">
-<meta name="theme-color" content="#13291d">
-<link rel="icon" href="img/mark.svg" type="image/svg+xml">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" href="fonts/anek-kannada-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/site.css">
-<link rel="stylesheet" href="css/v2.css">
-<script>try{if(sessionStorage.getItem("vamsha-intro"))document.documentElement.classList.add("no-intro")}catch(e){}</script>
-<script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.insertAdjacentHTML("afterbegin",'<div style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#F3F7F2;color:#13291D;font:18px/1.5 system-ui;padding:2em;text-align:center"><div><h1 style="font-size:28px;margin:0 0 .5em">Vamsha needs a small local server</h1><p>In the project folder run <b>npm start</b>, then open <b>http://localhost:8080</b>.</p></div></div>')});</script>
+<title>Vamsha — the family gets its name back</title>
+<meta name="description" content="Vamsha is a checking desk for land papers. It reads them, says what it cannot read, compares them with the government record, and lets nothing go forward until two people have checked it.">
+<link rel="icon" href="img/mark.svg">
+<style>
+:root{--green:#123524;--deep:#0a2117;--amber:#e8a317;--paper:#f6f1e5;--ink:#10160f}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--deep);color:var(--paper);font-family:Georgia,'Times New Roman',serif;overflow-x:hidden}
+#bar{position:fixed;top:0;left:0;height:4px;width:0;background:var(--amber);z-index:60}
+#dots{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:60;display:flex;flex-direction:column;gap:12px}
+#dots a{width:9px;height:9px;border-radius:50%;background:rgba(246,241,229,.35);display:block;transition:.3s}
+#dots a.on{background:var(--amber);transform:scale(1.5)}
+header{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:18px 28px;mix-blend-mode:difference;color:#fff}
+header .logo{font-family:-apple-system,'Segoe UI',sans-serif;font-weight:800;letter-spacing:.35em;font-size:15px}
+header a{color:#fff;text-decoration:none;font-family:-apple-system,'Segoe UI',sans-serif;font-size:13px;font-weight:700;letter-spacing:.12em;border:1.5px solid #fff;border-radius:999px;padding:8px 18px}
+.ch{position:relative;height:220vh}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.stage img.bg{position:absolute;inset:0;width:100%;height:112%;object-fit:cover;will-change:transform,filter}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,33,23,.25),rgba(10,33,23,.05) 40%,rgba(10,33,23,.72))}
+.shade.dark{background:linear-gradient(180deg,rgba(5,12,8,.55),rgba(5,12,8,.35) 45%,rgba(5,12,8,.88))}
+.txt{position:relative;z-index:3;text-align:center;padding:0 6vw;max-width:1100px}
+.kicker{font-family:-apple-system,'Segoe UI',sans-serif;letter-spacing:.45em;font-size:12px;font-weight:700;color:var(--amber);text-transform:uppercase;margin-bottom:22px}
+h1{font-size:clamp(64px,15vw,190px);line-height:.92;letter-spacing:.04em;font-weight:400}
+h2{font-size:clamp(40px,8.5vw,104px);line-height:1.02;font-weight:400}
+h2 em,h1 em{font-style:italic;color:var(--amber)}
+.sub{margin-top:26px;font-size:clamp(17px,2.4vw,25px);line-height:1.45;color:rgba(246,241,229,.92)}
+.line{display:block;opacity:0;transform:translateY(46px);transition:opacity .9s ease,transform .9s cubic-bezier(.16,1,.3,1)}
+.in .line{opacity:1;transform:none}
+.in .line:nth-child(2){transition-delay:.18s}.in .line:nth-child(3){transition-delay:.36s}.in .line:nth-child(4){transition-delay:.54s}
+.cue{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:4;text-align:center;font-family:-apple-system,'Segoe UI',sans-serif;font-size:11px;letter-spacing:.4em;color:rgba(246,241,229,.85)}
+.cue span{display:block;font-size:22px;letter-spacing:0;margin-top:6px;animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(9px)}}
+.big{font-size:clamp(72px,16vw,210px);line-height:.95;color:var(--amber)}
+.rtc{margin:34px auto 0;max-width:460px;background:var(--paper);color:var(--ink);border-radius:6px;padding:22px 26px;text-align:left;transform:rotate(-2deg);box-shadow:0 30px 70px rgba(0,0,0,.55);font-family:-apple-system,'Segoe UI',sans-serif}
+.rtc .h{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.25em;font-weight:800;color:#7a6a45;border-bottom:1.5px solid #d8cba6;padding-bottom:10px}
+.rtc .row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px dashed #d8cba6;font-size:16px}
+.rtc .row b{font-size:18px}
+.rtc .dead{color:#b3261e;font-weight:800;letter-spacing:.15em}
+.vs{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin-top:36px}
+.vs .card{background:var(--paper);color:var(--ink);border-radius:8px;padding:20px 24px;width:290px;text-align:left;font-family:-apple-system,'Segoe UI',sans-serif;box-shadow:0 26px 60px rgba(0,0,0,.5)}
+.vs .card.fake{transform:rotate(-2.5deg)} .vs .card.real{transform:rotate(2deg)}
+.vs .tag{font-size:11px;font-weight:800;letter-spacing:.25em;margin-bottom:12px}
+.vs .fake .tag{color:#b3261e}.vs .real .tag{color:#1d6b3c}
+.vs .r{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #d8cba6;font-size:15px}
+.vs .flag{margin-top:14px;background:#b3261e;color:#fff;font-weight:800;text-align:center;border-radius:6px;padding:9px;font-size:13px;letter-spacing:.12em}
+.vs .ok{margin-top:14px;background:#1d6b3c;color:#fff;font-weight:800;text-align:center;border-radius:6px;padding:9px;font-size:13px;letter-spacing:.12em}
+.pills{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:34px}
+.pills span{font-family:-apple-system,'Segoe UI',sans-serif;font-weight:700;font-size:14px;letter-spacing:.08em;border:1.5px solid rgba(246,241,229,.7);border-radius:999px;padding:10px 20px;background:rgba(10,33,23,.35);backdrop-filter:blur(4px)}
+.cta{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:40px}
+.cta a{font-family:-apple-system,'Segoe UI',sans-serif;font-weight:800;letter-spacing:.06em;text-decoration:none;border-radius:999px;padding:16px 34px;font-size:16px;transition:.25s}
+.cta .go{background:var(--amber);color:var(--deep)} .cta .go:hover{transform:translateY(-3px)}
+.cta .ghost{border:2px solid var(--paper);color:var(--paper)}
+footer{background:var(--deep);text-align:center;padding:70px 6vw 90px}
+footer .f{font-family:-apple-system,'Segoe UI',sans-serif;font-size:13px;letter-spacing:.18em;color:rgba(246,241,229,.65);line-height:2.1}
+footer a{color:var(--amber);text-decoration:none}
+@media(max-width:640px){#dots{display:none}.ch{height:200vh}}
+@media(prefers-reduced-motion:reduce){.line{transition:none;opacity:1;transform:none}.cue span{animation:none}}
+</style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<div id="bar"></div>
+<nav id="dots" aria-label="Chapters"></nav>
+<header><div class="logo">VAMSHA</div><a href="app.html">OPEN THE DESK →</a></header>
 
-<div class="loader" aria-hidden="true">
-  <div class="loader__frame f1"></div><div class="loader__frame f2"></div><div class="loader__frame f3"></div><div class="loader__frame f4"><span class="loader__mark">ವ</span></div>
+<section class="ch" data-ch><div class="stage">
+<img class="bg" src="img/story-hero.jpg" alt="Meena at her JanAI Café desk with a farmer's family">
+<div class="shade"></div>
+<div class="txt">
+<div class="kicker line">Tech4Bharat 2026 · Real Estate &amp; Land</div>
+<h1><span class="line">VAM<em>SHA</em></span></h1>
+<p class="sub"><span class="line">One man's name. One family's land.</span><span class="line">Scroll. This is their story.</span></p>
 </div>
+<div class="cue">SCROLL<span>↓</span></div>
+</div></section>
 
-<header class="nav" data-tone="paper">
-  <button class="nav__menu" aria-expanded="false" aria-controls="menu"><span class="nav__lines"><i></i><i></i></span><span>Menu</span></button>
-  <a class="nav__logo" href="./" aria-label="Vamsha home"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="20" y="27" text-anchor="middle" font-size="19" font-weight="500" fill="currentColor" font-family="Anek Kannada">ವ</text></svg><span>Vamsha</span></a>
-  <a class="nav__cta" href="app.html">Open the desk</a>
-</header>
+<section class="ch" data-ch><div class="stage">
+<img class="bg" src="img/story-field.jpg" alt="A farmer family in their Karnataka field">
+<div class="shade"></div>
+<div class="txt">
+<div class="kicker line">Chapter one · The land</div>
+<h2><span class="line">Rangappa worked</span><span class="line">this land <em>40 years.</em></span></h2>
+<p class="sub"><span class="line">His name on the record. His family on the field.</span></p>
+</div>
+</div></section>
 
-<nav class="menu" id="menu" aria-label="Menu" hidden>
-  <div class="menu__panel">
-    <a href="app.html">Open the desk</a><a href="#story">One family</a><a href="#broke">What broke v1</a><a href="#desk">How the desk works</a><a href="#proof">The numbers</a><a href="#selftest">Run the self-test</a><a href="#cases">Five cases</a><a href="#not">What it will not do</a>
-  </div>
-  <button class="menu__close">Close</button>
-</nav>
+<section class="ch" data-ch><div class="stage">
+<img class="bg" src="img/story-papers.jpg" alt="Old land papers" style="filter:brightness(.55) saturate(.7)">
+<div class="shade dark"></div>
+<div class="txt">
+<div class="kicker line">Chapter two · Then</div>
+<h2><span class="line">He died.</span><span class="line"><em>His name stayed.</em></span></h2>
+<div class="rtc line">
+<div class="h"><span>RTC · PAHANI</span><span>SURVEY 112/3</span></div>
+<div class="row"><span>Owner</span><b>Rangappa</b></div>
+<div class="row"><span>Status</span><span class="dead">DECEASED · STILL ON RECORD</span></div>
+<div class="row"><span>Family</span><b>Waiting</b></div>
+</div>
+</div>
+</div></section>
 
-<main id="main">
-  <section class="hero" data-tone="paper">
-    <div class="grid-rules" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <div class="hero__sticky">
-      <h1 class="hero__h1" data-split>Nothing moves until two people&nbsp;sign.</h1>
-      <a class="pill hero__pill" href="app.html"><span class="pill__stone"></span>Open the desk</a>
-      <div class="hero__rule"></div>
-      <p class="caps hero__cap hero__cap--l"><b>True as of a time,</b> never for ever: every check expires in 72 hours</p>
-      <p class="caps hero__cap hero__cap--r"><b id="capNum">0 of 1,410</b> values the machine suggested were wrong; the rest went to a person</p>
-      <div class="hero__object" aria-hidden="true"><div class="hero__card v2card"><img src="papers/clean-rtc.png" alt=""><span class="v2card__flag">Khatedar: read it yourself</span></div></div>
-      <div class="hero__strap">
-        <p class="lead-xl" data-split>When a farmer dies, his family brings a pile of land papers to the JanAI Café, and some of them are old, some are unreadable and some may be fake.</p>
-        <p class="caps">Vamsha is the operator's desk for that moment. It reads what it can, says plainly what it can't, holds every paper against the official record, and leaves every decision to people.</p>
-      </div>
-    </div>
-  </section>
+<section class="ch" data-ch><div class="stage">
+<img class="bg" src="img/story-bank.jpg" alt="A village bank counter">
+<div class="shade dark"></div>
+<div class="txt">
+<div class="kicker line">Chapter three · The wall</div>
+<h2><span class="line">No loan. No sale.</span><span class="line"><em>No schemes.</em></span></h2>
+<div class="big line">48–52 lakh</div>
+<p class="sub"><span class="line">dead landowners still on Karnataka's records.</span></p>
+</div>
+</div></section>
 
-  <div class="wipe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<section class="ch" data-ch><div class="stage">
+<img class="bg" src="img/story-desk.jpg" alt="Meena, the JanAI Café operator, checking papers with the family">
+<div class="shade"></div>
+<div class="txt">
+<div class="kicker line">Chapter four · The desk</div>
+<h2><span class="line">Meet <em>Meena.</em></span></h2>
+<p class="sub"><span class="line">JanAI Café operator. The family brings its papers to her.</span><span class="line">Vamsha is her checking desk.</span></p>
+</div>
+</div></section>
 
+<section class="ch" data-ch><div class="stage">
+<img class="bg" src="img/story-papers.jpg" alt="Old Kannada land papers, close up">
+<div class="shade dark"></div>
+<div class="txt">
+<div class="kicker line">Chapter five · The reading</div>
+<h2><span class="line">It reads. It doubts.</span><span class="line"><em>It never guesses.</em></span></h2>
+<div class="pills line"><span>0 WRONG OF 1,410 VALUES</span><span>225 SENT TO A PERSON</span><span>20/20 FADED PAGES HANDED OVER</span></div>
+</div>
+</div></section>
 
-  <section class="story" id="story" aria-label="One family, one desk">
-    <div class="story__rail" aria-hidden="true"><span class="story__railfill"></span></div>
-    <article class="chapter" data-ch="1">
-      <figure class="chapter__img"><img src="img/story-field.jpg" alt="A farming family standing in their green paddy field in Karnataka" loading="lazy"></figure>
-      <div class="chapter__txt"><p class="caps chapter__k">Chapter 1 · The land</p>
-      <h2>Rangappa farmed this land for forty years.</h2>
-      <p>Then he died. Years later, the land record, the RTC, still carries his name. He is one of <b>48 to 52 lakh</b> dead landowners still on Karnataka's records.</p></div>
-    </article>
-    <article class="chapter chapter--flip" data-ch="2">
-      <figure class="chapter__img"><img src="img/story-bank.jpg" alt="The family at a village bank counter, turned away" loading="lazy"></figure>
-      <div class="chapter__txt"><p class="caps chapter__k">Chapter 2 · The wall</p>
-      <h2>His family owns the land. On paper, they own nothing.</h2>
-      <p>No loan against the land. No fair sale. No government scheme that goes to the owner. Until the name changes, the family waits.</p></div>
-    </article>
-    <article class="chapter" data-ch="3">
-      <figure class="chapter__img"><img src="img/story-papers.jpg" alt="Old, faded Kannada land papers held in weathered hands" loading="lazy"></figure>
-      <div class="chapter__txt"><p class="caps chapter__k">Chapter 3 · The papers</p>
-      <h2>So they bring papers. Some are older than the children.</h2>
-      <p>RTC, death certificate, family tree, sometimes a will. Faded. Torn. Copies of copies. And today, a fake RTC that looks perfect takes one minute to make with AI.</p></div>
-    </article>
-    <article class="chapter chapter--flip" data-ch="4">
-      <figure class="chapter__img"><img src="img/story-desk.jpg" alt="Meena, the JanAI Café operator, checking the family's papers at her desk" loading="lazy"></figure>
-      <div class="chapter__txt"><p class="caps chapter__k">Chapter 4 · The desk</p>
-      <h2>Meet Meena. This is her desk, and her responsibility.</h2>
-      <p>At the JanAI Café, Meena is the first person to see these papers. Vamsha is her checking desk. It does not replace her. It makes sure nothing slips past her.</p></div>
-    </article>
-    <article class="chapter" data-ch="5">
-      <figure class="chapter__img"><img src="img/story-papers.jpg" alt="Close view of the land papers being read" loading="lazy"></figure>
-      <div class="chapter__txt"><p class="caps chapter__k">Chapter 5 · Read, then doubt</p>
-      <h2>It reads what it can. It says what it cannot.</h2>
-      <p>Kannada and English, read in the browser, papers never leave Meena's computer. Unsure? The box stays empty: <b>a person must read this.</b> Of 1,410 values it suggested, <b>0 were wrong</b>. 225 went to a person instead of a guess.</p></div>
-    </article>
-    <article class="chapter chapter--flip" data-ch="6">
-      <div class="chapter__compare" aria-label="Family copy compared with official RTC">
-        <div class="rtc rtc--fake"><p class="caps">Family copy</p><p class="rtc__row"><span>Owner</span><b>Rangappa</b></p><p class="rtc__row"><span>Survey</span><b>112/3</b></p><p class="rtc__row"><span>Extent</span><b>2.40 acre</b></p></div>
-        <div class="rtc__vs">≠</div>
-        <div class="rtc rtc--official"><p class="caps">Official RTC</p><p class="rtc__row"><span>Owner</span><b>Rangappa</b></p><p class="rtc__row"><span>Survey</span><b>112/3</b></p><p class="rtc__row"><span>Extent</span><b class="rtc__bad">1.90 acre</b></p></div>
-        <p class="rtc__flag">Red flag. No one can clear it.</p>
-      </div>
-      <div class="chapter__txt"><p class="caps chapter__k">Chapter 6 · The comparison</p>
-      <h2>A fake can look perfect. It cannot match the record.</h2>
-      <p>Every paper is held against the official RTC from the government portal, field by field. In testing, <b>30 of 30 fakes were caught</b>. 0 of 60 genuine copies were wrongly flagged.</p></div>
-    </article>
-    <article class="chapter" data-ch="7">
-      <figure class="chapter__img"><img src="img/story-desk.jpg" alt="Meena and a second reviewer checking the case together" loading="lazy"></figure>
-      <div class="chapter__txt"><p class="caps chapter__k">Chapter 7 · Two people</p>
-      <h2>Meena approves. She cannot clear her own flags.</h2>
-      <p>A second person reviews the risky items, watches the 15-second identity video, checks the will, and writes a reason. Four Lyzr agents advise. None of them can approve anything.</p></div>
-    </article>
-    <article class="chapter chapter--flip chapter--end" data-ch="8">
-      <figure class="chapter__img"><img src="img/story-field.jpg" alt="The family back on their land, the record finally in their name" loading="lazy"></figure>
-      <div class="chapter__txt"><p class="caps chapter__k">Chapter 8 · The name comes back</p>
-      <h2>Cleared for filing. True as of now.</h2>
-      <p>The result carries a time and expires in 72 hours, because land can be sold tomorrow. Then the family walks to the revenue office with papers that were checked twice, by people.</p>
-      <a class="pill" href="app.html"><span class="pill__stone"></span>Open Meena's desk</a></div>
-    </article>
-  </section>
+<section class="ch" data-ch><div class="stage">
+<img class="bg" src="img/story-bank.jpg" alt="" style="filter:brightness(.4) saturate(.6)">
+<div class="shade dark"></div>
+<div class="txt">
+<div class="kicker line">Chapter six · The fake</div>
+<h2><span class="line">A fake looks perfect.</span><span class="line"><em>It cannot match the record.</em></span></h2>
+<div class="vs line">
+<div class="card fake"><div class="tag">FAMILY'S COPY</div><div class="r"><span>Owner</span><b>Rangappa</b></div><div class="r"><span>Survey</span><b>112/3</b></div><div class="r"><span>Land</span><b>4.2 acres</b></div><div class="flag">✕ DOES NOT MATCH</div></div>
+<div class="card real"><div class="tag">OFFICIAL RTC · PORTAL</div><div class="r"><span>Owner</span><b>Rangappa</b></div><div class="r"><span>Survey</span><b>112/3</b></div><div class="r"><span>Land</span><b>2.1 acres</b></div><div class="ok">✓ THE RECORD DECIDES</div></div>
+</div>
+<p class="sub"><span class="line">30 of 30 fakes caught. 0 genuine copies wrongly flagged.</span></p>
+</div>
+</div></section>
 
-  <section class="v2broke" id="broke" data-tone="paper">
-    <div class="v2wrap">
-      <h2 data-split>A mentor broke our first version in an afternoon, so we rebuilt it around what he found.</h2>
-      <ol class="v2list">
-        <li><b>A fake RTC passed.</b><span>Version one read an image-generated copy and trusted it. Now a family's paper is only a copy: it is compared field by field with the official RTC the operator fetches, and any difference is a flag that nobody can clear.</span></li>
-        <li><b>A check never expired.</b><span>Land sold the next day still showed in the old owner's name. Now every result reads “true as of” the moment the official copy was fetched, expires after 72 hours, and a re-check names exactly what changed.</span></li>
-        <li><b>Old Kannada was misread.</b><span>Real family papers in Hale Kannada came out as confident nonsense. Now a page with one weak line, garbled letters or older letters is sent to a person whole, and the machine suggests nothing from it.</span></li>
-        <li><b>It split the land equally.</b><span>A father can leave his land to anyone, in any share. Now Vamsha computes no shares at all: bequests are copied from the will exactly as written, and code only checks that they add up to the land on record.</span></li>
-        <li><b>Voice counted as proof.</b><span>A spoken answer can be coached or forced. Now identity is a video check like video KYC, random head turns and a random phrase, which a second person reviews, and no answer is taken by voice.</span></li>
-        <li><b>Agents decided.</b><span>Now four Lyzr agents read, doubt, list and explain, but none of them can approve anything, and every high-risk step needs a second person who did not approve the fields.</span></li>
-      </ol>
-    </div>
-  </section>
+<section class="ch" data-ch><div class="stage">
+<img class="bg" src="img/story-hero.jpg" alt="Two people checking the papers together">
+<div class="shade"></div>
+<div class="txt">
+<div class="kicker line">Chapter seven · The rule</div>
+<h2><span class="line">Two people.</span><span class="line"><em>Every time.</em></span></h2>
+<div class="pills line"><span>MAKER–CHECKER</span><span>VIDEO IDENTITY</span><span>WILLS READ BY PEOPLE</span><span>AI ONLY ADVISES</span></div>
+</div>
+</div></section>
 
-  <section class="v2desk split" id="desk" data-tone="paper">
-    <div class="split__media"><div class="panel v2shot"><img src="papers/clean-will.png" alt="A synthetic will on the desk, with its fields boxed for approval"></div></div>
-    <div class="split__text">
-      <h2 data-split>One desk, two features, done in depth.</h2>
-      <div class="v2steps">
-        <article class="card"><h3>Read with honest confidence</h3><p class="caps">Tesseract reads Kannada and English in the browser. A value is suggested only when every word is confident and the value has the right shape; everything else is boxed on the image for a person, with an enhanced view to read it by.</p></article>
-        <article class="card"><h3>Checked against the record, by two people</h3><p class="caps">The family's copy is held against the official RTC, the will against the land and the death certificate, the signature against an earlier registered one. The operator approves; a second person clears what is risky; the identity video is reviewed, not trusted.</p></article>
-      </div>
-      <p class="caps muted">Out comes a desk report: who checked what, every open flag, and “true as of 15/12/2026 12:17 IST, expires 18/12/2026”. It is never a title opinion.</p>
-    </div>
-  </section>
+<section class="ch" data-ch><div class="stage">
+<img class="bg" src="img/story-field.jpg" alt="The family back on their land">
+<div class="shade"></div>
+<div class="txt">
+<div class="kicker line">Final chapter · True as of now · 72 hours</div>
+<h2><span class="line">Cleared.</span><span class="line"><em>The family gets its name back.</em></span></h2>
+<div class="cta line"><a class="go" href="app.html">OPEN THE DESK →</a><a class="ghost" href="https://github.com/keshav-kr-agrawal/Vamsha">SEE THE CODE</a></div>
+</div>
+</div></section>
 
-  <section class="numbers split" id="proof" data-tone="paper">
-    <div class="split__text">
-      <h2 data-split>Measured on 180 rendered pages, with real OCR.</h2>
-      <ul class="stats" id="stats">
-        <li><span class="num" data-k="wrong">0 of 1,410</span><span class="caps">values the machine suggested on its own that turned out wrong</span></li>
-        <li><span class="num" data-k="person">225</span><span class="caps">fields it sent to a person instead of guessing, shown, not hidden</span></li>
-        <li><span class="num" data-k="fakes">30 of 30</span><span class="caps">forged family copies flagged against the official copy, none clearable</span></li>
-        <li><span class="num" data-k="old">20 of 20</span><span class="caps">old, degraded pages gated for human reading, with nothing suggested from them</span></li>
-        <li><span class="num" data-k="false">0 of 60</span><span class="caps">genuine copies falsely flagged as not matching</span></li>
-      </ul>
-      <p class="caps muted">Every page is synthetic. Rerun it with npm run bench; the method and its limits are in docs/benchmark.md.</p>
-    </div>
-    <div class="split__media"><div class="panel v2shot"><img src="papers/old-old.png" alt="A simulated old, degraded page in older Kannada letters"><span class="v2card__flag v2card__flag--big">Needs human reading. Nothing suggested.</span></div></div>
-  </section>
-
-  <section class="selftest" id="selftest" data-tone="moss">
-    <div class="selftest__head"><h2 data-split>Run every rule, right here.</h2><p class="caps">Five cases replay through the desk's own code in your browser, with the OCR exactly as Tesseract read the papers, an operator and a second reviewer acting as they would.</p></div>
-    <button class="drop" id="runSelftest"><span class="drop__pulse"></span><span class="drop__label">Run the self-test</span></button>
-    <ol class="hops" id="hops" aria-live="polite"></ol>
-  </section>
-
-  <section class="cases" id="cases" data-tone="paper">
-    <div class="cases__head"><h2 data-split>Five families, five ways it goes wrong.</h2><p class="caps">Each opens on the desk with its own synthetic papers, read live.</p></div>
-    <div class="cases__track" id="caseTrack"></div>
-  </section>
-
-  <section class="v2not" id="not" data-tone="paper">
-    <div class="v2wrap">
-      <h2 data-split>What Vamsha will not do, on purpose.</h2>
-      <div class="v2cols">
-        <div><h3>It will not judge a paper by its looks.</h3><p>A good fake carries no marks, so image hints (no camera data, editing software, AI content credentials) are only hints; the official record decides.</p></div>
-        <div><h3>It will not divide land.</h3><p>Shares come from a will, a partition deed or the authority's order, typed as written. Without one, the case goes to the Nada Kacheri.</p></div>
-        <div><h3>It will not stand in for the state.</h3><p>No Aadhaar face match, no live portal API: the operator fetches the official RTC and a person compares faces. We say so on every screen.</p></div>
-        <div><h3>It will not run on a gadget for show.</h3><p>We weighed a Raspberry Pi booth and left it out: the browser already reads offline, and a device adds no safety that the two-person rule doesn't.</p></div>
-      </div>
-      <ul class="chips v2chips" aria-label="Lyzr agents"><li>vamsha-reader</li><li>vamsha-skeptic</li><li>vamsha-will-checker</li><li>vamsha-explainer</li></ul>
-      <p class="caps muted">Four Lyzr agents. Each can make a case stricter, none can make it looser.</p>
-    </div>
-  </section>
-
-  <section class="invite" data-tone="moss">
-    <div class="invite__sticky">
-      <h2 class="invite__h">Open the desk.</h2>
-      <p class="caps">No login. Synthetic papers, real OCR, real rules.</p>
-      <div class="invite__btns"><a class="pill pill--light" href="app.html"><span class="pill__stone"></span>Open the desk</a><a class="pill pill--ghost-light" href="#selftest"><span class="pill__stone"></span>Run the self-test</a></div>
-    </div>
-  </section>
-  <div class="wipe wipe--foot" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-</main>
-
-<footer class="foot" data-tone="paper">
-  <div class="foot__cols">
-    <div><p class="caps">Product</p><a href="app.html">Open the desk</a><a href="#selftest">Self-test</a><a href="#proof">The numbers</a></div>
-    <div><p class="caps">Proof</p><a href="https://github.com/keshav-kr-agrawal/Vamsha/blob/main/docs/benchmark.md">Benchmark</a><a href="https://github.com/keshav-kr-agrawal/Vamsha/blob/main/docs/v2-design.md">Design</a><a href="https://github.com/keshav-kr-agrawal/Vamsha">Code</a></div>
-    <div><p class="caps">Honest labels</p><a href="#not">What it will not do</a><span>All papers are synthetic.</span></div>
-    <div><p class="caps">Tech4Bharat 2026</p><span>Theme 1 · Statement 1.2</span><span>AI partner: Lyzr</span></div>
-  </div>
-  <p class="foot__mark" aria-hidden="true">ವಂಶ</p>
-  <p class="caps foot__legal">Vamsha helps a desk check papers. Ownership is decided by the revenue authorities and courts.</p>
+<footer>
+<div class="f">VAMSHA 2.0 · TECH4BHARAT 2026 · THEME 1 — REAL ESTATE &amp; LAND · AI PARTNER: LYZR<br>
+TEAM CODEKRAFTERS · <a href="app.html">THE DESK</a> · <a href="https://github.com/keshav-kr-agrawal/Vamsha">GITHUB</a><br>
+EVERY PAPER ON THIS SITE IS SYNTHETIC TEST DATA</div>
 </footer>
 
-<script src="vendor/gsap.min.js" defer></script>
-<script src="vendor/ScrollTrigger.min.js" defer></script>
-<script src="vendor/SplitText.min.js" defer></script>
-<script src="vendor/lenis.min.js" defer></script>
-<script type="module" src="js/site.js"></script>
 <script>
-(function(){var ch=[].slice.call(document.querySelectorAll('.chapter'));if(!ch.length)return;
-var fill=document.querySelector('.story__railfill');
-var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');
-if(fill)fill.style.height=((+e.target.dataset.ch)/ch.length*100)+'%';}})},{threshold:.35});
-ch.forEach(function(c){io.observe(c)});
-addEventListener('scroll',function(){ch.forEach(function(c){var r=c.getBoundingClientRect();var img=c.querySelector('.chapter__img img');
-if(img&&r.bottom>0&&r.top<innerHeight){var p=(r.top+r.height/2-innerHeight/2)/innerHeight;img.style.transform='scale(1.12) translateY('+(p*26)+'px)'}})},{passive:true});})();
+const chapters=[...document.querySelectorAll('[data-ch]')];
+const dots=document.getElementById('dots');
+chapters.forEach((c,i)=>{const a=document.createElement('a');a.href='#';a.setAttribute('aria-label','Chapter '+(i+1));
+a.onclick=e=>{e.preventDefault();window.scrollTo({top:c.offsetTop+2,behavior:'smooth'})};dots.appendChild(a)});
+const dotEls=[...dots.children];
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.querySelector('.txt').classList.add('in')}),{threshold:.25});
+chapters.forEach(c=>io.observe(c));
+let ticking=false;
+function frame(){
+  const vh=innerHeight, max=document.documentElement.scrollHeight-vh;
+  document.getElementById('bar').style.width=(max>0?scrollY/max*100:0)+'%';
+  chapters.forEach((c,i)=>{
+    const r=c.getBoundingClientRect(), total=c.offsetHeight-vh;
+    const p=Math.min(1,Math.max(0,-r.top/Math.max(1,total)));
+    const img=c.querySelector('img.bg'), txt=c.querySelector('.txt');
+    if(img)img.style.transform='translateY('+(-6+p*6).toFixed(2)+'%) scale('+(1.14-p*0.14).toFixed(3)+')';
+    if(txt){const fade=p<.72?1:Math.max(0,1-(p-.72)/.28);txt.style.opacity=fade;txt.style.transform='translateY('+(-p*60).toFixed(1)+'px)'}
+    dotEls[i].classList.toggle('on',r.top<=vh*.5&&r.bottom>vh*.5);
+  });
+  ticking=false;
+}
+addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(frame)}},{passive:true});
+addEventListener('resize',frame);frame();
 </script>
 </body>
 </html>
