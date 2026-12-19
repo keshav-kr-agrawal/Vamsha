@@ -1,13 +1,13 @@
 // Vamsha café desk: one step at a time. Rules live in core/wizard.mjs; records and agents go through the server's
 // /api/records/:kind and /api/agent/:job routes (Lyzr when the server has a key, a labelled local agent otherwise).
 // Cases stay in this browser (localStorage) under the worker's area.
-import { shares, verdict, heirsOf, REL, TRACK } from "../core/wizard.mjs";
+import { shares, verdict, heirsOf, REL, TRACK, PROBLEMS, visibleQs } from "../core/wizard.mjs";
 import { localAgent } from "../core/agents.mjs";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const uid = () => Math.random().toString(36).slice(2, 9);
-const LS = { worker: "vamsha.worker", cases: "vamsha.cases" };
+const LS = { worker: "vamsha.worker", cases: "vamsha.cases", onboarded: "vamsha.onboarded" };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 
 let worker = load(LS.worker, null);
@@ -44,6 +44,16 @@ const I = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/>',
   out: '<path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/>',
   print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="7"/>',
+  died: '<path d="M12 3c2 3 3 4.6 3 6.6a3 3 0 0 1-6 0C9 7.6 10 6 12 3z"/><path d="M4 21h16M8 21v-5h8v5"/>',
+  sold: '<path d="M3 12l9-8 9 8"/><path d="M6 10v10h12V10"/><path d="M10 15h4M12 13v4"/>',
+  gift: '<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M4 13h16M12 9v11"/><path d="M12 9c-2-4-6-4-6-1.5S10 9 12 9zM12 9c2-4 6-4 6-1.5S14 9 12 9z"/>',
+  partition: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M12 4v16M3 12h9"/>',
+  correction: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/>',
+  stuck: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
+  check: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  dispute: '<path d="M4 7h7M4 7l-1.5 5a2.5 2.5 0 0 0 5 0zM13 7h7M20 7l-1.5 5a2.5 2.5 0 0 0 5 0z" transform="translate(-1 0)"/><path d="M12 4v16M8 20h8"/>',
+  live: '<circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', stop: '<circle cx="12" cy="12" r="9"/><path d="M7 7l10 10"/>',
 };
 const ic = (k, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
@@ -156,6 +166,7 @@ function exampleCase() {
 }
 
 // ---------- views ----------
+const stepsFor = (c) => (!c?.problem || c.problem === "died") ? STEPS : [STEPS[0], STEPS[1], { k: "details", en: PROBLEMS[c.problem].en.split(",")[0].split(":")[0], kn: "ವಿವರ", icon: c.problem }, STEPS.at(-1)];
 const STEPS = [
   { k: "start", en: "Family", kn: "ಸಂಪರ್ಕ", icon: "start" },
   { k: "land", en: "Land", kn: "ಜಮೀನು", icon: "land" },
@@ -174,6 +185,7 @@ const relName = (m) => m.name || REL[m.rel]?.en || "—";
 
 function render() {
   $("#who").innerHTML = worker ? `${esc(worker.name)} · ${esc(worker.taluk)}${worker.hobli ? `, ${esc(worker.hobli)}` : ""}` : "Set your area";
+  if (!localStorage.getItem(LS.onboarded)) return onboarding();
   if (!worker) return profileModal(true);
   if (!cur) return home();
   caseView();
@@ -199,11 +211,12 @@ function home() {
 function caseView() {
   const c = C(); const v = verdict(c);
   const state = (k) => { const its = v.items.filter((x) => x.where === k); if (its.some((x) => x.level === "red" || x.level === "stop")) return "bad"; if (its.length) return "warn"; return "done"; };
-  const i = STEPS.findIndex((s) => s.k === step);
+  const ST = stepsFor(c); if (!ST.some((s) => s.k === step)) step = ST[0].k;
+  const i = ST.findIndex((s) => s.k === step); const P = PROBLEMS[c.problem];
   $("#view").innerHTML = `
-  <div class="casehead"><button class="back" data-act="home">← My cases</button><span class="tiny muted">${c.id}${c.sample ? " · sample family" : ""}</span></div>
+  <div class="casehead"><button class="back" data-act="home">← My cases</button><span class="tiny muted">${c.id}${c.sample ? " · sample family" : ""}</span>${P ? `<button class="usecase" data-act="repick">${ic(c.problem, 18)} ${esc(P.en)} <span class="muted">· change</span></button>` : `<button class="usecase usecase--none" data-act="repick">Pick what brought them in</button>`}</div>
   <div class="case">
-    <nav class="steps" aria-label="Steps">${STEPS.map((s, n) => `<button class="step ${s.k === step ? "on" : ""} ${s.k !== step && s.k !== "result" && n < STEPS.length ? (c.seen?.[s.k] ? state(s.k) : "") : ""}" data-go="${s.k}"><span class="step__n">${n + 1}</span><span>${s.en}<span class="kn">${s.kn}</span></span></button>`).join("")}</nav>
+    <nav class="steps" aria-label="Steps">${ST.map((s, n) => `<button class="step ${s.k === step ? "on" : ""} ${s.k !== step && s.k !== "result" && n < ST.length ? (c.seen?.[s.k] ? state(s.k) : "") : ""}" data-go="${s.k}"><span class="step__n">${n + 1}</span><span>${s.en}<span class="kn">${s.kn}</span></span></button>`).join("")}</nav>
     <section id="stepBody">${VIEWS[step](c, v, i)}</section>
   </div>`;
   c.seen = { ...(c.seen || {}), [step]: true }; saveCases();
@@ -211,10 +224,17 @@ function caseView() {
 }
 
 const VIEWS = {
+  details: (c) => { const P = PROBLEMS[c.problem]; const a = c.answers || {};
+    const qs = visibleQs(c.problem, a).map((q) => q.input
+      ? `<div class="q">${q.portal && GOV[q.portal] ? govCard(q.portal, q.input, `answers.${q.k}`, q.input) : `<div class="row">${field(`answers.${q.k}`, q.input)}</div>`}</div>`
+      : `<div class="q"><span class="ql">${esc(q.q)} <span class="kn" style="display:inline">${esc(q.kn || "")}</span></span>${pick(`answers.${q.k}`, q.opts)}${q.portal && GOV[q.portal] && a[q.k] && a[q.k] !== "yes" && a[q.k] !== "clean" ? govCard(q.portal, "Check it on the portal.", null) : ""}</div>`).join("");
+    return `<div class="card"><h1>${ic(c.problem, 30)} ${esc(P.en)}</h1><p class="lead">${esc(P.kn)}</p>
+    ${c.problem === "dispute" ? note("warn", "A dispute goes to a lawyer or free legal aid", "Vamsha does not decide who owns land. Note the facts, then refer.") + govCard("kslsa", "Free legal aid for the family.", null) : ""}
+    ${qs}${nav("land", "result", "See result")}</div>`; },
   start: (c) => `<div class="card">
     <h1>Who came in?</h1><p class="lead">The person asking for help. ಸಹಾಯ ಕೇಳುತ್ತಿರುವವರು.</p>
     <div class="row">${field("applicant.name", "Name · ಹೆಸರು", { ph: "e.g. Mahesh R." })}${field("applicant.phone", "Phone · ಫೋನ್", { type: "tel", ph: "10 digits" })}</div>
-    <div class="q"><span class="ql">They are the dead person's…</span>${pick("applicant.relation", [["son", "Son", "ಮಗ"], ["daughter", "Daughter", "ಮಗಳು"], ["spouse", "Wife / Husband", "ಹೆಂಡತಿ / ಗಂಡ"], ["other", "Other", "ಇತರೆ"]])}</div>
+    <div class="q"><span class="ql">${!c.problem || c.problem === "died" ? "They are the dead person's…" : "They are the land owner's…"}</span>${pick("applicant.relation", [["son", "Son", "ಮಗ"], ["daughter", "Daughter", "ಮಗಳು"], ["spouse", "Wife / Husband", "ಹೆಂಡತಿ / ಗಂಡ"], ["other", "Other", "ಇತರೆ"]])}</div>
     <div class="q"><label class="ask"><input type="checkbox" data-check="consent" ${c.consent ? "checked" : ""}><span>I read this to them and they agree: <i>“Your papers are used only for this case, seen by the café and the government office, and deleted after 90 days.”</i><span class="kn">ನಿಮ್ಮ ದಾಖಲೆಗಳು ಈ ಪ್ರಕರಣಕ್ಕೆ ಮಾತ್ರ; 90 ದಿನಗಳ ನಂತರ ಅಳಿಸಲಾಗುತ್ತದೆ.</span></span></label></div>
     ${nav(null, "land")}</div>`,
 
@@ -237,7 +257,7 @@ const VIEWS = {
     ${L.choices?.length ? `<div class="choices">${L.choices.map((ch) => `<button data-choice="${esc(ch)}">${esc(ch)}</button>`).join("")}</div>` : ""}
     <p class="tiny muted" style="margin-top:12px">Portal not answering? <button class="link" data-act="typeOwner">Type the owner from their copy</button> · <button class="link" data-act="testRtc">Use a test RTC</button></p>
     ${owners}
-    ${nav("start", "death")}</div>`; },
+    ${nav("start", c.problem && c.problem !== "died" ? "details" : "death")}</div>`; },
 
   death: (c) => { const d = c.deceased; return `<div class="card">
     <h1>Who died?</h1><p class="lead">ತೀರಿಕೊಂಡವರ ವಿವರ.</p>
@@ -465,6 +485,32 @@ async function consentMsgs() {
   const res = await agent("consent", { heirs }, "sandesha", `Writing to ${heirs.length} heir(s)…`);
   c.msgs = Object.fromEntries((res.out.messages || []).map((m) => [m.name, m])); touch(); render();
 }
+// ---------- what brought them in: the use-case picker ----------
+function pickProblem(forCase = null) {
+  $("#view").innerHTML = `<div class="casehead"><button class="back" data-act="${forCase ? "backToCase" : "home"}">← ${forCase ? "Back to the case" : "My cases"}</button></div>
+  <div class="hero"><div><h1>What brought them in?</h1><p class="lead">ಯಾವ ಕೆಲಸಕ್ಕೆ ಬಂದಿದ್ದಾರೆ? Ask in their words, then tap the closest one.</p></div></div>
+  <div class="uc-grid">${Object.entries(PROBLEMS).map(([k, p], n) => `<button class="uc ${forCase && C()?.problem === k ? "on" : ""}" data-problem="${k}" style="--i:${n}">
+    <span class="uc__ic">${ic(k, 30)}</span><span class="uc__t"><b>${esc(p.en)}</b><span class="kn">${esc(p.kn)}</span></span>
+    <span class="uc__go">${k === "died" ? "Inheritance: who died, will or no will, heirs" : k === "dispute" ? "Note the facts, refer to legal aid" : "A few short questions, then the checks"}</span></button>`).join("")}</div>`;
+}
+const SLIDES = [
+  { ic: "land", t: "Help a family get their land into the right names", kn: "ಕುಟುಂಬದ ಜಮೀನು ಸರಿಯಾದ ಹೆಸರಿಗೆ", b: "When an owner dies, land is bought, gifted or divided, the RTC must change. Vamsha walks you through it, one question at a time, in Kannada and English." },
+  { ic: "live", t: "It reads the government portals for you, live", kn: "ಸರ್ಕಾರಿ ಪೋರ್ಟಲ್‌ಗಳನ್ನು ನೇರವಾಗಿ ಓದುತ್ತದೆ", b: "Type the survey number. Vamsha fetches the official RTC from Bhoomi and court cases from e-Chawadi while you watch, and shows the time it fetched them." },
+  { ic: "family", t: "Pick the problem, answer the questions, see what is missing", kn: "ಸಮಸ್ಯೆ ಆರಿಸಿ, ಪ್ರಶ್ನೆಗೆ ಉತ್ತರಿಸಿ", b: "Who died? Was there a will, and does it split the land equally? If not, who are the heirs by law? Each answer turns into a clear list: ready, fix this, or stop." },
+  { ic: "lock", t: "You decide. The family agrees first.", kn: "ನಿರ್ಧಾರ ನಿಮ್ಮದು. ಕುಟುಂಬದ ಒಪ್ಪಿಗೆ ಮೊದಲು.", b: "Nothing is taken before the family agrees. The helpers only suggest; you and the revenue officer decide. Papers stay on this desk." },
+];
+let slide = 0;
+function onboarding() {
+  const s = SLIDES[slide], last = slide === SLIDES.length - 1;
+  $("#modal").innerHTML = `<div class="modal modal--onb"><div class="card onb" role="dialog" aria-label="Welcome to Vamsha">
+    <div class="onb__art">${ic(s.ic, 64)}</div>
+    <p class="tiny muted">Welcome to Vamsha · ${slide + 1} of ${SLIDES.length}</p>
+    <h2>${s.t}</h2><p class="kn" style="font-size:16px">${s.kn}</p><p class="lead">${s.b}</p>
+    <div class="onb__dots">${SLIDES.map((_, n) => `<span class="${n === slide ? "on" : ""}"></span>`).join("")}</div>
+    <div class="nav">${slide ? `<button class="btn" data-act="onbBack">Back</button>` : `<button class="btn" data-act="onbSkip">Skip</button>`}<button class="btn btn--go" data-act="${last ? "onbDone" : "onbNext"}">${last ? "Set up my desk" : "Next"}</button></div>
+  </div></div>`;
+}
+
 function toast(t) { agentSay("daari", t, { hold: 4000 }); }
 
 function profileModal(first = false) {
@@ -481,10 +527,11 @@ function profileModal(first = false) {
 
 // ---------- events ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice]"); if (!t) return;
+  const t = e.target.closest("[data-act],[data-go],[data-pick],[data-open],[data-problem],[data-owner],[data-mp],[data-doc],[data-choice]"); if (!t) return;
   const c = C(); const a = t.dataset;
   if (a.go) { step = a.go; render(); scrollTo({ top: 0, behavior: "smooth" }); return; }
   if (a.open) { cur = a.open; step = "start"; return render(); }
+  if (a.problem) { if (!c) { cur = newCase({ problem: a.problem }).id; } else { c.problem = a.problem; touch(); } step = "start"; agentSay("daari", `${PROBLEMS[a.problem].en}. Start with who came in.`); render(); scrollTo({ top: 0, behavior: "smooth" }); return; }
   if (a.pick) { let v = a.v; setPath(c, a.pick, v);
     if (a.pick === "deceased.religion") c.deceased.law = ["Hindu", "Jain", "Sikh", "Buddhist"].includes(v) ? "hindu" : "other";
     if (a.pick === "land.ownerMatch") c.land.ownerIndex = null;
@@ -499,7 +546,13 @@ document.addEventListener("click", (e) => {
     case "home": cur = null; return render();
     case "profile": return profileModal();
     case "closeModal": $("#modal").innerHTML = ""; return;
-    case "new": cur = newCase().id; step = "start"; return render();
+    case "new": cur = null; return pickProblem();
+    case "repick": return pickProblem(c);
+    case "backToCase": return render();
+    case "onbNext": slide++; return onboarding();
+    case "onbBack": slide--; return onboarding();
+    case "onbSkip": case "onbDone": localStorage.setItem(LS.onboarded, "1"); slide = 0; $("#modal").innerHTML = ""; return render();
+    case "tour": slide = 0; return onboarding();
     case "example": cur = exampleCase().id; step = "result"; agentSay("daari", "Sample family loaded. Walk through each step."); return render();
     case "fetchRtc": return fetchRtc();
     case "testRtc": Object.assign(c.land, { owners: [{ name: "RAMAPPA BIN KARIYAPPA", extent: "2.10.00", category: "Raitha" }, { name: "SIDDAPPA BIN HANUMAPPA", extent: "1.05.00", category: "Raitha" }], source: "test", flags: {}, fetchedAt: new Date().toISOString(), ownerMatch: null, ownerIndex: null, fetchMsg: { kind: "warn", title: "Test RTC loaded", body: "Sample data for practice only." } }); touch(); return render();
