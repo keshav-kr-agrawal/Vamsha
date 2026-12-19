@@ -16,7 +16,7 @@
 // were checked live. `VERIFIED` stays false until one real survey number has gone through every source and a
 // person has compared the parse with the portal in a browser.
 import { sha256 } from "./attest.mjs";
-import { walk, echawadi, rowsOf, rowsForSurvey } from "./bhoomi.mjs";
+import { walk, echawadi, parseEchawadi, parseRtc, rtcToOcr } from "./bhoomi.mjs";
 
 export const SOURCES = {
   rtc: { name: "Bhoomi RTC (Service2)", url: "https://landrecords.karnataka.gov.in/Service2/", answers: null },
@@ -39,7 +39,7 @@ export function cleanQuery(q = {}) {
 }
 
 // Parse what came back into a short summary for a person. Conservative: when in doubt, say what was seen.
-export function parse(kind, text, contentType = "", survey = "") {
+export function parse(kind, text, contentType = "", survey = "", opts = {}) {
   const body = String(text || "");
   if (!body.trim()) return { ok: false, reason: "empty response" };
   if (/json/i.test(contentType) || /^[\[{]/.test(body.trim())) {
@@ -51,11 +51,12 @@ export function parse(kind, text, contentType = "", survey = "") {
   const title = (body.match(/<title[^>]*>([^<]{0,120})/i) || [])[1]?.trim() || "";
   if (/captcha/i.test(body)) return { ok: false, reason: "the portal asked for a captcha; a person must fetch this one in the browser", title };
   if (/error|exception|not available|service unavailable/i.test(title)) return { ok: false, reason: `portal error page: ${title}`, title };
-  // e-Chawadi answers with an HTML table for the whole village: keep only the rows that name this survey number.
+  // e-Chawadi answers with cards for the whole village: keep only the cards whose "Survey No." is this survey.
   if (kind !== "rtc" && survey) {
-    const all = rowsOf(body); const mine = rowsForSurvey(all.slice(1), survey);
-    return { ok: true, rows: mine.length, villageRows: Math.max(0, all.length - 1), sample: mine.slice(0, 5),
-      summary: `${mine.length} row(s) name survey ${survey} (of ${Math.max(0, all.length - 1)} in the village)${mine.length ? "" : "; a person checks the village list before reading this as none"}` };
+    const e = parseEchawadi(body, survey, opts);
+    if (!e.cards && !e.noRecords) return { ok: false, reason: "neither result cards nor “No Records Found” in the answer; the page may have changed" };
+    return { ok: true, rows: e.mine.length, villageRows: e.cards, sample: e.mine.slice(0, 5),
+      summary: e.noRecords ? "the portal says “No Records Found” for this village" : `${e.mine.length} of ${e.cards} in the village name survey ${survey}${e.mine.length ? "" : "; none for this survey number"}` };
   }
   return { ok: true, summary: `HTML page${title ? ` “${title}”` : ""}, ${body.length} bytes`, title };
 }
@@ -79,15 +80,19 @@ export async function fetchRecord(caseId, kind, query = {}, { fetchImpl = global
       if (!r.ok) return stamp({ status: "unknown", reason: r.reason, choices: r.choices?.slice(0, 40) || null, chosen: r.chosen });
       const buf = new TextEncoder().encode(r.html ?? html); const p = parse(kind, r.html ?? html);
       if (!p.ok) return stamp({ status: "unknown", reason: p.reason, sha256: sha256(buf), bytes: buf.length, chosen: r.chosen });
-      return stamp({ status: "fetched", summary: p.summary, title: p.title ?? null, chosen: r.chosen, codes: r.codes, sha256: sha256(buf), bytes: buf.length, html: r.html, answers: src.answers });
+      const rtc = parseRtc(r.html ?? html);
+      if (!rtc) return stamp({ status: "unknown", reason: "the portal's answer has no owner table (survey not found, or the page changed); look at it in the browser", sha256: sha256(buf), bytes: buf.length, chosen: r.chosen, html: r.html });
+      const o = rtc.owners; const flags = [rtc.ongoingMutation && "a mutation is in progress", o.some((x) => x.courtStay) && "a court stay", o.some((x) => x.govRestriction) && "a government restriction", o.some((x) => x.alienated) && "alienated land"].filter(Boolean);
+      const summary = `${o.length} owner row(s) (${o.filter((x) => /govt/i.test(x.category)).length} government); ${flags.length ? `shows ${flags.join(", ")}` : "no ongoing mutation, court stay or restriction shown"}; period ${rtc.period || "not shown"}`;
+      return stamp({ status: "fetched", summary, chosen: r.chosen, codes: r.codes, rtc, ocr: rtcToOcr(rtc, { taluk: r.chosen.taluk, fetchedAt: new Date(now()) }), sha256: sha256(buf), bytes: buf.length, html: r.html, answers: src.answers });
     }
     const codes = resolve ? await resolve(q) : await (async () => { const r = await walk("rtc", q, { fetchImpl, timeoutMs, upto: "village" }); if (!r.ok) throw Object.assign(new Error(r.reason), { choices: r.choices }); return r.codes; })();
     const res = await echawadi(kind, codes, { fetchImpl, timeoutMs });
     const hash = sha256(res.buf); const text = new TextDecoder().decode(res.buf);
     if (!res.ok) return stamp({ status: "unknown", reason: `portal answered HTTP ${res.status}`, sha256: hash, bytes: res.buf.length });
-    const p = parse(kind, text, res.contentType, q.survey);
+    const p = parse(kind, text, res.contentType, q.survey, { surnoc: q.surnoc, hissa: q.hissa });
     if (!p.ok) return stamp({ status: "unknown", reason: p.reason, sha256: hash, bytes: res.buf.length });
-    return stamp({ status: "fetched", summary: p.summary, rows: p.rows ?? null, villageRows: p.villageRows ?? null, sample: p.sample ?? null, codes, sha256: hash, bytes: res.buf.length, answers: src.answers });
+    return stamp({ status: "fetched", summary: p.summary, rows: p.rows ?? null, villageRows: p.villageRows ?? null, sample: p.sample ?? null, codes: { ...codes, echawadiVillage: res.village }, sha256: hash, bytes: res.buf.length, answers: src.answers });
   } catch (e) {
     if (e?.choices) return stamp({ status: "unknown", reason: e.message, choices: e.choices.slice(0, 40) });
     return reach(e);

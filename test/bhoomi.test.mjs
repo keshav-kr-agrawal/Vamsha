@@ -1,7 +1,32 @@
 // The Bhoomi dropdown walk: names are matched to the portal's own options, never guessed; each choice is one full
 // postback carrying the page's view state and cookie. No network: a fake portal answers.
 import test from "node:test"; import assert from "node:assert/strict";
-import { pick, optionsOf, hiddenOf, walk, rowsOf, rowsForSurvey } from "../core/bhoomi.mjs";
+import fs from "node:fs";
+import { pick, optionsOf, hiddenOf, walk, rowsOf, rowsForSurvey, parseRtc, rtcToOcr } from "../core/bhoomi.mjs";
+import { addPaperEvent, reduce, flags } from "../core/case.mjs";
+
+test("bhoomi: a real RTC result page (government gomala land, fetched live) parses by its header row", () => {
+  const r = parseRtc(fs.readFileSync(new URL("./fixtures/bhoomi-rtc-gomala.html", import.meta.url), "utf8"));
+  assert.equal(r.owners.length, 5); assert.equal(r.landId, "6057 5700 0209");
+  assert.deepEqual([r.village, r.survey, r.surnoc, r.hissa, r.year], ["BASAVAPURA", "6", "*", "*", "2026-2027"]);
+  assert.equal(r.ongoingMutation, false); assert.equal(r.pyki, false);
+  assert.deepEqual(r.owners[0], { name: "ಸರ್ಕಾರಿ ಗೋಮಾಳ", extent: { acres: 85, guntas: 5, annas: 0, text: "85.5.0" }, category: "Govt", govRestriction: true, courtStay: false, alienated: false });
+  assert.equal(r.owners[3].extent.text, "98.21.0", "the 98 acres 21 guntas the High Court order names");
+  assert.equal(parseRtc("<html>no table</html>"), null);
+});
+test("bhoomi: a live RTC becomes an official paper whose fields still wait for a person", () => {
+  const r = parseRtc(fs.readFileSync(new URL("./fixtures/bhoomi-rtc-gomala.html", import.meta.url), "utf8"));
+  const ocr = rtcToOcr(r, { taluk: "HOLALKERE", fetchedAt: "2026-12-19T09:00:00Z" });
+  const e = addPaperEvent({ paperId: "live1", kind: "official_rtc", title: "t", role: "official", file: null, ocr, by: "Meena", at: "2026-12-19T09:00:00Z" });
+  const f = Object.fromEntries(e.suggestions.map((s) => [s.key, s]));
+  assert.ok(e.gate.readable); assert.match(ocr.source, /not OCR/);
+  assert.equal(f.survey.value, "6"); assert.equal(f.extent.value, "197-02", "85.5 + 3.2 + 9.20 + 98.21 + 0.34 = 197 acres 2 guntas");
+  assert.equal(f.ownerExtent.value, "85-05"); assert.equal(f.generated.value, "19/12/2026 14:30", "IST");
+  assert.equal(f.owner.status, "needs_human", "a Kannada owner name is typed by a person, never transliterated by code");
+  assert.ok(e.suggestions.every((s) => s.status !== "approved"), "nothing is approved by the machine (R2)");
+  const st = reduce([{ type: "open", caseId: "k", at: "2026-12-19T09:00:00Z", by: "Meena" }, e]);
+  assert.ok(!flags(st, new Date("2026-12-19T09:05:00Z")).some((x) => x.id === "official:none"), "the case now has an official copy");
+});
 
 const sel = (name, opts, chosen) => `<select name="${name}" class="form-control"><option value="0">Select</option>${opts.map(([v, t]) => `<option ${v === chosen ? 'selected="selected" ' : ""}value="${v}">${t}</option>`).join("")}</select>`;
 const page = (state, lists) => `<form><input type="hidden" name="__VIEWSTATE" id="__VIEWSTATE" value="vs${state}" /><input type="hidden" name="__EVENTVALIDATION" value="ev${state}" />${lists}</form>`;

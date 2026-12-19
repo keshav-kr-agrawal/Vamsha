@@ -122,9 +122,11 @@ export async function walk(kind, query, { upto = null, fetchImpl = globalThis.fe
   return { ok: true, reached: "record", chosen, codes, lists, html: await req(body) };
 }
 
-// e-Chawadi uses the same district / taluk / hobli / village codes as Bhoomi (checked live on 19 Dec 2026 for
-// Mandya: taluks, hoblis and the 31 villages of Basaralu-1 line up). Its lookups are per VILLAGE, not per survey
-// number, so the caller picks out the rows that name the survey number. Body shape as the e-Chawadi page sends it.
+// e-Chawadi uses Bhoomi's district / taluk / hobli / village codes (checked live 19 Dec 2026, Mandya and
+// Chitradurga), but its Village parameter is "<LGD village code>_<village code>" (e.g. "605757_3" for Basavapura),
+// so one LoadVillage call finds the LGD code. With a bare village code the portal answers HTTP 500 ("Index was
+// outside the bounds of the array"), even from its own page. Lookups are per VILLAGE, not per survey number: the
+// answer is HTML "cards", and parseEchawadi keeps the cards whose "Survey No." names this survey.
 export const ECHAWADI = {
   base: "https://rdservices.karnataka.gov.in/echawadi/Home/",
   mutationStatus: { path: "GetActiveCasesofMutationStatus", extra: {} },
@@ -133,12 +135,86 @@ export const ECHAWADI = {
 };
 export async function echawadi(kind, codes, { fetchImpl = globalThis.fetch, timeoutMs = 20000 } = {}) {
   const E = ECHAWADI[kind]; if (!E) throw new Error(`no e-Chawadi lookup ${kind}`);
-  const paramObj = { Dist: codes.district, Taluk: codes.taluk, Hobli: codes.hobli, Village: codes.village, ...E.extra };
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeoutMs);
+  const post = (path, body) => fetchImpl(ECHAWADI.base + path, { method: "POST", signal: ctl.signal, headers: { "user-agent": UA, "content-type": "application/json; charset=utf-8" }, body });
   try {
-    const res = await fetchImpl(ECHAWADI.base + E.path, { method: "POST", signal: ctl.signal, headers: { "user-agent": UA, "content-type": "application/json; charset=utf-8" }, body: JSON.stringify({ paramObj }) });
-    return { status: res.status, ok: res.ok, buf: new Uint8Array(await res.arrayBuffer()), contentType: res.headers?.get?.("content-type") || "" };
+    let village = codes.village;
+    if (!String(village).includes("_")) {
+      const lv = await post("LoadVillage", JSON.stringify({ pDistCode: String(codes.district), pTalukCode: String(codes.taluk), pHobliCode: String(codes.hobli) }));
+      let j = JSON.parse(await lv.text()); if (typeof j === "string") j = JSON.parse(j);
+      const v = (j.data || j).find((x) => String(x.village_code) === String(codes.village));
+      if (!v?.LGDCODE) throw new Error(`e-Chawadi has no village ${codes.village} in hobli ${codes.hobli}`);
+      village = `${v.LGDCODE}_${v.village_code}`;
+    }
+    const paramObj = { Dist: String(codes.district), Taluk: String(codes.taluk), Hobli: String(codes.hobli), Village: village, ...E.extra };
+    const res = await post(E.path, JSON.stringify({ paramObj }));
+    return { status: res.status, ok: res.ok, buf: new Uint8Array(await res.arrayBuffer()), contentType: res.headers?.get?.("content-type") || "", village };
   } finally { clearTimeout(t); }
+}
+
+// e-Chawadi's answer: labelled cards ("<strong>Survey No.:</strong> 9/*/*"), or the words "No Records Found".
+// Script blocks are dropped first: they hold templates that look like cards but carry no data.
+export function parseEchawadi(html, survey, { surnoc = null, hissa = null } = {}) {
+  const t = String(html).replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "");
+  const cards = t.split(/class="card-body"/).slice(1).map((c) => {
+    const f = {}; for (const m of c.matchAll(/<strong>\s*([^<]+?)\s*:?\s*<\/strong>\s*([^<]*)/g)) { const k = decode(m[1]).replace(/\s*:\s*$/, "").trim(); if (!(k in f)) f[k] = decode(m[2]).replace(/\s+/g, " ").trim(); }
+    return f;
+  }).filter((f) => Object.keys(f).length);
+  const sv = (f) => (Object.entries(f).find(([k]) => /^Survey No/i.test(k)) || [])[1] || "";
+  const same = (f) => { const [s, sn, h] = sv(f).replace(/\s/g, "").split("/"); return s === String(survey).trim() && (!surnoc || surnoc === "*" || sn === surnoc) && (!hissa || hissa === "*" || h === hissa); };
+  return { noRecords: /No Records Found/i.test(t) && !cards.length, cards: cards.length, mine: cards.filter(same) };
+}
+
+// The RTC result page (Service2 after "Fetch details"), as fields. Read by the table's own header row, because the
+// portal's element ids don't match their columns (the "khatha" label holds the owner category, for example).
+// Extents are acres.guntas.annas as Bhoomi prints them. Returns null if the page has no owner table.
+export function parseRtc(html) {
+  const s = String(html);
+  const t = s.match(/<table[^>]*id="ctl00_MainContent_grdCurrentYearOwnerDetails1"[\s\S]*?<\/table>/i); if (!t) return null;
+  const [head, ...body] = rowsOf(t[0]); const col = (re) => head.findIndex((h) => re.test(h));
+  const c = { name: col(/^Owner$/i), extent: col(/Extent/i), category: col(/Category/i), restriction: col(/Restriction/i), stay: col(/Court/i), alienated: col(/Alienat/i) };
+  const ext = (v) => { const m = String(v).match(/^(\d+)\.(\d+)\.(\d+)$/); return m ? { acres: +m[1], guntas: +m[2], annas: +m[3], text: v } : { text: v }; };
+  const yes = (v) => (/^yes$/i.test(v) ? true : /^no$/i.test(v) ? false : null);
+  const owners = body.map((r) => ({ name: r[c.name] ?? "", extent: ext(r[c.extent] ?? ""), category: r[c.category] ?? "", govRestriction: yes(r[c.restriction]), courtStay: yes(r[c.stay]), alienated: yes(r[c.alienated]) }));
+  const text = decode(s.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+  const after = (label) => (text.match(new RegExp(`${label}\\s*:\\s*(.+?)(?=\\s+(?:Survey Number|Surnoc|Hissa No|Period|Year|Disclaimer)\\s*:|$)`)) || [])[1]?.trim() ?? null;
+  const lbl = (id) => decode((s.match(new RegExp(`id="ctl00_MainContent_${id}"[^>]*>([^<]*)`)) || [])[1] ?? "").trim() || null;
+  return {
+    owners, landId: (text.match(/Land ID is\s*:\s*([\d ]+\d)/) || [])[1] ?? null,
+    ongoingMutation: yes(lbl("LblOngoingTransactionResult")), pyki: yes(lbl("LblPYKIResult")),
+    village: after("Village"), survey: after("Survey Number"), surnoc: after("Surnoc"), hissa: after("Hissa No"), period: after("Period"), year: after("Year"),
+  };
+}
+
+// Turns a parsed live RTC into the reading shape a paper uses, so the same field rules, approvals and flags apply.
+// These lines are the portal's own text, not OCR: confidence is set to 100 and the source says so. A person still
+// approves every field (rule R2); a Kannada owner name fails the Latin-name check and goes to a person to type.
+export function rtcToOcr(rtc, { taluk = null, fetchedAt = new Date() } = {}) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const g = (e) => (e?.acres != null ? e.acres * 40 + e.guntas : null);
+  const ag = (guntas) => (guntas == null ? null : `${Math.floor(guntas / 40)}-${pad(guntas % 40)}`);
+  const ist = new Date(new Date(fetchedAt).getTime() + 5.5 * 3600e3);
+  const gen = `${pad(ist.getUTCDate())}/${pad(ist.getUTCMonth() + 1)}/${ist.getUTCFullYear()} ${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}`;
+  const sub = [rtc.surnoc, rtc.hissa].filter((x) => x && x !== "*");
+  const total = rtc.owners.reduce((a, o) => (a == null || g(o.extent) == null ? null : a + g(o.extent)), 0);
+  const texts = [
+    "RTC (Pahani), official copy: Bhoomi Service2, fetched live by the server",
+    rtc.village && `Village: ${rtc.village}`, taluk && `Taluk: ${taluk}`, rtc.survey && `Survey No: ${[rtc.survey, ...sub].join("/")}`,
+    total != null && `Total extent: ${ag(total)}`,
+    ...rtc.owners.flatMap((o, i) => i === 0
+      ? [`Khatedar: ${o.name}`, g(o.extent) != null && `Khatedar extent: ${ag(g(o.extent))}`]
+      : [`Also on the RTC (owner ${i + 1}) - ${o.name}, ${o.extent.text}, ${o.category}`]),
+    rtc.ongoingMutation != null && `Pending mutation: ${rtc.ongoingMutation ? "Yes" : "No"}`,
+    rtc.owners.some((o) => o.courtStay) && "Court stay: Yes (on at least one owner row)",
+    rtc.owners.some((o) => o.govRestriction) && "Government restriction: Yes (on at least one owner row)",
+    rtc.landId && `Land ID - ${rtc.landId}`, rtc.period && `Period - ${rtc.period}`,
+    `Generated on: ${gen}`,
+  ].filter(Boolean);
+  // Notional boxes (word j of line i): there is no image, so nothing is drawn; the field code just needs a box.
+  const box = (i, j0, j1) => ({ x0: j0 * 10, y0: i * 20, x1: j1 * 10 + 9, y1: i * 20 + 18 });
+  const lines = texts.map((text, i) => { const ws = text.split(" "); return { i: i + 1, text, conf: 100, bbox: box(i, 0, ws.length - 1), words: ws.map((w, j) => ({ text: w, conf: 100, bbox: box(i, j, j) })) }; });
+  const words = lines.reduce((a, l) => a + l.words.length, 0);
+  return { lines, meanConf: 100, words, lowWords: 0, source: "portal text (Bhoomi Service2), not OCR" };
 }
 
 // Table rows of an HTML fragment, as plain text cells; and the rows that name a survey number as a whole token.

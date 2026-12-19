@@ -230,7 +230,7 @@ function recordsPanel(s) {
     <span class="tqrow"><input class="inl" id="rqVillage" placeholder="Village" value="${esc(v("village"))}"><input class="inl" id="rqSurvey" placeholder="Survey no." value="${esc(String(v("survey")).split(/[\/*]/)[0])}" style="width:6em"><input class="inl" id="rqSurnoc" placeholder="Surnoc" style="width:5em"><input class="inl" id="rqHissa" placeholder="Hissa" style="width:5em"></span>
     <span class="tqrow">${SRC.map(([k, t]) => `<button class="dbtn" data-rec="${k}">${esc(t)}</button>`).join("")}</span>
     <ol class="tqs">${s.records.slice().reverse().map((r) => `<li class="tq ${r.status === "fetched" ? "" : "tq--unk"}"><b>${esc(r.source)}: ${r.status === "fetched" ? "fetched" : "UNKNOWN"}</b>
-      <span class="hint">${esc(r.status === "fetched" ? r.summary : r.reason)}</span>${r.choices?.length ? `<span class="hint">The portal's choices: ${esc(r.choices.join(", "))}</span>` : ""}${r.chosen ? `<span class="hint">Picked on the portal: ${esc(Object.values(r.chosen).join(" › "))}</span>` : ""}${r.copyPath ? `<span class="hint">Copy kept on this machine: ${esc(r.copyPath)}</span>` : ""}<span class="caps muted">${esc(C.fmtIst(r.fetchedAt))} · asked by ${esc(r.by)}${r.sha256 ? ` · SHA-256 ${esc(r.sha256.slice(0, 16))}…` : ""}${r.verifiedEndpoint ? "" : " · endpoint unverified"}</span></li>`).join("")}</ol>
+      <span class="hint">${esc(r.status === "fetched" ? r.summary : r.reason)}</span>${r.choices?.length ? `<span class="hint">The portal's choices: ${esc(r.choices.join(", "))}</span>` : ""}${r.chosen ? `<span class="hint">Picked on the portal: ${esc(Object.values(r.chosen).join(" › "))}</span>` : ""}${r.copyPath ? `<span class="hint">Copy kept on this machine: ${esc(r.copyPath)}</span>` : ""}${r.ocr && r.status === "fetched" ? (s.papers[`live-${r.sha256.slice(0, 12)}`] ? `<span class="hint">Added to the case as the official RTC.</span>` : `<button class="dbtn dbtn--solid" data-userec="${esc(r.sha256)}">Use as the official RTC</button>`) : ""}<span class="caps muted">${esc(C.fmtIst(r.fetchedAt))} · asked by ${esc(r.by)}${r.sha256 ? ` · SHA-256 ${esc(r.sha256.slice(0, 16))}…` : ""}${r.verifiedEndpoint ? "" : " · endpoint unverified"}</span></li>`).join("")}</ol>
   </details>`;
 }
 async function fetchRec(kind) {
@@ -337,7 +337,7 @@ function renderViewer(s) {
   const img = images.get(sel);
   if (img) { const el = view === "enh" ? enhanced(img) : img.cloneNode(); box.appendChild(el); box.insertAdjacentHTML("beforeend", boxesSvg(p)); }
   $("#vOrig").setAttribute("aria-pressed", view === "orig"); $("#vEnh").setAttribute("aria-pressed", view === "enh");
-  $("#vCap").textContent = view === "enh" ? "Enhanced view: grey, contrast stretched, 2× size. A reading aid for you; the original is the record." : `Violet: suggested, waiting for a person. Dashed red: a person must read this. Green: approved by a person. Tesseract mean confidence ${p.ocr.meanConf}%.`;
+  $("#vCap").textContent = view === "enh" ? "Enhanced view: grey, contrast stretched, 2× size. A reading aid for you; the original is the record." : `Violet: suggested, waiting for a person. Dashed red: a person must read this. Green: approved by a person. ${p.ocr.source ? `Read from ${p.ocr.source}; there is no image, so check each field against the portal.` : `Tesseract mean confidence ${p.ocr.meanConf}%.`}`;
 }
 
 function renderFields(s) {
@@ -470,6 +470,12 @@ document.addEventListener("click", async (ev) => {
   else if (d.rv) act({ type: "identity_review", personId: d.rv, mark: d.m, note: document.querySelector(`[data-in="${CSS.escape(d.rv)}"]`).value.trim() || (d.m === "match" ? "" : "see clip") }) ;
   else if (t.id === "idRec") recordIdentity();
   else if (d.rec) fetchRec(d.rec);
+  else if (d.userec) { // A live RTC becomes the case's official copy; every field still waits for a person (R2).
+    const r = st().records.find((x) => x.sha256 === d.userec); if (!r?.ocr) return;
+    const id = `live-${r.sha256.slice(0, 12)}`; sel = id;
+    log.push(C.addPaperEvent({ paperId: id, kind: "official_rtc", title: `${KINDS.official_rtc}: fetched live from Bhoomi (${C.fmtIst(r.fetchedAt)})`, role: "official", file: null, ocr: r.ocr, by: who(), at: now().toISOString(), ref: `Bhoomi Service2, live · SHA-256 ${r.sha256}` }));
+    save(); render(); toast("Official RTC added. Approve each field after checking it against the portal.");
+  }
   else if (t.id === "ixMic") listen();
   else if (t.id === "ixSave") { const v = $("#ixText").value.trim(); if (!v) return toast("Nothing to record.", true); act({ type: "fact", key: "intakeTranscript", value: v, source: "the family, spoken or typed at the desk" }); }
   else if (t.id === "mgrRun") managerRun();

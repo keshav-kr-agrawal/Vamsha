@@ -47,11 +47,19 @@ Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · l
   portal's own option text; ambiguity or no match stops with the real choices. Checked live from Ishaan's machine
   through the village list (Mandya › Mandya › Basaralu-1: 31 villages), and through `/api/records/rtc`.
 - e-Chawadi: the real calls are JSON `{paramObj:{Dist,Taluk,Hobli,Village,...}}` and they are **per village**, not per
-  survey; Bhoomi's codes are the same as e-Chawadi's (checked live for Mandya). The fetcher keeps only the rows that
-  name the survey number. RCCMS and e-Pauti ask for pending cases (`P`).
-- The fetched RTC page goes to `local-records/` (git-ignored), never to the case log or the browser.
-- Not done: Service11 mutation-extract walker (returns UNKNOWN, says so); the final "Fetch details" step and the RTC
-  parse are untested until one real survey number is fetched; `VERIFIED` stays false until then.
+  survey. District/taluk/hobli/village codes are Bhoomi's, but `Village` must be `<LGD code>_<village code>`
+  (`605757_3`); a bare code gets HTTP 500 even from the portal's own page. One `LoadVillage` call finds the LGD code.
+  Answers are HTML cards (or "No Records Found"); `parseEchawadi` keeps cards whose "Survey No." is this survey.
+- **Live run, 19 Dec 2026, government land** (no private owner): Basavapura, Talya hobli, Holalkere, Chitradurga,
+  Sy. No. 6. It's named as gomala in Karnataka HC, *B T Shivaprakash v. State* (6 Dec 2013). RTC: 5 owner rows, all
+  government bodies, incl. ಸರ್ಕಾರಿ ಗೋಮಾಳ 85.5.0 and 98.21.0 (the HC order's "98 acres 21 guntas"); no ongoing mutation.
+  e-Chawadi: mutation status "No Records Found"; RCCMS 10 pending in the village, none on Sy. 6; e-Pauti 42 pending,
+  none on Sy. 6. Trimmed page in `test/fixtures/bhoomi-rtc-gomala.html`.
+- The desk's "Use as the official RTC" turns a live RTC into an `official_rtc` paper (portal text, not OCR; a person
+  still approves each field; a Kannada owner name goes to a person to type).
+- The fetched RTC page goes to `local-records/` (git-ignored), never to the case log.
+- Not done: Service11 mutation-extract walker (returns UNKNOWN, says so). `VERIFIED` stays false until Ishaan has
+  compared the live result with the portal in his own browser.
 
 ## 19 Dec 2026, local step 2: Lyzr live on Ishaan's machine
 - Keys load from a git-ignored `.env` (`server.mjs` calls `process.loadEnvFile`), so `npm start` needs no shell variables.

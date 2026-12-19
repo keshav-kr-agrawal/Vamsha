@@ -9,7 +9,8 @@ import { openStore } from "../core/store.mjs";
 const T = Date.parse("2026-12-19T06:00:00Z");
 const fake = (status, body, type = "text/html") => async () => ({ ok: status >= 200 && status < 300, status, headers: { get: () => type }, arrayBuffer: async () => new TextEncoder().encode(body).buffer, text: async () => body });
 const PLACE = { district: "Mandya", taluk: "Mandya", hobli: "Basaralu - 1", village: "Basaralu", survey: "112" };
-const resolve = async () => ({ district: "22", taluk: "5", hobli: "9", village: "1" });
+const resolve = async () => ({ district: "13", taluk: "4", hobli: "4", village: "605757_3" });
+const card = (survey, extra = "") => `<div class="card"><div class="card-body"><p><strong> Applicant Name: </strong>A</p><p><strong> Survey No.: </strong>${survey}</p>${extra}</div></div>`;
 
 test("records: a refused connection reads UNKNOWN with the reason, and no hash", async () => {
   _resetForTests();
@@ -28,16 +29,26 @@ test("records: a good answer is stamped with its time and the SHA-256 of the exa
   assert.equal(r.status, "fetched"); assert.equal(r.sha256, sha256(new TextEncoder().encode(body))); assert.equal(r.rows, 1);
   assert.equal(r.verifiedEndpoint, false, "the endpoint shape is labelled unverified until a person checks it");
 });
-test("records: e-Chawadi sends the page's own JSON body with Bhoomi's codes, and keeps only this survey's rows", async () => {
+test("records: e-Chawadi gets the page's own JSON body, and only cards whose Survey No. is this survey count", async () => {
   _resetForTests(); let sent;
-  const html = "<table><tr><th>Sl</th><th>Survey</th><th>Case</th></tr><tr><td>1</td><td>112/3</td><td>MR 4/2026</td></tr><tr><td>2</td><td>1124</td><td>MR 5/2026</td></tr><tr><td>3</td><td>45</td><td>MR 6/2026</td></tr></table>";
-  const r = await fetchRecord("c4", "mutationStatus", PLACE, { fetchImpl: async (url, o) => { sent = { url, body: JSON.parse(o.body) }; return fake(200, html)(); }, now: () => T, resolve });
-  assert.match(sent.url, /GetActiveCasesofMutationStatus$/); assert.deepEqual(sent.body, { paramObj: { Dist: "22", Taluk: "5", Hobli: "9", Village: "1" } });
-  assert.equal(r.status, "fetched"); assert.equal(r.rows, 1, "112/3 matches survey 112; 1124 and 45 do not"); assert.equal(r.villageRows, 3);
+  const html = `<script>var t = '<div class="card-body"><strong>Survey No.:</strong> 112/*/*</div>';</script>` + card("112/*/*") + card("1124/*/*") + card("45/112/*") + card("112/3/1");
+  const r = await fetchRecord("c4", "epouti", PLACE, { fetchImpl: async (url, o) => { sent = { url, body: JSON.parse(o.body) }; return fake(200, html)(); }, now: () => T, resolve });
+  assert.match(sent.url, /GetEpoutiData$/); assert.deepEqual(sent.body, { paramObj: { Dist: "13", Taluk: "4", Hobli: "4", Village: "605757_3", EPouthiSearchType: "P" } });
+  assert.equal(r.status, "fetched"); assert.equal(r.villageRows, 4, "the template inside <script> is not a card");
+  assert.equal(r.rows, 2, "112/*/* and 112/3/1 are survey 112; 1124 and 45/112 are not");
 });
-test("records: zero rows is reported as zero rows, not as 'no court case'", () => {
+test("records: e-Chawadi's village value is looked up as LGD_village with one LoadVillage call", async () => {
+  _resetForTests(); const calls = [];
+  const fetchImpl = async (url, o) => { calls.push([url.split("/").pop(), JSON.parse(o.body)]);
+    return url.endsWith("LoadVillage") ? fake(200, JSON.stringify(JSON.stringify({ data: [{ village_code: 1, LGDCODE: 605762 }, { village_code: 3, LGDCODE: 605757 }] })), "application/json")() : fake(200, "<p>No Records Found</p>")(); };
+  const r = await fetchRecord("c6", "mutationStatus", PLACE, { fetchImpl, now: () => T, resolve: async () => ({ district: "13", taluk: "4", hobli: "4", village: "3" }) });
+  assert.deepEqual(calls[0], ["LoadVillage", { pDistCode: "13", pTalukCode: "4", pHobliCode: "4" }]);
+  assert.equal(calls[1][1].paramObj.Village, "605757_3"); assert.equal(r.status, "fetched"); assert.equal(r.rows, 0); assert.match(r.summary, /No Records Found/);
+});
+test("records: zero rows is reported as zero rows, not as 'no court case'; an unrecognised page is UNKNOWN", () => {
   const p = parse("rccms", "[]", "application/json"); assert.ok(p.ok); assert.match(p.summary, /0 rows.*before reading this as none/);
-  const h = parse("rccms", "<table><tr><th>Survey</th></tr><tr><td>9</td></tr></table>", "text/html", "112"); assert.ok(h.ok); assert.equal(h.rows, 0); assert.match(h.summary, /before reading this as none/);
+  const h = parse("rccms", card("9/*/*"), "text/html", "112"); assert.ok(h.ok); assert.equal(h.rows, 0); assert.match(h.summary, /0 of 1 .*none for this survey/);
+  const u = parse("rccms", "<html><body>Maintenance</body></html>", "text/html", "112"); assert.equal(u.ok, false); assert.match(u.reason, /page may have changed/);
 });
 test("records: one request per case per source; a second within the window is refused and reads UNKNOWN", async () => {
   _resetForTests(); let calls = 0; const f = async (...a) => { calls++; return fake(200, "[]", "application/json")(...a); };
