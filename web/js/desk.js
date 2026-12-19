@@ -342,8 +342,26 @@ function renderWill(s, p) {
   const a = sigCrop(p.id), b = ref && sigCrop(ref); if (a) $("#sigA").appendChild(a); if (b) $("#sigB").appendChild(b);
 }
 function renderAgents(s, p) {
-  const notes = s.agents.filter((a) => a.paperId === p.id);
-  $("#agentBox").innerHTML = notes.length ? `<div class="panel"><h3>What the agents said (advice only)</h3>${notes.map((a) => `<p class="hint"><b>${esc(a.component)}</b> · ${esc(a.job)}: ${esc(summary(a))}</p>`).join("")}</div>` : "";
+  const notes = s.agents.filter((a) => a.paperId === p.id && a.job !== "readers");
+  const two = [...s.agents].reverse().find((a) => a.paperId === p.id && a.job === "readers");
+  $("#agentBox").innerHTML = (notes.length ? `<div class="panel"><h3>What the agents said (advice only)</h3>${notes.map((a) => `<p class="hint"><b>${esc(a.component)}</b> · ${esc(a.job)}: ${esc(summary(a))}</p>`).join("")}</div>` : "")
+    + `<div class="panel"><h3>Two readers</h3><p class="hint">Reader A (printed: Sarvam Vision, or this browser's Tesseract) and reader B (handwriting: Bhashini). Only words both agree on count; every other word goes to you. Agreement is not truth: format checks and the official copy still decide.</p>
+      <button class="dbtn" id="twoRead">Run the two-reader check</button>
+      ${two ? `<p class="hint"><b>${esc(two.out.a)}</b> vs <b>${esc(two.out.b || "reader B absent")}</b> · ${two.out.rate == null ? "nothing agreed: only one reader" : `${two.out.agreed} of ${two.out.total} words agree (${Math.round(two.out.rate * 100)}%)`}${two.out.reason ? ` · ${esc(two.out.reason)}` : ""}</p>
+        <ol class="tqs">${two.out.toPerson.slice(0, 12).map((w) => `<li class="hint">Line ${w.line}: ${w.a != null || w.b != null ? `A “${esc(w.a ?? "—")}” · B “${esc(w.b ?? "—")}”` : esc(w.text)} · ${esc(w.why)}</li>`).join("")}${two.out.toPerson.length > 12 ? `<li class="hint">…and ${two.out.toPerson.length - 12} more</li>` : ""}</ol>` : ""}</div>`;
+}
+async function twoReaders() {
+  const p = st().papers[sel]; const img = images.get(sel); if (!p || !img) return;
+  const { agreement } = await import("../core/readers.mjs");
+  let A = { lines: p.ocr.lines.map((l) => l.text), component: "Tesseract in this browser (reader A stand-in: no Sarvam key)" }, B = null, reason = "";
+  if (await health()) {
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0);
+    try { const r = await fetch("api/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: c.toDataURL("image/png").split(",")[1] }) }).then((x) => x.json());
+      if (r.a) A = r.a; if (r.b) B = r.b; reason = r.reason || ""; } catch { reason = "server not reachable"; }
+  } else reason = "no server: reader B needs the Bhashini key on a server";
+  const g = agreement(A.lines, B ? B.lines : null);
+  log.push({ type: "agent", job: "readers", paperId: sel, component: "two-reader agreement (code)", out: { a: A.component, b: B?.component || null, agreed: g.agreed, total: g.total, rate: g.rate, toPerson: g.toPerson.slice(0, 60), reason }, by: "agent:readers", at: now().toISOString() });
+  save(); render();
 }
 const summary = (a) => a.job === "reader" ? (a.out.fields.length ? `${a.out.fields.length} fields compared with the OCR` : "no disagreement with the OCR") : a.job === "skeptic" ? (a.out.checks.map((c) => c.title).join("; ") || "nothing to add") : a.job === "will_checker" ? `${a.out.witnesses.length} witness line(s) found; registration: ${a.out.registration || "not found"}; ${a.out.bequests.length} bequest(s) copied as written` : "";
 
@@ -415,6 +433,7 @@ document.addEventListener("click", async (ev) => {
   else if (t.id === "ixMic") listen();
   else if (t.id === "ixSave") { const v = $("#ixText").value.trim(); if (!v) return toast("Nothing to record.", true); act({ type: "fact", key: "intakeTranscript", value: v, source: "the family, spoken or typed at the desk" }); }
   else if (t.id === "mgrRun") managerRun();
+  else if (t.id === "twoRead") twoReaders();
   else if (t.id === "ixUse") { const h = lastRun?.hops.find((x) => x.job === "intake"); if (h) act({ type: "fact", key: "heirsDeclared", value: h.out.heirs, source: "intake draft, checked by the operator" }); }
   else if (t.id === "sayKn") { const h = lastRun?.hops.find((x) => x.job === "law_router"); if (h) sayKn(h.out.kn); }
   else if (t.id === "nkSave") { const h = parseHeirs($("#nkHeirs").value); if (!h.length) return toast("Type at least one family member.", true); act({ type: "fact", key: "heirsDeclared", value: h, source: "family, at the desk" }); }

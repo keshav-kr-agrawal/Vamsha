@@ -8,6 +8,7 @@ import { lyzrConfig, runAgent, AGENTS } from "./core/agents.mjs";
 import { selfTest } from "./core/selftest.mjs";
 import { fetchRecord, SOURCES } from "./core/records.mjs";
 import { refuse } from "./core/case.mjs";
+import { readerConfig, readWithSarvam, readWithBhashini } from "./core/readers.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +(process.env.PORT || 8080);
@@ -47,6 +48,13 @@ const server = http.createServer(async (req, res) => {
           if (why) return json(res, 409, { error: why, at: sim.length }); sim.push(e); }
         return json(res, 200, store.append(caseId, add, b.from ?? null));
       }
+    }
+    // Two readers for one page image. A reader without a key, or one that fails, is reported absent with the reason.
+    if (p === "/api/read" && req.method === "POST") {
+      const b = await body(req); const rc = readerConfig(); const why = [];
+      const a = rc.sarvam ? await readWithSarvam(rc.sarvam, b.image).catch((e) => { why.push(`reader A: ${e.message}`); return null; }) : (why.push("reader A: no SARVAM_API_KEY"), null);
+      const bb = rc.bhashini ? await readWithBhashini(rc.bhashini, b.image).catch((e) => { why.push(`reader B: ${e.message}`); return null; }) : (why.push("reader B: no BHASHINI keys"), null);
+      return json(res, 200, { a, b: bb, reason: why.join("; ") });
     }
     if (p === "/api/selftest") return json(res, 200, { ...selfTest(JSON.parse(fs.readFileSync(path.join(root, "test/fixtures/ocr.json")))), runtime });
     for (const [prefix, dir] of MOUNTS) {
