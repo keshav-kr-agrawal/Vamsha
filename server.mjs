@@ -36,7 +36,10 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/records/") && req.method === "POST") {
       const kind = p.split("/").pop(); if (!SOURCES[kind]) return json(res, 404, { error: "no such source" });
       const b = await body(req); const caseId = String(b.caseId || "").slice(0, 60); if (!caseId) return json(res, 400, { error: "caseId needed" });
-      return json(res, 200, await fetchRecord(caseId, kind, b.query || {}));
+      const r = await fetchRecord(caseId, kind, b.query || {});
+      // The full page names real owners: keep it on this machine (git-ignored), never in the case log or the browser.
+      if (r.html) { const dir = path.join(root, "local-records"); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, `${kind}-${r.sha256.slice(0, 16)}.html`); fs.writeFileSync(f, r.html); r.copyPath = path.relative(root, f); delete r.html; }
+      return json(res, 200, r);
     }
     // The durable case log. The server checks each event against the same rules as the desk before appending.
     if (p.startsWith("/api/cases/")) {

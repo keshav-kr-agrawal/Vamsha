@@ -40,6 +40,19 @@ Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · l
 1. Verify the live endpoints (one request each), then add the parse for the RTC page fields into an `official_rtc` paper.
 2. Re-read the "(confirm)" law sections. 3. Provision the Lyzr agents. 4. Real-50 pages for the readers.
 
+## 19 Dec 2026, local step 3 (in progress): live government records
+- `core/bhoomi.mjs` walks Bhoomi Service2 the way a person does (district → taluk → hobli → village → survey →
+  surnoc → hissa → period → Fetch details), one full ASP.NET postback per choice, with an honest user-agent. The portal
+  refuses *partial* postbacks to a non-browser client, so the walker uses full postbacks. Names are matched to the
+  portal's own option text; ambiguity or no match stops with the real choices. Checked live from Ishaan's machine
+  through the village list (Mandya › Mandya › Basaralu-1: 31 villages), and through `/api/records/rtc`.
+- e-Chawadi: the real calls are JSON `{paramObj:{Dist,Taluk,Hobli,Village,...}}` and they are **per village**, not per
+  survey; Bhoomi's codes are the same as e-Chawadi's (checked live for Mandya). The fetcher keeps only the rows that
+  name the survey number. RCCMS and e-Pauti ask for pending cases (`P`).
+- The fetched RTC page goes to `local-records/` (git-ignored), never to the case log or the browser.
+- Not done: Service11 mutation-extract walker (returns UNKNOWN, says so); the final "Fetch details" step and the RTC
+  parse are untested until one real survey number is fetched; `VERIFIED` stays false until then.
+
 ## 19 Dec 2026, local step 2: Lyzr live on Ishaan's machine
 - Keys load from a git-ignored `.env` (`server.mjs` calls `process.loadEnvFile`), so `npm start` needs no shell variables.
 - The 8 new agents now exist in the Lyzr account. All 12 ids (not secret):
