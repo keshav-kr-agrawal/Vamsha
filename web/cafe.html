@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vamsha · café desk</title>
+<meta name="description" content="Vamsha: the JanAI Café worker's step-by-step desk for moving a family's land into the heirs' names.">
+<meta name="theme-color" content="#13291d">
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/wizard.css">
+<script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="padding:3em;font:18px system-ui">Vamsha needs a small local server. In the project folder run <b>npm start</b>, then open <b>http://localhost:8080/</b>.</p>'});</script>
+</head>
+<body>
+<header class="bar">
+  <a class="bar__logo" href="#" data-act="home" aria-label="Vamsha, my cases"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="20" y="27" text-anchor="middle" font-size="19" font-weight="500" fill="currentColor" font-family="Anek Kannada">ವ</text></svg><span>Vamsha</span></a>
+  <span class="bar__sp"></span>
+  <button class="chip" data-act="profile" id="who" aria-label="Your name and area"></button>
+  <a class="chip" href="app.html" style="color:inherit;text-decoration:none">Detailed view</a>
+</header>
+<p class="test" id="runtime">Test mode: sample families and fake details until the real keys are set.</p>
+<main class="wrap" id="view" aria-live="polite"></main>
+<div class="crew" id="crew" aria-label="Helpers"></div>
+<div id="modal"></div>
+<script type="module" src="js/wizard.js"></script>
+</body>
+</html>
