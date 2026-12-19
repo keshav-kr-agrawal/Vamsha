@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Vamsha in 2 minutes</title>
+<style>
+@page{size:A3;margin:12mm}
+*{box-sizing:border-box}
+body{font-family:"Noto Sans",Arial,sans-serif;color:#13291D;margin:0;font-size:13.5px;line-height:1.35}
+h1{font-size:30px;margin:0 0 2px}
+.sub{font-size:15px;color:#4a5a50;margin:0 0 14px}
+.cols{display:grid;grid-template-columns:1fr 34px 1fr;gap:0;align-items:stretch}
+.hd{font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#6b5a2a;padding:0 0 6px}
+.step{background:#F3F7F2;border:2px solid #13291D;border-radius:8px;padding:9px 12px}
+.step b{font-size:15.5px;display:block;margin-bottom:2px}
+.step .t{color:#3f5146;font-size:12.5px}
+.n{display:inline-block;background:#13291D;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-size:12px;margin-right:6px}
+.win{background:#FFF4D6;border:2px solid #B8893A;border-radius:8px;padding:9px 12px}
+.win b{display:block;font-size:14.5px;color:#5b3d10;margin-bottom:2px}
+.win .c{display:inline-block;margin-top:4px;background:#B8893A;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700}
+.link{display:flex;align-items:center;justify-content:center;color:#B8893A;font-size:22px}
+.arrow{grid-column:1;text-align:center;color:#13291D;font-size:20px;line-height:22px;height:22px}
+.blank{grid-column:2/4}
+.start{background:#13291D;color:#fff;border-radius:30px;padding:12px 16px}
+.start b{font-size:17px}
+.decide{grid-column:1/4;border:2.5px solid #13291D;border-radius:10px;padding:10px 12px;background:#fff}
+.decide>b{font-size:17px}
+.out{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+.o{border-radius:8px;padding:9px 11px;color:#fff}.o b{font-size:15px;display:block}
+.g{background:#2E7D32}.a{background:#E0A100;color:#1d1d1d}.r{background:#C23B22}.k{background:#222}
+.ow{margin-top:8px}
+.foot{margin-top:14px;font-size:12.5px;color:#3f5146;border-top:1px solid #c9cfc6;padding-top:8px}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:11px;font-weight:700;margin-left:6px;vertical-align:middle}
+.now{background:#2E7D32;color:#fff}.fin{background:#dfe5dc;color:#13291D}
+</style></head><body>
+<h1>Vamsha in 2 minutes</h1>
+<p class="sub">How a family gets their land into their own name, and why we beat every other team at each step. Read down the left column; the right column says why we win and which judging criterion it scores on.</p>
+
+<div class="cols">
+  <div class="hd">The family's journey</div><div></div><div class="hd">Why we win</div>
+
+  <div class="start"><b>A family walks into a JanAI Café.</b><br>Father died, and the land is still in his name. Until it changes, the family can't borrow against it, sell it or get schemes.</div>
+  <div class="link">◆</div>
+  <div class="win"><b>A real, sourced problem</b>About 49 lakh plots in Karnataka are in a dead owner's name, and the state's own drive has moved only about 12 lakh. We help that drive go faster; we don't compete with it.<br><span class="c">Problem relevance</span></div>
+
+  <div class="arrow">▼</div><div class="blank"></div>
+  <div class="step"><span class="n">1</span><b style="display:inline">Consent, then speak in Kannada</b><span class="tag fin">to build</span><div class="t">Voice to text (Sarvam / Bhashini). A Lyzr agent drafts the family list. Voice is never used as proof of identity.</div></div>
+  <div class="link">→</div>
+  <div class="win"><b>Voice-first, as the organiser asks</b>Voice is for talking and explaining only, never for identity. That's safer than the teams that treat a voice answer as proof.<br><span class="c">Problem relevance</span></div>
+
+  <div class="arrow">▼</div><div class="blank"></div>
+  <div class="step"><span class="n">2</span><b style="display:inline">Fetch the official record live</b><span class="tag fin">to build</span><div class="t">Bhoomi RTC, the full mutation history, and court and pending-case flags. Each copy is stamped with the time it was fetched.</div></div>
+  <div class="link">→</div>
+  <div class="win"><b>Real government data, plus the history</b>Pauti Mitra's live lookup needs a private index that isn't in its repo; every other team simulates. No one else shows the mutation history.<br><span class="c">Working prototype</span></div>
+
+  <div class="arrow">▼</div><div class="blank"></div>
+  <div class="step"><span class="n">3</span><b style="display:inline">Photograph the family's papers</b><span class="tag now">works</span><div class="t">Old print, handwriting, Hale Kannada, torn pages: whatever the family actually has.</div></div>
+  <div class="link">→</div>
+  <div class="win"><b>Papers stay at the desk</b>Reading runs in the browser, so papers never leave the operator's machine, and it keeps working when the internet drops.<br><span class="c">Architecture</span></div>
+
+  <div class="arrow">▼</div><div class="blank"></div>
+  <div class="step"><span class="n">4</span><b style="display:inline">Two AI readers and one person</b><span class="tag now">works</span><div class="t">One AI reads and a second AI checks it. The person reads only the words they disagree on. Nothing is ever guessed.</div></div>
+  <div class="link">→</div>
+  <div class="win"><b>The only team reading real old papers</b>Measured on 10 real Kannada pages: our first reader gets 6.8% of characters wrong. That's exactly why the second reader and a person check everything, and we say so.<br><span class="c">Quality of AI</span></div>
+
+  <div class="arrow">▼</div><div class="blank"></div>
+  <div class="step"><span class="n">5</span><b style="display:inline">Code checks every paper against the official record</b><span class="tag now">works</span><div class="t">Names, survey number, extent, and every heir, daughters included. A fake copy can't match the official record.</div></div>
+  <div class="link">→</div>
+  <div class="win"><b>Catches fakes and mismatches</b>We test on synthetic forged copies: 30 of 30 were caught, and no genuine copy was flagged. These checks are written in code, so the AI can't skip them.<br><span class="c">Quality of AI</span></div>
+
+  <div class="arrow">▼</div><div class="blank"></div>
+  <div class="decide"><span class="n">6</span><b>Can this family get the land? Written rules decide, and the law is cited.</b><span class="tag fin">to build</span>
+    <div class="out">
+      <div class="o g"><b>GREEN: file now</b>Everything is in order.</div>
+      <div class="o a"><b>AMBER: fixable</b>The exact fix list: which paper, which office, how many days. Then check again.</div>
+      <div class="o r"><b>RED: an officer or court decides</b>We prepare the file and refer to free legal aid. We take no side.</div>
+      <div class="o k"><b>NO PATH: told on day one</b>The reason is explained in Kannada. No fee, no false hope.</div>
+    </div>
+    <div class="win ow"><b>WIN: no false hope</b>We're the only team that tells a family "there is no lawful path" on day one and charges nothing. Other teams move every case forward.<br><span class="c">Innovation</span> <span class="c">Problem relevance</span></div>
+  </div>
+
+  <div class="arrow">▼ GREEN</div><div class="blank"></div>
+  <div class="step"><span class="n">7</span><b style="display:inline">Every heir signs on their own phone</b><span class="tag fin">to build</span><div class="t">Aadhaar eSign through a licensed provider. A daughter can't be left out. A second operator checks.</div></div>
+  <div class="link">→</div>
+  <div class="win"><b>Real signatures, daughters protected</b>About 30% of stuck cases are daughters being denied their share. Other teams show an OTP on screen, or nothing.<br><span class="c">Problem relevance</span></div>
+
+  <div class="arrow">▼</div><div class="blank"></div>
+  <div class="step"><span class="n">8</span><b style="display:inline">Operator files in the government's e-Pauti channel</b><span class="tag fin">to build</span><div class="t">The village accountant does the official Aadhaar check, and the officer decides. We prepare the file; we never decide.</div></div>
+  <div class="link">→</div>
+  <div class="win"><b>Works with the government, not around it</b>The file arrives complete and checked, so the accountant's visit isn't wasted. Every result expires in 72 hours, and two people must sign. No other team has this.<br><span class="c">Innovation</span></div>
+
+  <div class="arrow">▼</div><div class="blank"></div>
+  <div class="step"><span class="n">9</span><b style="display:inline">A Lyzr agent tracks the case every day</b><span class="tag fin">to build</span><div class="t">If the case is rejected, the reason becomes a fix plan and the operator files again.</div></div>
+  <div class="link">→</div>
+  <div class="win"><b>Lyzr runs the whole case</b>One manager agent and 9 sub-agents, with code checks between them. Elsewhere Lyzr only picks an FAQ answer, or isn't used at all.<br><span class="c">Architecture</span></div>
+
+  <div class="arrow">▼</div><div class="blank"></div>
+  <div class="start"><b>The land is in the heirs' names.</b><br>The family gets a lender-ready file with a cautious value range, and can now borrow, sell and claim schemes.</div>
+  <div class="link">◆</div>
+  <div class="win"><b>A business that grows, and creates jobs</b>The operator charges per case and the lender pays per verified file. Adding a new state is a configuration change, not a rebuild. Each café gets 2 jobs: an operator and a checker.<br><span class="c">Market</span> <span class="c">Business model</span> <span class="c">Scalability</span> <span class="c">Job creation</span></div>
+</div>
+
+<div class="foot"><b>Honest status:</b> steps marked <span class="tag now">works</span> run in the prototype today. Steps marked <span class="tag fin">to build</span> are the finale build; the full plan with sources is in <code>docs/winning-plan.pdf</code>. All 9 judging criteria are covered above.</div>
+</body></html>
