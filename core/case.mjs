@@ -16,6 +16,7 @@ import { pageGate } from "./ocr.mjs";
 import { nameKey, sameName, parseExtent, parseDate, fmtExtent } from "./text.mjs";
 import { triage } from "./triage.mjs";
 import { tenureHits } from "./deskchecks.mjs";
+import { certificateCheck } from "./filing.mjs";
 
 export const TTL_HOURS = 72;
 export const WILL_ITEMS = {
@@ -35,7 +36,7 @@ export function addPaperEvent({ paperId, kind, title, role, file, ocr, signals =
 
 // ---------- reduce ----------
 export function reduce(log) {
-  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, records: [], makers: new Set(), people: new Set(), errors: [] };
+  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, records: [], nk: [], track: [], makers: new Set(), people: new Set(), errors: [] };
   for (const e of log) {
     if (e.by && !String(e.by).includes(":") && e.by !== "code") st.people.add(e.by);
     switch (e.type) {
@@ -78,6 +79,8 @@ export function reduce(log) {
       // Only a named person can record one (refuse() below); an agent's answer never becomes a fact.
       // A public record fetched for this case (core/records.mjs), stamped with time and SHA-256. Evidence only.
       case "record": st.records.push(e); break;
+      case "nk": st.nk.push(e); break;        // Nadakacheri application: applied / status / issued / rejected
+      case "track": st.track.push(e); break;  // mutation after filing: filed / notice / objection / certified / rtc_updated / rejected
       case "fact": st.facts[e.key] = { value: e.value, source: e.source || null, by: e.by, at: e.at }; break;
     }
   }
@@ -99,6 +102,9 @@ export function refuse(log, e, now = new Date()) {
     if (e.type === "will_mark" && e.mark === "ok" && !e.note) return "Say what you checked.";
   }
   if (e.type === "field" && e.action === "correct" && !String(e.value || "").trim()) return "Type the value exactly as it is written on the paper.";
+  if (e.type === "track" && e.stage === "filed") { const s = status(st, now); if (!s.cleared) return `Not for filing yet: ${s.label}.`; if (!String(e.ack || "").trim()) return "Type the acknowledgement number the office gave."; }
+  if (e.type === "nk" && e.action === "applied" && !String(e.ack || "").trim()) return "Type the Nadakacheri application number.";
+  if (e.type === "track" && e.stage === "rejected" && !String(e.reason || "").trim()) return "Type the reason exactly as the order states it.";
   if (e.type === "fact" && (e.value == null || String(e.value).trim() === "")) return "Record an answer, or leave the question unanswered (it stays unknown).";
   return null;
 }
@@ -144,6 +150,12 @@ export function flags(st, now = new Date()) {
   // Tenure words on any page (PTCL, Inam, Gomala, B-kharab, phodi, non-alienation): a person confirms at the office.
   for (const t of tenureHits(st)) add(`tenure:${t.paper}:${t.flag}`, t.flag === "GOMALA" || t.flag === "KHARAB_B" ? "high" : "normal", `${t.title}: ${t.flag.replace(/_/g, " ").toLowerCase()} on the page`,
     `${t.effect} Seen on line ${t.evidence.line}: “${t.evidence.text}”.`, { clearable: true, fix: `${t.needs}. Confirm the current restriction at the office and note it.`, cites: [{ paper: t.paper }] });
+
+  // The issued family tree certificate against what the family declared at the desk (Nadakacheri step).
+  const cc = certificateCheck(st);
+  if (cc && !cc.same) add("nk:certificate", "high", "The family tree certificate differs from what the family declared",
+    `${cc.missing.length ? `Declared but not on the certificate: ${cc.missing.map((h) => `${h.name} (${h.rel})`).join(", ")}. ` : ""}${cc.extra.length ? `On the certificate but not declared: ${cc.extra.map((m) => `${m.name} (${m.rel})`).join(", ")}.` : ""}`,
+    { fix: "Find out why with the family. A missing heir means the certificate must be corrected; the desk never decides two names are one person.", cites: [{ paper: byKind(st, "family_tree")[0].id }] });
 
   // An inheritance case needs these papers at minimum; a missing one cannot be cleared away.
   for (const [k, t] of [["death", "Death certificate of the owner"], ["family_tree", "Family tree (vamshavruksha) certificate"]])

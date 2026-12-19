@@ -87,3 +87,5 @@ input.inl { font: inherit; padding: .3em; border: 1px solid var(--rule-dark); bo
 .tsteps ol { padding-left: 1.2em; display: grid; gap: .3em; font-size: .92em; }
 @media (max-width: 1000px) { .tri { grid-template-columns: 1fr; } }
 .tfl, .tqs { max-height: 62vh; overflow-y: auto; }
+.draft { white-space: pre-wrap; font-size: .82em; background: var(--paper-3); padding: .6em; border-radius: 3px; max-height: 18em; overflow: auto; }
+textarea.inl { width: 100%; font: inherit; }

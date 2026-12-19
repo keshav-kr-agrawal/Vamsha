@@ -9,6 +9,8 @@ import { reportPdf } from "../core/report.mjs";
 import { QUESTIONS, questionsFor } from "../core/facts.mjs";
 import { citeText } from "../core/law.mjs";
 import { deskChecks } from "../core/deskchecks.mjs";
+import { NK_SERVICE, nkAffidavit, nkState, certificateCheck, declaredHeirs, parseHeirs, filingPack, filingPdf } from "../core/filing.mjs";
+import { STAGES, trackState } from "../core/tracker.mjs";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -116,6 +118,31 @@ function render() {
   renderPapers(s); renderViewer(s); renderFields(s); renderFlags(s, v); renderId(s); renderAudit(); renderTriage(s, v);
 }
 
+// ---------- Nadakacheri step, filing pack, tracker ----------
+function afterPanels(s, v) {
+  const aff = nkAffidavit(s, { applicant: s.identities.applicant?.name || null }), nk = nkState(s), cc = certificateCheck(s), fp = filingPack(s, now()), tr = trackState(s, now());
+  return `<details class="panel"><summary><h3 style="display:inline">Nadakacheri: family tree certificate (${esc(nk.stage)})</h3></summary>
+    <p class="hint">The café worker applies on the family's behalf on ${esc(NK_SERVICE.portal)} with the family's OTP, so the family never goes to an agent. ${esc(NK_SERVICE.note)}</p>
+    <label class="caps muted">Every family member, as the family says it (one per line, “Relation: Name”; ask daughters directly)</label>
+    <textarea class="inl" id="nkHeirs" rows="4" placeholder="Wife: Gowramma&#10;Son: Ravi&#10;Daughter: Kavya">${esc(declaredHeirs(s).map((h) => `${h.rel}: ${h.name}`).join("\n"))}</textarea>
+    <span class="tqrow"><button class="dbtn" id="nkSave">Record the family's list</button></span>
+    ${aff.problems.map((p) => `<p class="tf tf--r">${esc(p)}</p>`).join("")}
+    <details><summary class="caps">Affidavit draft (for notarisation)</summary><pre class="draft">${esc(aff.lines.join("\n"))}</pre></details>
+    <span class="tqrow"><input class="inl" id="nkAck" placeholder="Application no. from the portal"><button class="dbtn" data-nk="applied">Applied</button><button class="dbtn" data-nk="issued">Certificate issued</button><button class="dbtn dbtn--red" data-nk="rejected">Rejected</button></span>
+    ${nk.events.map((e) => `<p class="hint">${esc(C.fmtIst(e.at))} · ${esc(e.action)}${e.ack ? ` · ${esc(e.ack)}` : ""} · ${esc(e.by)}</p>`).join("")}
+    ${cc ? `<p class="tf ${cc.same ? "tf--g" : "tf--r"}"><b>Issued certificate vs the family's list:</b> ${cc.same ? "same names" : `${cc.missing.length ? `missing ${esc(cc.missing.map((h) => h.name).join(", "))}. ` : ""}${cc.extra.length ? `not declared ${esc(cc.extra.map((h) => h.name).join(", "))}.` : ""}`}</p>` : ""}
+  </details>
+  <details class="panel"><summary><h3 style="display:inline">Filing pack and tracking (${esc(tr.stage)})</h3></summary>
+    <p class="tf ${fp.ready ? "tf--g" : "tf--r"}"><b>${esc(fp.banner)}</b></p>
+    <p class="hint">${esc(fp.office)}. ${esc(fp.timing)} No shares appear anywhere in the pack.</p>
+    <span class="tqrow"><button class="dbtn dbtn--solid" id="fpPdf">Filing pack (PDF draft)</button></span>
+    <span class="tqrow"><select class="inl" id="trStage">${STAGES.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select><input class="inl" id="trNote" placeholder="Ack no. / reason exactly as written"><button class="dbtn" id="trAdd">Record</button></span>
+    ${tr.events.map((e) => `<p class="hint">${esc(C.fmtIst(e.at))} · ${esc(e.stage)}${e.ack ? ` · ${esc(e.ack)}` : ""}${e.reason ? ` · “${esc(e.reason)}”` : ""} · ${esc(e.by)}</p>`).join("")}
+    <p class="hint"><b>Next:</b> ${esc(tr.next)}</p>
+    ${tr.plan ? `<div class="tf tf--a"><b>Fix plan: ${esc(tr.plan.what)}</b>${tr.plan.steps.map((x) => `<span class="fd">· ${esc(x)}</span>`).join("")}${tr.plan.law ? `<span class="lawc">${esc(tr.plan.law)}</span>` : ""}</div>` : ""}
+  </details>`;
+}
+
 // ---------- live public records (one request per case per source; failure reads UNKNOWN) ----------
 const SRC = [["rtc", "Bhoomi RTC"], ["mutation", "Mutation extract"], ["rccms", "e-Chawadi court cases"], ["mutationStatus", "e-Chawadi mutation status"], ["epouti", "e-Chawadi e-Pauti"]];
 function recordsPanel(s) {
@@ -152,6 +179,9 @@ function renderTriage(s, v) {
       : `<select class="inl" data-fq="${Q.key}"><option value="">Unknown (not asked)</option>${Q.options.map(([val, lab]) => `<option value="${esc(val)}" ${cur?.value === val ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select>`;
     return `<li class="tq ${cur ? "" : "tq--unk"}"><span>${esc(Q.ask)} <span lang="kn" class="muted">${esc(Q.kn)}</span></span><span class="caps muted">Source: ${esc(Q.source)}${cur ? ` · recorded by ${esc(cur.by)}, ${esc(C.fmtIst(cur.at))}` : " · UNKNOWN"}</span>
       <span class="tqrow">${input}<button class="dbtn" data-fact="${Q.key}">Record</button></span></li>`; };
+  // Keep open panels open across re-renders (every recorded action re-renders the desk).
+  const wasOpen = [...$("#triBox").querySelectorAll("details")].map((d) => d.open);
+  setTimeout(() => { const ds = $("#triBox").querySelectorAll("details"); if (wasOpen.length === ds.length) ds.forEach((d, i) => { d.open = wasOpen[i]; }); });
   $("#triBox").innerHTML = `
   <div class="tcol">
     <div class="tverdict tverdict--${TONE[t.colour]}"><span class="caps">Triage</span><b>${esc(t.label)}</b><span class="hint">${esc(t.note)} ${t.unknowns ? `${t.unknowns} unknown${t.unknowns === 1 ? "" : "s"}: an unknown is never read as clear.` : ""}</span></div>
@@ -167,6 +197,7 @@ function renderTriage(s, v) {
     ${h.defaultShares ? `<div class="panel tshare"><h3>What the law gives if there is no will</h3><p class="hint"><b>${esc(h.defaultShares.label)}</b> ${lawChip(h.defaultShares.rule)}</p>
       <table class="ftable">${h.defaultShares.rows.map((r) => `<tr><td>${esc(r.who)}</td><td>${esc(r.rel)}</td><td>${esc(r.share)}</td></tr>`).join("")}</table>
       ${h.defaultShares.caveats.map((c) => `<p class="hint">${esc(c)}</p>`).join("")}</div>` : `<p class="hint">Default shares are shown only for a Hindu man's intestate case with every heir question answered and no problem open. A will, if any, decides; the office records shares.</p>`}
+    ${afterPanels(s, v)}
   </div>
   <div class="tcol">
     <details class="panel" open><summary><h3 style="display:inline">Questions the triage needs (${qs.filter((Q) => !s.facts[Q.key]).length} unknown)</h3></summary>
@@ -343,6 +374,10 @@ document.addEventListener("click", async (ev) => {
   else if (d.rv) act({ type: "identity_review", personId: d.rv, mark: d.m, note: document.querySelector(`[data-in="${CSS.escape(d.rv)}"]`).value.trim() || (d.m === "match" ? "" : "see clip") }) ;
   else if (t.id === "idRec") recordIdentity();
   else if (d.rec) fetchRec(d.rec);
+  else if (t.id === "nkSave") { const h = parseHeirs($("#nkHeirs").value); if (!h.length) return toast("Type at least one family member.", true); act({ type: "fact", key: "heirsDeclared", value: h, source: "family, at the desk" }); }
+  else if (d.nk) act({ type: "nk", action: d.nk, ack: $("#nkAck").value.trim() });
+  else if (t.id === "fpPdf") { const b = new Blob([filingPdf(st(), now())], { type: "application/pdf" }); window.open(URL.createObjectURL(b), "_blank"); }
+  else if (t.id === "trAdd") { const stage = $("#trStage").value, note = $("#trNote").value.trim(); act({ type: "track", stage, ...(stage === "filed" ? { ack: note } : stage === "rejected" ? { reason: note } : { note }) }); }
   else if (d.fact) { const el = document.querySelector(`[data-fq="${d.fact}"]`); const Q = QUESTIONS.find((x) => x.key === d.fact);
     if (!el.value) return toast("Pick an answer. If you don't know, leave it: it stays unknown.", true);
     act({ type: "fact", key: d.fact, value: el.value, source: Q?.source || "operator" }); }
