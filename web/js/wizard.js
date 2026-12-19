@@ -1,7 +1,7 @@
 // Vamsha café desk: one step at a time. Rules live in core/wizard.mjs; records and agents go through the server's
 // /api/records/:kind and /api/agent/:job routes (Lyzr when the server has a key, a labelled local agent otherwise).
 // Cases stay in this browser (localStorage) under the worker's area.
-import { shares, verdict, heirsOf, REL, TRACK } from "../core/wizard.mjs";
+import { shares, verdict, heirsOf, REL, TRACK, PROBLEMS, visibleQs } from "../core/wizard.mjs";
 import { localAgent } from "../core/agents.mjs";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -28,12 +28,22 @@ const GOV = {
   kaveri: { ab: "KV", name: "Kaveri Online", kn: "ಕಾವೇರಿ", url: "https://kaverionline.karnataka.gov.in/", does: "EC, registered will or sale" },
   ecourts: { ab: "CO", name: "e-Courts", kn: "ಇ-ನ್ಯಾಯಾಲಯ", url: "https://services.ecourts.gov.in/", does: "Civil court case status" },
   kslsa: { ab: "LA", name: "Free legal aid", kn: "ಉಚಿತ ಕಾನೂನು ನೆರವು", url: "https://kslsa.kar.nic.in/", does: "DLSA lawyer for disputes" },
+  survey: { ab: "SV", name: "Survey office (sketch)", kn: "ಭೂಮಾಪನ", url: "https://landrecords.karnataka.gov.in/", does: "11E sketch and measuring" },
   digilocker: { ab: "DL", name: "DigiLocker", kn: "ಡಿಜಿಲಾಕರ್", url: "https://www.digilocker.gov.in/", does: "Family's issued papers" },
 };
 
 // ---------- hand-drawn icons (one stroke family) ----------
 const I = {
   plus: '<path d="M12 5v14M5 12h14"/>',
+  died: '<path d="M12 3c2 3 3 4.6 3 6.6a3 3 0 0 1-6 0C9 7.6 10 6 12 3z"/><path d="M6 21h12M9 21c0-3 1.2-5 3-5s3 2 3 5"/>',
+  sold: '<path d="M4 9h13l-3-3M20 15H7l3 3"/>',
+  gift: '<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7h18v3H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/>',
+  partition: '<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M12 4v16M3.5 12H12"/>',
+  correction: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+  stuck: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/>',
+  check: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  dispute: '<path d="M4 7h7M4 7l3-3M4 7l3 3M20 17h-7M20 17l-3-3M20 17l-3 3"/><circle cx="17" cy="7" r="2.5"/><circle cx="7" cy="17" r="2.5"/>',
+  details: '<path d="M7 3h8l3 3v15H7z"/><path d="M10 10h5M10 13.5h5M10 17h3"/>',
   start: '<circle cx="12" cy="8" r="3.2"/><path d="M5.5 19c.8-3.6 3.4-5.4 6.5-5.4s5.7 1.8 6.5 5.4"/>',
   land: '<path d="M3 17l5-9 4 5 3-3 6 7z"/><path d="M3 20h18"/>',
   death: '<path d="M12 3c2 3 3 4.6 3 6.6a3 3 0 0 1-6 0C9 7.6 10 6 12 3z"/><path d="M7 20h10M9 20c0-3 1.2-5 3-5s3 2 3 5"/>',
@@ -50,60 +60,70 @@ const ic = (k, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" f
 
 // ---------- the crew: blobs with eyes, a laptop while working ----------
 const CREW = [
-  { id: "bhoo", name: "Land checker", job: "reads the land record and court cases from Bhoomi and e-Chawadi", col: "oklch(0.80 0.12 145)", seed: 11 },
-  { id: "kivi", name: "Family listener", job: "turns what the family says into the family list", col: "oklch(0.86 0.10 128)", seed: 23 },
-  { id: "daari", name: "Case planner", job: "works out the next steps for this family", col: "oklch(0.74 0.10 165)", seed: 37 },
-  { id: "sandesha", name: "Message writer", job: "writes notes for the heirs and the family", col: "oklch(0.83 0.08 185)", seed: 53 },
+  { id: "bhoo", name: "Land checker", job: "Reads the official RTC and court cases. Trusts the government copy, not the family's.", col: "oklch(0.74 0.14 142)", dark: "oklch(0.48 0.12 145)" },
+  { id: "skeptic", name: "Fake spotter", job: "Doubts every paper. Looks for what could be forged or not match.", col: "oklch(0.70 0.09 300)", dark: "oklch(0.45 0.10 300)" },
+  { id: "kivi", name: "Family listener", job: "Turns what the family says into a list. You check every name.", col: "oklch(0.80 0.11 45)", dark: "oklch(0.56 0.12 40)" },
+  { id: "daari", name: "Route planner", job: "Says which office, which form, and what comes next.", col: "oklch(0.74 0.11 235)", dark: "oklch(0.50 0.11 240)" },
+  { id: "sandesha", name: "Note writer", job: "Writes short notes for the family, in Kannada and English.", col: "oklch(0.88 0.13 95)", dark: "oklch(0.62 0.12 85)" },
 ];
-function blobPath(seed) {
-  let s = seed; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  const n = 7, pts = [];
-  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 - Math.PI / 2, rad = 25 + r() * 9; pts.push([40 + Math.cos(a) * rad * 1.08, 44 + Math.sin(a) * rad * (0.92 + r() * 0.1)]); }
-  const P = (i) => pts[(i + n) % n]; const f = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-  let d = `M${f(P(0))}`;
-  for (let i = 0; i < n; i++) { const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
-    d += `C${f([p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6])} ${f([p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6])} ${f(p2)}`; }
-  return d + "Z";
-}
+// One shape and one kind of eyes per helper, so each is recognisable at a glance.
+const pupils = (pts, r = 3.4) => `<g class="agent__pupil">${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#1d2a22"/><circle cx="${x + 1.2}" cy="${y - 1.3}" r="${r * .3}" fill="#fff"/>`).join("")}</g>`;
+const BODY = {
+  // a hill: wide and grounded, round glasses
+  bhoo: (a) => `<path d="M8 74 C6 74 5 71 6 67 C10 40 24 20 40 20 C56 20 70 40 74 67 C75 71 74 74 72 74 Z" fill="${a.col}"/>
+    <g class="agent__eyes"><circle cx="31" cy="44" r="8" fill="#fff"/><circle cx="49" cy="44" r="8" fill="#fff"/>${pupils([[31, 44], [49, 44]])}</g>
+    <g fill="none" stroke="${a.dark}" stroke-width="2.2"><circle cx="31" cy="44" r="10"/><circle cx="49" cy="44" r="10"/><path d="M41 44h-2"/></g>`,
+  // a tall pill: narrowed, doubtful eyes and one raised brow
+  skeptic: (a) => `<rect x="21" y="8" width="38" height="68" rx="19" fill="${a.col}"/>
+    <g class="agent__eyes"><ellipse cx="33" cy="32" rx="6.5" ry="6" fill="#fff"/><ellipse cx="47" cy="32" rx="6.5" ry="6" fill="#fff"/>${pupils([[33, 33], [47, 33]], 3)}
+    <path d="M25.5 29h15M39.5 29h15" stroke="${a.col}" stroke-width="6"/></g>
+    <path d="M27 21l11 2M42 23l11-5" stroke="${a.dark}" stroke-width="2.4" stroke-linecap="round"/>`,
+  // a round body with two ears: listens
+  kivi: (a) => `<circle cx="17" cy="30" r="9" fill="${a.col}"/><circle cx="63" cy="30" r="9" fill="${a.col}"/><circle cx="17" cy="30" r="4" fill="${a.dark}" opacity=".35"/><circle cx="63" cy="30" r="4" fill="${a.dark}" opacity=".35"/>
+    <ellipse cx="40" cy="47" rx="27" ry="28" fill="${a.col}"/>
+    <g class="agent__eyes"><circle cx="31" cy="41" r="8.5" fill="#fff"/><circle cx="49" cy="41" r="8.5" fill="#fff"/>${pupils([[31, 41], [49, 41]], 4)}</g>
+    <path d="M35 55q5 4 10 0" stroke="${a.dark}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+  // a rounded triangle pointing the way: one big eye
+  daari: (a) => `<path d="M40 8 C44 8 46 10 48.5 14.5 L71 62 C74 69 70 75 63 75 L17 75 C10 75 6 69 9 62 L31.5 14.5 C34 10 36 8 40 8 Z" fill="${a.col}"/>
+    <g class="agent__eyes"><circle cx="40" cy="43" r="12" fill="#fff"/>${pupils([[40, 43]], 5.2)}</g>`,
+  // a flower: cheerful, smiling eyes
+  sandesha: (a) => `${[0, 72, 144, 216, 288].map((d) => { const r = (d - 90) * Math.PI / 180; return `<circle cx="${(40 + Math.cos(r) * 19).toFixed(1)}" cy="${(46 + Math.sin(r) * 19).toFixed(1)}" r="15" fill="${a.col}"/>`; }).join("")}
+    <circle cx="40" cy="46" r="20" fill="${a.col}"/>
+    <g class="agent__eyes"><path d="M29 44q4.5-6 9 0M42 44q4.5-6 9 0" stroke="#1d2a22" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>
+    <circle cx="27" cy="52" r="3.5" fill="${a.dark}" opacity=".25"/><circle cx="53" cy="52" r="3.5" fill="${a.dark}" opacity=".25"/>`,
+};
 function drawCrew() {
   $("#crew").innerHTML = CREW.map((a) => `
-  <div class="agent" id="ag-${a.id}" tabindex="0" aria-label="${a.name} ${a.job}">
-    <div class="agent__bubble"><b>${a.name}</b><br>${a.job[0].toUpperCase() + a.job.slice(1)}.</div>
+  <div class="agent" id="ag-${a.id}" tabindex="0" aria-label="${a.name}: ${a.job}" style="--ac:${a.col};--acd:${a.dark}">
+    <div class="agent__bubble"><b>${a.name}</b><span>${a.job}</span></div>
     <svg viewBox="0 0 80 84" aria-hidden="true">
-      <g class="agent__body">
-        <path d="${blobPath(a.seed)}" fill="${a.col}"/>
-        <path d="${blobPath(a.seed)}" fill="url(#sheen)" opacity=".5"/>
-        <g class="agent__eyes">
-          <circle cx="31" cy="36" r="7.5" fill="#fff"/><circle cx="49" cy="36" r="7.5" fill="#fff"/>
-          <g class="agent__pupil"><circle cx="31" cy="36" r="3.4" fill="#1d2a22"/><circle cx="49" cy="36" r="3.4" fill="#1d2a22"/><circle cx="32.2" cy="34.6" r="1" fill="#fff"/><circle cx="50.2" cy="34.6" r="1" fill="#fff"/></g>
-        </g>
-      </g>
+      <ellipse cx="40" cy="80" rx="22" ry="3" fill="#1d2a22" opacity=".08"/>
+      <g class="agent__body">${BODY[a.id](a)}</g>
       <g class="agent__laptop">
-        <ellipse cx="40" cy="47" rx="18" ry="6" fill="#cfe9ff" class="agent__screen" opacity=".35"/>
-        <rect x="21" y="52" width="38" height="23" rx="3" fill="#2e3a33"/>
-        <circle cx="40" cy="63" r="2.2" fill="#a9b8ae"/>
-        <rect x="15" y="74.5" width="50" height="4" rx="2" fill="#56655b"/>
-        <ellipse cx="19" cy="73" rx="4.5" ry="3" fill="${a.col}"/><ellipse cx="61" cy="73" rx="4.5" ry="3" fill="${a.col}"/>
+        <rect x="21" y="54" width="38" height="22" rx="3" fill="#2e3a33"/>
+        <rect x="24" y="57" width="32" height="16" rx="1.5" fill="${a.col}" opacity=".35" class="agent__screen"/>
+        <rect x="14" y="75" width="52" height="4" rx="2" fill="#56655b"/>
+        <ellipse cx="18" cy="74" rx="4.5" ry="3" fill="${a.col}" stroke="${a.dark}" stroke-width="1"/><ellipse cx="62" cy="74" rx="4.5" ry="3" fill="${a.col}" stroke="${a.dark}" stroke-width="1"/>
       </g>
     </svg>
     <span class="agent__name">${a.name}</span><span class="agent__tag" hidden></span>
-  </div>`).join("") + `<svg width="0" height="0" style="position:absolute"><defs><radialGradient id="sheen" cx=".35" cy=".25" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient></defs></svg>`;
-  for (const a of CREW) { const el = $(`#ag-${a.id}`); el.addEventListener("mouseenter", () => el.classList.add("talk")); el.addEventListener("mouseleave", () => { if (!el.classList.contains("working")) el.classList.remove("talk"); }); }
+  </div>`).join("");
+  for (const a of CREW) { const el = $(`#ag-${a.id}`); el.addEventListener("mouseenter", () => { el.classList.add("talk"); $(".agent__bubble span", el).textContent = a.job; }); el.addEventListener("mouseleave", () => { if (!el.classList.contains("working")) el.classList.remove("talk"); }); }
 }
 const timers = {};
 function agentSay(id, text, { working = false, tag = null, hold = 5000 } = {}) {
   const el = $(`#ag-${id}`); if (!el) return;
   clearTimeout(timers[id]);
   el.classList.toggle("working", working); el.classList.add("talk");
-  $(".agent__bubble", el).textContent = text;
+  $(".agent__bubble span", el).textContent = text;
   const t = $(".agent__tag", el); t.hidden = !tag; t.textContent = tag || "";
   if (!working) timers[id] = setTimeout(() => el.classList.remove("talk"), hold);
 }
 addEventListener("pointermove", (e) => {
-  for (const a of CREW) { const el = $(`#ag-${a.id}`); if (!el) continue; const p = $(".agent__pupil", el);
+  for (const a of CREW) { const el = $(`#ag-${a.id}`); const p = el && $(".agent__pupil", el); if (!p) continue;
     if (el.classList.contains("working")) { p.style.transform = "translate(0px, 2.6px)"; continue; }
     const r = el.getBoundingClientRect(); const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.4); const m = Math.hypot(dx, dy) || 1;
-    p.style.transform = `translate(${(dx / m * 2.6).toFixed(2)}px, ${(dy / m * 2.6).toFixed(2)}px)`; }
+    p.style.transform = `translate(${(dx / m * 2.4).toFixed(2)}px, ${(dy / m * 2.4).toFixed(2)}px)`; }
 });
 
 // ---------- server calls ----------
@@ -123,19 +143,19 @@ async function agent(job, input, who, says) {
 // ---------- case model ----------
 function newCase(seed = {}) {
   const c = { id: `V-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}-${uid().slice(0, 4).toUpperCase()}`, created: Date.now(), area: areaKey(),
-    applicant: {}, consent: false, land: { district: worker?.district || "", taluk: worker?.taluk || "", hobli: worker?.hobli || "", village: worker?.village || "" },
+    problem: null, answers: {}, applicant: {}, consent: false, land: { district: worker?.district || "", taluk: worker?.taluk || "", hobli: worker?.hobli || "", village: worker?.village || "" },
     deceased: {}, will: {}, family: { members: [], asked: {} }, papers: {}, gov: {}, track: {}, ...seed };
   cases.unshift(c); saveCases(); return c;
 }
 const areaKey = () => worker ? `${worker.district}/${worker.taluk}/${worker.hobli || ""}`.toLowerCase() : "";
 function setPath(obj, path, v) { const ks = path.split("."); let o = obj; for (const k of ks.slice(0, -1)) o = o[k] ??= {}; o[ks.at(-1)] = v; }
 function getPath(obj, path) { return path.split(".").reduce((o, k) => o?.[k], obj); }
-function touch() { const c = C(); if (c) { c.updated = Date.now(); saveCases(); } }
+function touch(keepSign = false) { const c = C(); if (c) { c.updated = Date.now(); if (!keepSign && c.signoff) c.signoff = null; saveCases(); } }
 
 // A sample family to practise on (fictional names, test RTC).
-function exampleCase() {
+function sampleDied() {
   const s = uid, a = s(), b = s(), d = s(), p = s();
-  return newCase({ sample: true, applicant: { name: "Mahesh R.", phone: "90000 00000", relation: "son" }, consent: true,
+  return newCase({ sample: true, problem: "died", applicant: { name: "Mahesh R.", phone: "90000 00000", relation: "son" }, consent: true,
     land: { district: worker?.district || "Chitradurga", taluk: worker?.taluk || "Holalkere", hobli: worker?.hobli || "", village: "Basavapura", survey: "6",
       owners: [{ name: "RAMAPPA BIN KARIYAPPA", extent: "2.10.00", category: "Raitha" }, { name: "SIDDAPPA BIN HANUMAPPA", extent: "1.05.00", category: "Raitha" }],
       source: "test", ownerIndex: 0, ownerMatch: "yes", courtCase: "no", flags: {}, fetchedAt: new Date().toISOString() },
@@ -155,19 +175,31 @@ function exampleCase() {
     papers: { tree: "no" } });
 }
 
+const TEST_OWNERS = [{ name: "RAMAPPA BIN KARIYAPPA", extent: "2.10.00", category: "Raitha" }, { name: "SIDDAPPA BIN HANUMAPPA", extent: "1.05.00", category: "Raitha" }];
+const sampleLand = (extra) => ({ district: worker?.district || "Chitradurga", taluk: worker?.taluk || "Holalkere", hobli: worker?.hobli || "", village: "Basavapura", survey: "6",
+  owners: TEST_OWNERS, source: "test", flags: {}, courtCase: "no", fetchedAt: new Date().toISOString(), ...extra });
+const SAMPLES = {
+  died: { en: "Father died, no will", kn: "ತಂದೆ ತೀರಿಕೊಂಡರು, ಉಯಿಲು ಇಲ್ಲ", make: sampleDied },
+  sold: { en: "Bought land on stamp paper only", kn: "ಕರಾರು ಮೇಲೆ ಖರೀದಿ", make: () => newCase({ sample: true, problem: "sold", consent: true,
+    applicant: { name: "Manjunath K.", phone: "90000 00001", relation: "buyer" }, land: sampleLand({ ownerIndex: 1, ownerAlive: "yes" }),
+    answers: { deed: "agreement" } }) },
+  partition: { en: "Two brothers want to divide", kn: "ಇಬ್ಬರು ಸಹೋದರರ ಹಂಚಿಕೆ", make: () => newCase({ sample: true, problem: "partition", consent: true,
+    applicant: { name: "Suresh R.", phone: "90000 00002", relation: "owner" }, land: sampleLand({ owners: [{ name: "MAHESH BIN RAMAPPA", extent: "1.05.00" }, { name: "SURESH BIN RAMAPPA", extent: "1.05.00" }], ownerIndex: 1, ownerAlive: "yes" }),
+    answers: { allAlive: "yes", agree: "yes", how: "deed", sketch: "applied" } }) },
+};
+
 // ---------- views ----------
-const STEPS = [
-  { k: "start", en: "Family", kn: "ಸಂಪರ್ಕ", icon: "start" },
-  { k: "land", en: "Land", kn: "ಜಮೀನು", icon: "land" },
-  { k: "death", en: "Who died", kn: "ಮೃತರು", icon: "death" },
-  { k: "will", en: "Will", kn: "ಉಯಿಲು", icon: "will" },
-  { k: "family", en: "Family tree", kn: "ವಂಶವೃಕ್ಷ", icon: "family" },
-  { k: "papers", en: "Heirs agree", kn: "ಒಪ್ಪಿಗೆ", icon: "papers" },
-  { k: "result", en: "Result", kn: "ಫಲಿತಾಂಶ", icon: "result" },
-];
+const STEP = {
+  start: { en: "Problem", kn: "ಸಮಸ್ಯೆ" }, land: { en: "Land", kn: "ಜಮೀನು" }, details: { en: "Details", kn: "ವಿವರ" },
+  death: { en: "Who died", kn: "ಮೃತರು" }, will: { en: "Will", kn: "ಉಯಿಲು" }, family: { en: "Family", kn: "ಕುಟುಂಬ" },
+  papers: { en: "Heirs agree", kn: "ಒಪ್ಪಿಗೆ" }, result: { en: "Result", kn: "ಫಲಿತಾಂಶ" },
+};
+const stepsFor = (c) => !c.problem ? ["start"] : c.problem === "died" ? ["start", "land", "death", "will", "family", "papers", "result"] : ["start", "land", "details", "result"];
+const nextOf = (c, k, d = 1) => { const s = stepsFor(c); return s[s.indexOf(k) + d] || null; };
 const pick = (path, opts, cls = "") => { const v = getPath(C(), path); return `<div class="pick ${cls}">${opts.map(([val, en, kn]) => `<button type="button" class="${String(v) === String(val) ? "on" : ""}" data-pick="${path}" data-v="${esc(val)}">${en}${kn ? `<span class="kn">${kn}</span>` : ""}</button>`).join("")}</div>`; };
 const field = (path, label, { type = "text", ph = "", r = false } = {}) => `<label><span class="fl">${label}</span><input type="${type}" data-f="${path}" ${r ? "data-r" : ""} value="${esc(getPath(C(), path) ?? "")}" placeholder="${esc(ph)}"></label>`;
 const govCard = (key, ask, path, ph = "") => { const g = GOV[key]; return `<div class="gov"><div class="gov__ic">${g.ab}</div><div class="gov__t"><b>${g.name} <span class="kn" style="display:inline">${g.kn}</span></b>${ask}${path ? `<input type="text" data-f="${path}" value="${esc(getPath(C(), path) ?? "")}" placeholder="${esc(ph)}">` : ""}</div><a class="btn btn--v btn--sm" href="${g.url}" target="_blank" rel="noopener">${ic("out", 16)} Open</a></div>`; };
+const navC = (c, k, nextLabel) => nav(nextOf(c, k, -1), nextOf(c, k), nextOf(c, k) === "result" ? "See result" : nextLabel);
 const nav = (prev, next, nextLabel = "Next") => `<div class="nav">${prev ? `<button class="btn" data-go="${prev}">Back</button>` : "<span></span>"}${next ? `<button class="btn btn--go" data-go="${next}">${nextLabel}</button>` : ""}</div>`;
 const note = (kind, title, body = "") => `<div class="note note--${kind}"><b>${title}</b>${body ? `<div>${body}</div>` : ""}</div>`;
 const relName = (m) => m.name || REL[m.rel]?.en || "—";
@@ -182,46 +214,62 @@ function render() {
 function home() {
   const mine = cases.filter((c) => c.area === areaKey());
   $("#view").innerHTML = `
-  <div class="hero">
-    <div><h1>Who walked in today?</h1><p class="lead">ಇಂದು ಯಾವ ಕುಟುಂಬ ಬಂದಿದೆ?</p></div>
-    <div class="row" style="flex:0 0 auto;gap:10px"><button class="big big--ghost" data-act="example">Practise with a sample</button><button class="big" data-act="new">${ic("plus")} New family</button></div>
-  </div>
-  ${mine.length ? `<div class="cases">${mine.map((c) => { const v = verdict(c); return `<button class="ccard" data-open="${c.id}">
-      <span class="row" style="gap:8px;align-items:center;flex:none"><span class="dot lv-${v.level}"></span><span class="tiny muted">${c.id}${c.sample ? " · sample" : ""}</span></span>
-      <b>${esc(c.deceased.name || c.applicant.name || "New family")}</b>
-      <span class="muted tiny">${esc([c.land.village, c.land.survey && `Sy. ${c.land.survey}`].filter(Boolean).join(" · ") || "Land not added")}</span>
-      <span class="tiny">${esc(v.headline)}</span></button>`; }).join("")}</div>`
-    : `<div class="empty">No families yet in ${esc(worker.taluk)}. Start with <b>New family</b>.</div>`}
-  <div class="sect"><h2>Government portals</h2><span class="muted tiny">Green ones Vamsha reads for you.</span></div>
-  <div class="portals">${Object.values(GOV).map((g) => `<a class="portal ${g.live ? "portal--live" : ""}" href="${g.url}" target="_blank" rel="noopener"><span class="portal__ic">${g.ab}</span><span><b>${g.name}</b><span>${g.does}</span></span></a>`).join("")}</div>`;
+  <section class="hero">
+    <h1>Land that won't move to the right name.</h1>
+    <p class="lead">Start with what the family says. Vamsha checks it, step by step.<span class="kn">ಕುಟುಂಬ ಹೇಳಿದ್ದರಿಂದ ಆರಂಭಿಸಿ. ವಂಶ ಹಂತ ಹಂತವಾಗಿ ಪರಿಶೀಲಿಸುತ್ತದೆ.</span></p>
+    <div class="hero__go"><button class="big" data-act="new">${ic("plus")} New case</button>
+      <div class="samples"><span class="tiny muted">Practise:</span>${Object.entries(SAMPLES).map(([k, x]) => `<button class="chip" data-sample="${k}">${x.en}</button>`).join("")}</div></div>
+  </section>
+  <section class="block">
+    <div class="sect"><h2>Cases in ${esc(worker.taluk)}</h2><span class="tiny muted">${mine.length || "None yet"}</span></div>
+    ${mine.length ? `<div class="cases">${mine.map((c) => { const v = verdict(c); const P = PROBLEMS[c.problem]; return `<button class="crow" data-open="${c.id}">
+      <span class="crow__ic">${ic(P?.icon || "details", 20)}</span>
+      <span class="crow__t"><b>${esc(c.applicant.name || c.deceased.name || "New case")}</b><span class="tiny muted">${esc(P?.en || "Problem not picked")} · ${esc([c.land.village, c.land.survey && `Sy. ${c.land.survey}`].filter(Boolean).join(" · ") || "land not added")}</span></span>
+      <span class="pill lv-${v.level}">${esc(v.headline)}</span>
+      <span class="tiny muted crow__id">${c.id}${c.sample ? " · sample" : ""}</span></button>`; }).join("")}</div>`
+    : `<div class="empty">No cases yet. Press <b>New case</b> when a family walks in.</div>`}
+  </section>
+  <section class="block">
+    <div class="sect"><h2>Government portals</h2><span class="tiny muted">Green: Vamsha reads these for you.</span></div>
+    <div class="portals">${Object.values(GOV).map((g) => `<a class="portal ${g.live ? "portal--live" : ""}" href="${g.url}" target="_blank" rel="noopener"><span class="portal__ic">${g.ab}</span><span><b>${g.name}</b><span>${g.does}</span></span></a>`).join("")}</div>
+  </section>`;
 }
 
 function caseView() {
-  const c = C(); const v = verdict(c);
+  const c = C(); const v = verdict(c); const S = stepsFor(c);
+  if (!S.includes(step)) step = "start";
   const state = (k) => { const its = v.items.filter((x) => x.where === k); if (its.some((x) => x.level === "red" || x.level === "stop")) return "bad"; if (its.length) return "warn"; return "done"; };
-  const i = STEPS.findIndex((s) => s.k === step);
+  const P = PROBLEMS[c.problem];
   $("#view").innerHTML = `
-  <div class="casehead"><button class="back" data-act="home">← My cases</button><span class="tiny muted">${c.id}${c.sample ? " · sample family" : ""}</span></div>
-  <div class="case">
-    <nav class="steps" aria-label="Steps">${STEPS.map((s, n) => `<button class="step ${s.k === step ? "on" : ""} ${s.k !== step && s.k !== "result" && n < STEPS.length ? (c.seen?.[s.k] ? state(s.k) : "") : ""}" data-go="${s.k}"><span class="step__n">${n + 1}</span><span>${s.en}<span class="kn">${s.kn}</span></span></button>`).join("")}</nav>
-    <section id="stepBody">${VIEWS[step](c, v, i)}</section>
-  </div>`;
+  <div class="casehead"><button class="back" data-act="home">← Cases</button>
+    <span class="casehead__t">${P ? `${ic(P.icon, 16)} ${esc(P.en)}` : "New case"}</span><span class="tiny muted">${c.id}${c.sample ? " · sample" : ""}</span></div>
+  <nav class="steps" aria-label="Steps" style="--n:${S.length}">${S.map((k, n) => { const st = k === step ? "on" : k !== "result" && c.seen?.[k] ? state(k) : "";
+    return `<button class="step ${st}" data-go="${k}" ${S.length === 1 ? "disabled" : ""}><span class="step__n">${st === "done" ? ic("ok", 14) : st === "bad" ? "!" : n + 1}</span><span class="step__l">${STEP[k].en}<span class="kn">${STEP[k].kn}</span></span></button>`; }).join("")}</nav>
+  <section id="stepBody" class="stepbody">${VIEWS[step](c, v)}</section>`;
   c.seen = { ...(c.seen || {}), [step]: true }; saveCases();
   if (step === "result") autoPlan(c, v);
 }
 
 const VIEWS = {
   start: (c) => `<div class="card">
-    <h1>Who came in?</h1><p class="lead">The person asking for help. ಸಹಾಯ ಕೇಳುತ್ತಿರುವವರು.</p>
-    <div class="row">${field("applicant.name", "Name · ಹೆಸರು", { ph: "e.g. Mahesh R." })}${field("applicant.phone", "Phone · ಫೋನ್", { type: "tel", ph: "10 digits" })}</div>
-    <div class="q"><span class="ql">They are the dead person's…</span>${pick("applicant.relation", [["son", "Son", "ಮಗ"], ["daughter", "Daughter", "ಮಗಳು"], ["spouse", "Wife / Husband", "ಹೆಂಡತಿ / ಗಂಡ"], ["other", "Other", "ಇತರೆ"]])}</div>
-    <div class="q"><label class="ask"><input type="checkbox" data-check="consent" ${c.consent ? "checked" : ""}><span>I read this to them and they agree: <i>“Your papers are used only for this case, seen by the café and the government office, and deleted after 90 days.”</i><span class="kn">ನಿಮ್ಮ ದಾಖಲೆಗಳು ಈ ಪ್ರಕರಣಕ್ಕೆ ಮಾತ್ರ; 90 ದಿನಗಳ ನಂತರ ಅಳಿಸಲಾಗುತ್ತದೆ.</span></span></label></div>
-    ${nav(null, "land")}</div>`,
+    <h1>What brought them in?</h1><p class="lead">Pick what the family says. ಕುಟುಂಬದ ಸಮಸ್ಯೆ ಏನು?</p>
+    <div class="tiles">${Object.entries(PROBLEMS).map(([k, x]) => `<button class="tile ${c.problem === k ? "on" : ""}" data-problem="${k}"><span class="tile__ic">${ic(x.icon, 24)}</span><span class="tile__t"><b>${x.en}</b><span class="kn">${x.kn}</span></span>${c.problem === k ? `<span class="tile__ok">${ic("ok", 16)}</span>` : ""}</button>`).join("")}</div>
+    ${c.problem ? `<div class="sub">
+      <h3>Who is asking?</h3>
+      <div class="row">${field("applicant.name", "Name · ಹೆಸರು", { ph: "e.g. Mahesh R." })}${field("applicant.phone", "Phone · ಫೋನ್", { type: "tel", ph: "10 digits" })}</div>
+      <div class="q"><span class="ql">They are…</span>${pick("applicant.relation", c.problem === "died" ? [["son", "Son", "ಮಗ"], ["daughter", "Daughter", "ಮಗಳು"], ["spouse", "Wife / Husband", "ಪತ್ನಿ / ಪತಿ"], ["other", "Other heir", "ಇತರೆ"]]
+        : [["owner", "Owner", "ಮಾಲೀಕರು"], ["buyer", "Buyer", "ಖರೀದಿದಾರರು"], ["family", "Family of owner", "ಮಾಲೀಕರ ಕುಟುಂಬ"], ["other", "Other", "ಇತರೆ"]])}</div>
+      <label class="ask"><input type="checkbox" data-check="consent" ${c.consent ? "checked" : ""}><span>I read this to them and they agree: <i>“Your papers are used only for this case, seen by the café and the government office, and deleted after 90 days.”</i><span class="kn">ನಿಮ್ಮ ದಾಖಲೆಗಳು ಈ ಪ್ರಕರಣಕ್ಕೆ ಮಾತ್ರ; 90 ದಿನಗಳ ನಂತರ ಅಳಿಸಲಾಗುತ್ತದೆ.</span></span></label>
+    </div>` : ""}
+    ${c.problem ? navC(c, "start") : ""}</div>`,
 
   land: (c) => { const L = c.land;
-    const owners = L.owners?.length ? `<div class="q"><span class="ql">Which owner died? <span class="kn" style="display:inline">ಯಾರು ತೀರಿಕೊಂಡರು?</span></span>
+    const died = c.problem === "died";
+    const owners = L.owners?.length ? `<div class="q"><span class="ql">${died ? `Which owner died? <span class="kn" style="display:inline">ಯಾರು ತೀರಿಕೊಂಡರು?</span>` : `Which owner is this about? <span class="kn" style="display:inline">ಯಾವ ಮಾಲೀಕರ ಬಗ್ಗೆ?</span>`}</span>
       <div class="owners">${L.owners.map((o, n) => `<button class="owner ${L.ownerMatch === "yes" && L.ownerIndex === n ? "on" : ""}" data-owner="${n}"><span><b>${esc(o.name)}</b><span class="kn">${esc([o.extent && `${o.extent} acres`, o.category].filter(Boolean).join(" · "))}</span></span>${L.ownerMatch === "yes" && L.ownerIndex === n ? ic("ok") : ""}</button>`).join("")}</div>
-      ${pick("land.ownerMatch", [["ancestor", "Grandparent is on it", "ಅಜ್ಜ/ಅಜ್ಜಿ ಹೆಸರು"], ["other", "None of them", "ಯಾರೂ ಅಲ್ಲ"]], "pick--sm")}
+      ${died ? pick("land.ownerMatch", [["ancestor", "Grandparent is on it", "ಅಜ್ಜ/ಅಜ್ಜಿ ಹೆಸರು"], ["other", "None of them", "ಯಾರೂ ಅಲ್ಲ"]], "pick--sm") : ""}
+      ${!died && L.ownerIndex != null ? `<div class="q"><span class="ql">Is ${esc(L.owners[L.ownerIndex].name)} alive today? <span class="kn" style="display:inline">ಇಂದು ಬದುಕಿದ್ದಾರೆಯೇ?</span></span>${pick("land.ownerAlive", [["yes", "Alive", "ಬದುಕಿದ್ದಾರೆ"], ["no", "Has died", "ತೀರಿಕೊಂಡಿದ್ದಾರೆ"], ["unsure", "Not sure", "ಗೊತ್ತಿಲ್ಲ"]])}
+        ${L.ownerAlive === "no" ? note("warn", "Then this is an inheritance case first", `<button class="btn btn--sm" data-act="toDied" style="margin-top:8px">Switch to “Owner died”</button>`) : L.ownerAlive === "unsure" ? note("warn", "Find out before going on", "Never assume. Ask the family or the Village Accountant.") : ""}</div>` : ""}
       <p class="stamp">${L.source === "live" ? `Official copy · Bhoomi · fetched ${new Date(L.fetchedAt).toLocaleString()} · ${esc(L.sha?.slice(0, 12) || "")}` : L.source === "test" ? "Test RTC · sample data, not a real record" : "Typed from the family's copy · not official"}</p>
       ${L.flags?.courtStay ? note("bad", "RTC shows a court stay") : ""}${L.flags?.ongoingMutation ? note("warn", "A mutation is already pending on this land") : ""}${L.flags?.govRestriction ? note("warn", "RTC shows a government restriction") : ""}
       </div>
@@ -237,7 +285,17 @@ const VIEWS = {
     ${L.choices?.length ? `<div class="choices">${L.choices.map((ch) => `<button data-choice="${esc(ch)}">${esc(ch)}</button>`).join("")}</div>` : ""}
     <p class="tiny muted" style="margin-top:12px">Portal not answering? <button class="link" data-act="typeOwner">Type the owner from their copy</button> · <button class="link" data-act="testRtc">Use a test RTC</button></p>
     ${owners}
-    ${nav("start", "death")}</div>`; },
+    ${navC(c, "land")}</div>`; },
+
+  details: (c, v) => { const a = c.answers || {}; const qs = visibleQs(c.problem, a); const mine = v.items.filter((x) => x.where === "details");
+    const H = { sold: "About the sale", gift: "About the gift", partition: "About the division", correction: "What is wrong", stuck: "About the application", check: "Before selling or a loan", dispute: "About the claim" };
+    return `<div class="card">
+    <h1>${H[c.problem] || "Details"}</h1><p class="lead">A few questions. Pick what their papers show, not what they hope.<span class="kn">ದಾಖಲೆಯಲ್ಲಿ ಇರುವುದನ್ನು ಮಾತ್ರ ಆರಿಸಿ.</span></p>
+    ${qs.map((q) => { const id = `answers.${q.k}`;
+      if (q.input) return `<div class="q">${q.portal ? govCard(q.portal, q.input, id, q.input) : field(id, q.input)}</div>`;
+      return `<div class="q"><span class="ql">${q.q} <span class="kn" style="display:inline">${q.kn || ""}</span></span>${pick(id, q.opts)}${q.portal ? govCard(q.portal, GOV[q.portal].does, null) : ""}</div>`; }).join("")}
+    ${mine.length ? `<div class="found">${mine.map((x) => note(x.level === "amber" ? "warn" : "bad", esc(x.title), esc(x.todo))).join("")}</div>` : note("ok", "Nothing found here so far.")}
+    ${navC(c, "details")}</div>`; },
 
   death: (c) => { const d = c.deceased; return `<div class="card">
     <h1>Who died?</h1><p class="lead">ತೀರಿಕೊಂಡವರ ವಿವರ.</p>
@@ -248,7 +306,7 @@ const VIEWS = {
     <div class="q"><span class="ql">Death certificate <span class="kn" style="display:inline">ಮರಣ ಪ್ರಮಾಣಪತ್ರ</span></span>${pick("deceased.deathCert", [["yes", "They have it", "ಇದೆ"], ["lost", "Lost", "ಕಳೆದುಹೋಗಿದೆ"], ["no", "Never registered", "ನೋಂದಾಯಿಸಿಲ್ಲ"]])}
       ${d.deathCert === "no" ? note("warn", "Register the death late at the taluk office", "Hospital papers or a panchayat letter as proof.") : ""}
       ${govCard("sevasindhu", d.deathCert === "lost" ? "Download it again with the family's phone OTP." : "Check or download it with the family's phone OTP. Write the certificate number.", "gov.deathCertNo", "Certificate / registration no.")}</div>
-    ${nav("land", "will")}</div>`; },
+    ${navC(c, "death")}</div>`; },
 
   will: (c) => { const w = c.will; return `<div class="card">
     <h1>Did they leave a will?</h1><p class="lead">ಉಯಿಲು ಬರೆದಿದ್ದಾರೆಯೇ?</p>
@@ -262,7 +320,7 @@ const VIEWS = {
       <div class="q"><span class="ql">What the will gives, exactly as written</span>
         <div class="people">${(w.beneficiaries || []).map((b, n) => `<div class="person" style="grid-template-columns:1fr 1.4fr 36px"><input type="text" data-wb="${n}" data-k="name" value="${esc(b.name)}" placeholder="Name"><input type="text" data-wb="${n}" data-k="gets" value="${esc(b.gets)}" placeholder="What it gives (copy the words)"><button class="x" data-act="delWb" data-n="${n}" aria-label="Remove">×</button></div>`).join("")}</div>
         <button class="btn btn--sm" style="margin-top:10px" data-act="addWb">${ic("plus", 16)} Add person</button></div>` : ""}
-    ${nav("death", "family")}</div>`; },
+    ${navC(c, "will")}</div>`; },
 
   family: (c) => { const f = c.family, d = c.deceased; const ms = f.members;
     const dead = ms.filter((m) => (m.rel === "son" || m.rel === "daughter") && m.alive === false);
@@ -289,7 +347,7 @@ const VIEWS = {
       ${[["daughters", "All daughters, even married ones", "ಮದುವೆಯಾದ ಹೆಣ್ಣುಮಕ್ಕಳೂ ಸೇರಿ"], ["mother", "Is the dead person's mother alive?", "ತಾಯಿ ಬದುಕಿದ್ದಾರೆಯೇ?"], ["predeceased", "Any child who died earlier, and their family", "ಮೊದಲೇ ತೀರಿಕೊಂಡ ಮಕ್ಕಳು"]].map(([k, en, kn]) => `<label class="ask"><input type="checkbox" data-check="family.asked.${k}" ${f.asked?.[k] ? "checked" : ""}><span>${en}<span class="kn">${kn}</span></span></label>`).join("")}</div></div>
     ${d.sex === "male" && c.will.has !== "yes" ? `<div class="q"><span class="ql">The land was…</span>${pick("family.landType", [["self", "Bought by him", "ಸ್ವಂತ ಖರೀದಿ"], ["ancestral", "From his family", "ಪಿತ್ರಾರ್ಜಿತ"], ["unknown", "Not sure", "ಗೊತ್ತಿಲ್ಲ"]])}</div>` : ""}
     ${treeAndPlot(c)}
-    ${nav("will", "papers")}</div>`; },
+    ${navC(c, "family")}</div>`; },
 
   papers: (c) => { const p = c.papers; const heirs = heirsOf(c); const sh = shareMap(c);
     return `<div class="card">
@@ -310,27 +368,32 @@ const VIEWS = {
       ${p.tree === "have" ? `<div class="q"><span class="ql">Is everyone from the family list on it?</span>${pick("papers.treeMatches", [["yes", "Yes, everyone", "ಹೌದು"], ["no", "Someone is missing", "ಯಾರೋ ಇಲ್ಲ"]])}</div>` : ""}
       ${p.tree !== "have" ? `<div class="docs"><button class="btn btn--sm" data-doc="statement">${ic("print", 16)} Print family statement</button></div><p class="tiny muted">Notarise on Rs 100 stamp paper with 2 witnesses, then apply.</p>` : ""}
       ${govCard("nadakacheri", p.tree === "have" ? "Write the certificate number." : "Apply for “Attestation of Family Tree” with the applicant's Aadhaar e-KYC.", p.tree === "have" ? "gov.treeNo" : "gov.treeApp", p.tree === "have" ? "Certificate no." : "Application no.")}</div>
-    ${nav("family", "result", "See result")}</div>`; },
+    ${navC(c, "papers")}</div>`; },
 
-  result: (c, v) => { const lv = v.level; const t = c.track || {};
-    return `<div class="card" style="padding:0;overflow:hidden;background:none;border:0">
-      <div class="verdict lv-${lv}"><div class="verdict__ic">${ic(lv === "ok" ? "ok" : lv === "amber" ? "warn" : "stop", 34)}</div><div><h2>${esc(v.headline)}</h2><span class="kn">${esc(v.kn)}</span></div></div></div>
-    ${v.items.length ? `<div class="card"><h3>To do</h3><div class="todo">${v.items.map((x) => `<button data-go="${x.where}"><span class="dot lv-${x.level}"></span><span><b>${esc(x.title)}</b><small>${esc(x.todo)}</small></span></button>`).join("")}</div></div>` : ""}
-    <div class="card"><h3>Next steps</h3><div id="planOut">${c.plan ? planHtml(c.plan) : `<p class="muted tiny">Thinking…</p>`}</div>
+  result: (c, v) => { const lv = v.level; const t = c.track || {}; const died = c.problem === "died";
+    const so = c.signoff; const now = Date.now(); const stale = so && now > so.expires; const needs2 = lv === "red" || lv === "stop";
+    const ist = (ms) => new Date(ms).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " IST";
+    const docs = died ? [["statement", "Family statement"], ["form1", "Form-1 for the Village Accountant"], ["bring", "What to bring"]] : [["bring", "What to bring"], ["summary", "Case summary for the office"]];
+    return `<div class="verdict lv-${lv}"><div class="verdict__ic">${ic(lv === "ok" ? "ok" : lv === "amber" ? "warn" : "stop", 30)}</div><div><h2>${esc(v.headline || "Checked")}</h2><span class="kn">${esc(v.kn)}</span></div></div>
+    ${v.items.length ? `<div class="card"><h3>To do</h3><div class="todo">${v.items.map((x) => `<button data-go="${x.where || "start"}"><span class="dot lv-${x.level}"></span><span><b>${esc(x.title)}</b><small>${esc(x.todo)}</small></span><span class="todo__go">${STEP[x.where]?.en || ""} →</span></button>`).join("")}</div></div>` : ""}
+    <div class="card sign ${so ? stale ? "sign--stale" : "sign--on" : ""}"><h3>Checked by a person</h3>
+      ${so ? `<p><b>${esc(so.by)}</b>${so.second ? ` and <b>${esc(so.second)}</b>` : ""} · true as of ${ist(so.at)}</p>
+        <p class="tiny ${stale ? "" : "muted"}">${stale ? "Stale: more than 72 hours old. Fetch the RTC again and check again." : `Expires ${ist(so.expires)}. Any change clears it.`}</p>
+        <button class="btn btn--sm" data-act="unsign">Clear</button>`
+      : `<p class="tiny muted">Vamsha decides nothing. You read every line above, then sign.${needs2 ? " Red result: a second person checks too." : ""}</p>
+        <div class="row" style="align-items:end">${needs2 ? `<label><span class="fl">Second person</span><input type="text" id="second" placeholder="Name of the second checker"></label>` : ""}<div style="flex:0 0 auto"><button class="btn btn--go" data-act="sign">${ic("ok", 18)} I checked this · ${esc(worker.name)}</button></div></div>`}</div>
+    <div class="card"><h3>Next steps</h3><div id="planOut">${c.plan ? planHtml(c.plan) : `<p class="muted tiny">The route planner is thinking…</p>`}</div>
       <div class="docs"><button class="btn btn--sm" data-act="explain">Note for the family (ಕನ್ನಡ + English)</button></div><div id="explainOut">${c.explain ? `<div class="agentout">${esc(c.explain.kn)}<br><br>${esc(c.explain.en)}<div class="src">${esc(c.explain.src)}</div></div>` : ""}</div></div>
-    <div class="card"><h3>Papers to print</h3><div class="docs">
-      <button class="btn" data-doc="statement">${ic("print", 18)} Family statement</button>
-      <button class="btn ${lv === "ok" ? "btn--go" : ""}" data-doc="form1">${ic("print", 18)} Form-1 for the Village Accountant</button>
-      <button class="btn" data-doc="bring">${ic("print", 18)} What to bring</button></div>
-      ${lv !== "ok" ? `<p class="tiny muted">Form-1 prints as a draft until the result is ready.</p>` : ""}
-      ${lv === "red" ? govCard("kslsa", "Free lawyer for the dispute, from the District Legal Services Authority.", null) : ""}</div>
-    <div class="card"><h3>After filing</h3><p class="tiny muted">Tick each stage as it happens.</p>
-      <div class="row" style="margin:10px 0">${field("track.ack", "Acknowledgement no. from the VA", { ph: "after filing Form-1" })}</div>
+    <div class="card"><h3>Papers to print</h3><div class="docs">${docs.map(([k, l]) => `<button class="btn ${k === "form1" && lv === "ok" && so && !stale ? "btn--go" : ""}" data-doc="${k}">${ic("print", 18)} ${l}</button>`).join("")}</div>
+      ${died && !(lv === "ok" && so && !stale) ? `<p class="tiny muted">Form-1 prints as a draft until the result is green and signed.</p>` : ""}
+      ${lv === "red" || c.problem === "dispute" ? govCard("kslsa", "Free lawyer, from the District Legal Services Authority.", null) : ""}</div>
+    ${died || c.problem === "sold" || c.problem === "gift" ? `<div class="card"><h3>After filing</h3><p class="tiny muted">Tick each stage as it happens.</p>
+      <div class="row" style="margin:10px 0">${field("track.ack", "Acknowledgement / MR no.", { ph: "after filing" })}</div>
       <div class="track">${TRACK.map((s) => `<label class="tstep ${t[s.key] ? "done" : ""}"><input type="checkbox" data-check="track.${s.key}" ${t[s.key] ? "checked" : ""}><div><b>${s.en}</b><span class="kn">${s.kn}</span><small>${s.hint}</small></div></label>`).join("")}</div>
-      <div class="row" style="margin-top:12px;gap:8px">${govCard("echawadi", "See the mutation status for the village.", null)}</div>
+      <div style="margin-top:12px">${govCard("echawadi", "See the mutation status for the village.", null)}</div>
       <button class="btn btn--sm" style="margin-top:12px" data-act="objection">Someone filed an objection</button>
-      ${t.objection ? note("bad", "Objection filed: this is now a dispute", "It goes to the Assistant Commissioner (KLR s.136). Help them with free legal aid.") : ""}</div>
-    ${nav("papers", null)}`; },
+      ${t.objection ? note("bad", "Objection filed: this is now a dispute", "It goes to the Assistant Commissioner (KLR s.136). Help them with free legal aid.") : ""}</div>` : ""}
+    ${navC(c, "result")}`; },
 };
 
 const pickM = (m, k, opts) => `<div class="pick pick--sm">${opts.map(([val, en]) => `<button type="button" class="${(m[k] || "pending") === val ? "on" : ""}" data-mp="${m.id}" data-k="${k}" data-v="${val}">${en}</button>`).join("")}</div>`;
@@ -367,7 +430,7 @@ function treeAndPlot(c) {
 function printDoc(kind) {
   const c = C(); const d = c.deceased, L = c.land; const heirs = heirsOf(c); const v = verdict(c); const sh = shareMap(c);
   const owner = L.owners?.[L.ownerIndex ?? 0]?.name || d.name || "________";
-  const draft = kind === "form1" && v.level !== "ok";
+  const draft = kind === "form1" && (v.level !== "ok" || !c.signoff || Date.now() > c.signoff.expires);
   const place = [L.village, L.hobli, L.taluk, L.district].filter(Boolean).join(", ");
   const tbl = (rows, cols) => `<table><tr>${cols.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.join("")}</table>`;
   const famRows = c.family.members.map((m) => `<tr><td>${esc(relName(m))}</td><td>${esc(REL[m.rel]?.en.split(" (")[0])}</td><td>${esc(m.age || "")}</td><td>${m.alive === false ? "Died" : "Alive"}</td><td>${m.idLast4 ? `XXXX XXXX ${esc(m.idLast4)}` : ""}</td></tr>`);
@@ -384,8 +447,13 @@ function printDoc(kind) {
       ${tbl(heirs.map((m) => `<tr><td>${esc(relName(m))}</td><td>${esc(REL[m.rel]?.en.split(" (")[0])}</td><td>${esc(m.age || "")}</td><td>${m.idLast4 ? `XXXX ${esc(m.idLast4)}` : ""}</td></tr>`), ["Heir", "Relation", "Age", "Aadhaar (last 4)"])}
       <p><b>Enclosed:</b> death certificate${c.gov.deathCertNo ? ` (${esc(c.gov.deathCertNo)})` : ""}; family tree certificate${c.gov.treeNo ? ` (${esc(c.gov.treeNo)})` : ""}; RTC copy; ID of each heir${c.will.has === "yes" ? "; copy of the will" : ""}.</p>
       <div class="sigs">${sign}</div>`,
+    summary: `<h1>Case summary</h1><p class="kn">ಪ್ರಕರಣದ ಸಾರಾಂಶ</p>
+      <p><b>Problem:</b> ${esc(PROBLEMS[c.problem]?.en || "")}<br><b>Land:</b> survey no. ${esc(L.survey || "____")}, ${esc(place)}<br><b>Owner on RTC:</b> ${esc(owner)}${L.ownerAlive ? ` (${L.ownerAlive === "yes" ? "alive" : L.ownerAlive === "no" ? "died" : "not known"})` : ""}<br><b>Asked by:</b> ${esc(c.applicant.name || "")} (${esc(c.applicant.relation || "")})</p>
+      ${tbl(visibleQs(c.problem, c.answers || {}).map((q) => `<tr><td>${esc(q.q || q.input)}</td><td>${esc((q.opts?.find((o) => o[0] === c.answers?.[q.k]) || [])[1] || c.answers?.[q.k] || "not answered")}</td></tr>`), ["Question", "Answer"])}
+      <p><b>Result:</b> ${esc(v.headline)}</p><ol>${v.items.map((x) => `<li><b>${esc(x.title)}</b> ${esc(x.todo)}</li>`).join("")}</ol>
+      ${c.signoff ? `<p>Checked by ${esc(c.signoff.by)}${c.signoff.second ? ` and ${esc(c.signoff.second)}` : ""}, true as of ${new Date(c.signoff.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Vamsha decides nothing; the office decides.</p>` : "<p>Not signed by a person yet.</p>"}`,
     bring: `<h1>What to bring</h1><p class="kn">ಏನು ತರಬೇಕು</p><ol>${v.items.map((x) => `<li><b>${esc(x.title)}</b><br>${esc(x.todo)}</li>`).join("") || "<li>Nothing more. File Form-1 at the Village Accountant.</li>"}</ol>
-      <p>Always: Aadhaar card of every heir, death certificate, family tree certificate, RTC of survey no. ${esc(L.survey || "")}.</p>`,
+      <p>Always: ${c.problem === "died" ? "Aadhaar card of every heir, death certificate, family tree certificate" : "Aadhaar card of the applicant, the deed or order, an EC from Kaveri"}, RTC of survey no. ${esc(L.survey || "")}.</p>`,
   };
   const w = open("", "_blank"); if (!w) return toast("Allow pop-ups to print.");
   w.document.write(`<!doctype html><title>${kind} · ${c.id}</title><style>body{font:15px/1.5 "Anek Kannada",system-ui;max-width:760px;margin:30px auto;padding:0 20px;color:#1c2b22}h1{font-size:22px;margin:0}.kn{color:#666;margin-top:2px}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid #999;padding:6px 8px;text-align:left}.sigs{display:flex;flex-wrap:wrap;gap:18px;margin-top:28px}.sig{width:200px;border-top:1px solid #333;padding-top:4px;font-size:14px}.sig span{color:#777;font-size:12px}.draft{border:2px solid #b8893a;color:#8a6420;padding:8px 12px;margin-bottom:16px;font-weight:600}.foot{margin-top:30px;font-size:12px;color:#777}</style>
@@ -481,15 +549,18 @@ function profileModal(first = false) {
 
 // ---------- events ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice]"); if (!t) return;
+  const t = e.target.closest("[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice],[data-problem],[data-sample]"); if (!t) return;
   const c = C(); const a = t.dataset;
   if (a.go) { step = a.go; render(); scrollTo({ top: 0, behavior: "smooth" }); return; }
-  if (a.open) { cur = a.open; step = "start"; return render(); }
+  if (a.open) { cur = a.open; const oc = C(); step = oc.signoff ? "result" : "start"; return render(); }
+  if (a.sample) { cur = SAMPLES[a.sample].make().id; step = "result"; agentSay("daari", "Sample loaded. Walk back through each step."); return render(); }
+  if (a.problem) { if (c.problem && c.problem !== a.problem) c.answers = {}; c.problem = a.problem; touch(); render(); agentSay(a.problem === "died" ? "kivi" : "daari", a.problem === "died" ? "We'll list the family together." : "I'll ask only what this needs.", { hold: 3500 }); return; }
   if (a.pick) { let v = a.v; setPath(c, a.pick, v);
     if (a.pick === "deceased.religion") c.deceased.law = ["Hindu", "Jain", "Sikh", "Buddhist"].includes(v) ? "hindu" : "other";
     if (a.pick === "land.ownerMatch") c.land.ownerIndex = null;
+    if (a.pick.startsWith("answers.")) agentSay("skeptic", "Noted. I will check it against the official copy.", { hold: 2500 });
     touch(); return render(); }
-  if (a.owner != null) { c.land.ownerIndex = +a.owner; c.land.ownerMatch = "yes"; if (!c.deceased.name) c.deceased.name = c.land.owners[+a.owner].name; touch(); return render(); }
+  if (a.owner != null) { c.land.ownerIndex = +a.owner; c.land.ownerMatch = "yes"; if (c.problem === "died" && !c.deceased.name) c.deceased.name = c.land.owners[+a.owner].name; touch(); return render(); }
   if (a.mp) { const m = c.family.members.find((x) => x.id === a.mp); m[a.k] = a.v; touch(); return render(); }
   if (a.doc) return printDoc(a.doc);
   if (a.choice) { const L = c.land; const reason = L.fetchMsg?.body || "";
@@ -500,9 +571,13 @@ document.addEventListener("click", (e) => {
     case "profile": return profileModal();
     case "closeModal": $("#modal").innerHTML = ""; return;
     case "new": cur = newCase().id; step = "start"; return render();
-    case "example": cur = exampleCase().id; step = "result"; agentSay("daari", "Sample family loaded. Walk through each step."); return render();
+    case "toDied": c.problem = "died"; c.land.ownerMatch = "yes"; if (!c.deceased.name) c.deceased.name = c.land.owners?.[c.land.ownerIndex]?.name || ""; touch(); step = "death"; return render();
+    case "sign": { const v = verdict(c); const sec = $("#second")?.value.trim();
+      if ((v.level === "red" || v.level === "stop") && (!sec || sec.toLowerCase() === worker.name.toLowerCase())) { agentSay("skeptic", "A red result needs a second person, not you again.", { hold: 4500 }); $("#second")?.focus(); return; }
+      c.signoff = { by: worker.name, second: sec || null, at: Date.now(), expires: Date.now() + 72 * 3600e3, level: v.level }; touch(true); agentSay("skeptic", "Signed. I'll call it stale after 72 hours.", { hold: 3500 }); return render(); }
+    case "unsign": c.signoff = null; touch(); return render();
     case "fetchRtc": return fetchRtc();
-    case "testRtc": Object.assign(c.land, { owners: [{ name: "RAMAPPA BIN KARIYAPPA", extent: "2.10.00", category: "Raitha" }, { name: "SIDDAPPA BIN HANUMAPPA", extent: "1.05.00", category: "Raitha" }], source: "test", flags: {}, fetchedAt: new Date().toISOString(), ownerMatch: null, ownerIndex: null, fetchMsg: { kind: "warn", title: "Test RTC loaded", body: "Sample data for practice only." } }); touch(); return render();
+    case "testRtc": Object.assign(c.land, { owners: TEST_OWNERS, ownerAlive: null, source: "test", flags: {}, fetchedAt: new Date().toISOString(), ownerMatch: null, ownerIndex: null, fetchMsg: { kind: "warn", title: "Test RTC loaded", body: "Sample data for practice only." } }); touch(); return render();
     case "typeOwner": { const n = prompt("Owner name exactly as on the family's RTC copy:"); if (!n) return; Object.assign(c.land, { owners: [{ name: n.trim() }], source: "typed", flags: {}, ownerMatch: null, ownerIndex: null, fetchMsg: { kind: "warn", title: "Using the family's copy", body: "Not official. Fetch the real RTC before filing." } }); touch(); return render(); }
     case "addM": c.family.members.push({ id: uid(), rel: a.rel, name: "", alive: true }); touch(); render(); setTimeout(() => { const ins = document.querySelectorAll(".person input[data-k=name]"); ins[ins.length - 1]?.focus(); }); return;
     case "delM": c.family.members = c.family.members.filter((m) => m.id !== a.id && m.parentId !== a.id); touch(); return render();
@@ -537,5 +612,5 @@ render();
 health().then((h) => {
   $("#runtime").textContent = !h ? "Static copy: no server, so Bhoomi can't be read and helpers run locally. Sample data only."
     : h.agents === "lyzr" ? "Connected: helpers run on Lyzr. Bhoomi and e-Chawadi are read live." : "Test mode: helpers run locally (no Lyzr key yet). Bhoomi and e-Chawadi are read live when reachable.";
-  setTimeout(() => agentSay("bhoo", "Hi. Start a new family and I'll fetch the land record."), 700);
+  setTimeout(() => agentSay("bhoo", "Hi. Pick what the family came for. I read the land record."), 700);
 });

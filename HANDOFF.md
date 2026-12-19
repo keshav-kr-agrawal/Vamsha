@@ -1,5 +1,14 @@
 # HANDOFF (keep current)
 
+## 19 Dec 2026, café desk at /cafe (web/cafe.html, js/wizard.js, css/wizard.css, core/wizard.mjs)
+A one-question-at-a-time desk for the JanAI Café worker. The detailed desk at /app is untouched.
+- Starts with "What brought them in?": owner died, bought the land, gift, partition, wrong RTC entry, stuck application, sale/loan check, dispute. Only "owner died" asks who died; for the rest it asks which RTC owner and whether that owner is alive (never assumed). If the owner has died, one button switches the case to the inheritance steps.
+- Steps follow the problem: died = Problem, Land, Who died, Will, Family, Heirs agree, Result; others = Problem, Land, Details, Result. Details questions and their red/amber findings are in core/wizard.mjs (ROUTE_QS, routeItems).
+- Land: live Bhoomi RTC and e-Chawadi through /api/records (test RTC and "type from their copy" fall-backs). Helpers use /api/agent with the local fallback.
+- Rules kept: R2 a person signs every result, a red result needs a second person; R6 "true as of <IST>", expires in 72h, any edit clears the sign-off; R4 shares only in words ("1 of 5 equal shares"); R7 no voice input on this page.
+- Five helpers, each a different shape and colour: Land checker (green hill, glasses), Fake spotter (violet pill, doubtful eyes), Family listener (peach, ears), Route planner (blue triangle, one eye), Note writer (yellow flower). A laptop shows only while one is working.
+- Samples on the home page: father died with no will; land bought on stamp paper only (red); two brothers dividing.
+
 ## 19 Dec 2026, branch `build/implementation-plan` (the winning plan, built in its order)
 **Run:** `npm install` · `npm start` → http://localhost:8080/app · `npm test` (88 pass) · `npm run selftest` (22 pass) · `npm run build` → `dist/`.
 The new desk panels sit in a band above the old three columns: triage (left), heir checklist + Nadakacheri + filing/consent/tracking + value/lender (middle), questions + intake/manager + live records + record checks (right).
