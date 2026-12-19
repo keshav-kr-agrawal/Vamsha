@@ -326,3 +326,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 }
 
 @media (max-width: 520px) { .bar .chip[data-act="tour"] { display: none; } }
+
+/* demo fill: for rehearsals and the stage */
+.demobar { position: fixed; left: 18px; bottom: 18px; z-index: 40; display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 99px;
+  background: color-mix(in oklch, #fff 92%, transparent); backdrop-filter: blur(10px); border: 1px dashed var(--ochre-500); box-shadow: var(--shadow); font-size: 14px; }
+.demobar span { color: var(--ochre-700); font-weight: 600; }
+.demobar button { border: 0; border-radius: 99px; padding: 7px 12px; background: var(--ochre-100); color: var(--ink); font-size: 14px; }
+.demobar button:hover { background: color-mix(in oklch, var(--ochre-300) 60%, #fff); }
+@media (max-width: 760px) { .demobar { left: 8px; right: auto; bottom: 96px; } }

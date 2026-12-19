@@ -153,6 +153,11 @@ function getPath(obj, path) { return path.split(".").reduce((o, k) => o?.[k], ob
 function touch(keepSign = false) { const c = C(); if (c) { c.updated = Date.now(); if (!keepSign && c.signoff) c.signoff = null; saveCases(); } }
 
 // A sample family to practise on (fictional names, test RTC).
+sampleDied.family = () => { const s = uid, p = s(); return { landType: "self", members: [
+  { id: s(), rel: "spouse", name: "Gowramma", age: "62", alive: true }, { id: s(), rel: "son", name: "Mahesh", age: "40", alive: true },
+  { id: s(), rel: "son", name: "Suresh", age: "36", alive: true }, { id: s(), rel: "daughter", name: "Lakshmi", age: "34", alive: true, outside: true },
+  { id: p, rel: "son", name: "Prakash", age: "", alive: false }, { id: s(), rel: "childSpouse", name: "Shobha", age: "33", alive: true, parentId: p },
+  { id: s(), rel: "grandchild", name: "Anu", age: "9", alive: true, parentId: p }, { id: s(), rel: "mother", name: "Kariyamma", alive: false } ] }; };
 function sampleDied() {
   const s = uid, a = s(), b = s(), d = s(), p = s();
   return newCase({ sample: true, problem: "died", applicant: { name: "Mahesh R.", phone: "90000 00000", relation: "son" }, consent: true,
@@ -208,8 +213,42 @@ function render() {
   $("#who").innerHTML = worker ? `${esc(worker.name)} · ${esc(worker.taluk)}${worker.hobli ? `, ${esc(worker.hobli)}` : ""}` : "Set your area";
   if (!localStorage.getItem(LS.onboarded)) return onboarding();
   if (!worker) return profileModal(true);
+  $("#demoBar").hidden = !cur || step === "result";
   if (!cur) return home();
   caseView();
+}
+
+// ---------- demo fill: fill the step on screen with sample answers (fictional people, the real Basavapura Sy. 6) ----------
+// For rehearsals and the stage. The land step still asks Bhoomi and e-Chawadi live; everything typed is sample data.
+const DEMO_PLACE = { district: "Chitradurga", taluk: "Holalkere", hobli: "Talya", village: "Basavapura", survey: "6" };
+const notGov = (o) => !/gov|sarkar|ಸರ್ಕಾರ/i.test(`${o.category || ""} ${o.name || ""}`);
+const FILL = {
+  start: (c) => { c.problem ||= "died"; c.consent = true;
+    c.applicant = { name: "Mahesh R.", phone: "90000 00000", relation: c.problem === "died" ? "son" : c.problem === "sold" ? "buyer" : "owner", ...Object.fromEntries(Object.entries(c.applicant || {}).filter(([, v]) => v)) }; },
+  land: async (c) => { Object.assign(c.land, DEMO_PLACE); touch(); render(); await fetchRtc();
+    const L = C().land; if (!L.owners?.length) Object.assign(L, { owners: TEST_OWNERS, source: "test", fetchedAt: new Date().toISOString() });
+    const n = Math.max(0, L.owners.findIndex(notGov)); L.ownerIndex = n; L.ownerMatch = "yes"; L.courtCase ||= "no";
+    if (c.problem !== "died") L.ownerAlive ||= "yes"; },
+  details: (c) => { const a = (c.answers ||= {}); const S = SAMPLES[c.problem];
+    for (let i = 0; i < 6; i++) for (const q of visibleQs(c.problem, a)) if (a[q.k] == null) a[q.k] = q.input ? "1188/2024-25 (sample)" : (q.opts.find(([v]) => ["registered", "yes", "deed", "have", "clean", "no"].includes(v)) || q.opts[0])[0];
+    if (S && c.problem !== "died") { /* keep the sample's own answers when the sample is open */ } },
+  death: (c) => { const L = c.land; const o = L.owners?.[L.ownerIndex ?? 0];
+    Object.assign(c.deceased, { name: c.deceased.name || o?.name || "RAMAPPA BIN KARIYAPPA", sex: "male", religion: "Hindu", law: "hindu", dod: "2025-08-14", deathCert: "yes" });
+    (c.gov ||= {}).deathCertNo ||= "D-2025-0000 (sample)"; },
+  will: (c) => { c.will.has ||= "no"; },
+  family: (c) => { if (!c.family.members.length) c.family = { ...sampleDied.family(), asked: { daughters: true, mother: true, predeceased: true } }; c.family.landType ||= "self"; },
+  papers: (c) => { for (const m of heirsOf(c)) Object.assign(m, { consent: m.consent && m.consent !== "pending" ? m.consent : "agree", idSeen: true, idLast4: m.idLast4 || "0000", statement: m.statement || "Agrees to the change, said in person (sample)." });
+    Object.assign(c.papers, { tree: "have", treeMatches: "yes" }); (c.gov ||= {}).treeNo ||= "NK-2025-0000 (sample)"; },
+};
+addEventListener("keydown", (e) => { if (!cur || $(".onb") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "f" || e.key === "F") { e.preventDefault(); demoFill(e.shiftKey); } });
+async function demoFill(all = false) {
+  let c = C(); if (!c) return;
+  do { const k = step; const f = FILL[k]; if (f) { agentSay("daari", `Demo fill: ${STEP[k]?.en || k}`, { hold: 2500 }); await f(c); c = C(); touch(); }
+    const nx = nextOf(c, step); if (!nx) break; step = nx; render(); scrollTo({ top: 0, behavior: "smooth" });
+    if (!all) break; await new Promise((r) => setTimeout(r, 350));
+  } while (step !== "result");
+  render();
 }
 
 function home() {
@@ -585,7 +624,7 @@ addEventListener("keydown", (e) => { if (!$(".onb")) return;
   else if (e.key === "Escape") onbDone(); });
 
 function profileModal(first = false) {
-  const w = worker || { name: "Meena", cafe: "JanAI Café, Holalkere", district: "Chitradurga", taluk: "Holalkere", hobli: "", village: "" };
+  const w = worker || { name: "Meena", cafe: "JanAI Café, Holalkere", district: "Chitradurga", taluk: "Holalkere", hobli: "Talya", village: "Basavapura" };
   $("#modal").innerHTML = `<div class="modal"><form class="card" id="pf">
     <h2>${first ? "Set up your desk" : "Your area"}</h2><p class="lead">Your cases are kept for this area.</p>
     <div class="row"><label><span class="fl">Your name</span><input type="text" name="name" value="${esc(w.name)}" required></label><label><span class="fl">Café</span><input type="text" name="cafe" value="${esc(w.cafe)}"></label></div>
@@ -618,6 +657,8 @@ document.addEventListener("click", (e) => {
   switch (a.act) {
     case "home": cur = null; return render();
     case "profile": return profileModal();
+    case "demoFill": return demoFill(false);
+    case "demoAll": return demoFill(true);
     case "onbNext": if (scene === SCENES.length - 1) return onbDone(); scene++; return onboarding();
     case "onbBack": scene = Math.max(0, scene - 1); return onboarding();
     case "onbSkip": return onbDone();
