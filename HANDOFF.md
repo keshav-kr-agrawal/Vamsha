@@ -69,6 +69,17 @@ India Code moved to **indiacode.gov.in** (DSpace 9); the old indiacode.nic.in li
 
 Flagged entries now carry a `confirmBy` note in `core/law.mjs` saying what would confirm them.
 
+## 19 Dec 2026, local step 4 (prepared, waiting on keys): two real readers
+- `core/readers.mjs` rewritten to the providers' published docs (both old adapters were wrong):
+  - Sarvam: Document AI **Parse** is an async job: `POST /doc-ai/v1/job/parse` (multipart `file`, `language=kn-IN`,
+    `output_format=json`, `content_type` from `SARVAM_CONTENT_TYPE`, default `mixed`), poll `/job/{id}/status`, then
+    `/job/{id}/results` (blocks in `reading_order`). PNG or JPEG only.
+  - Bhashini: config call to `getModelsPipeline` (`userID` + `ulcaApiKey`) → `callbackUrl` + `inferenceApiKey`, then
+    the OCR compute call with `serviceId: bhashini/iiith-ocr-hw-all`, `sourceLanguage: kn`. The config call's
+    `pipelineId` isn't on the doc pages read: the default is an assumption, overridable with `BHASHINI_PIPELINE_ID`.
+- Still `verified: false` for both until they run with real keys. Put `SARVAM_API_KEY`, `BHASHINI_USER_ID` and
+  `BHASHINI_API_KEY` (the ulcaApiKey) in `.env`, restart, and send one page through `/api/read`.
+
 ## 19 Dec 2026, local step 3 (in progress): live government records
 - `core/bhoomi.mjs` walks Bhoomi Service2 the way a person does (district → taluk → hobli → village → survey →
   surnoc → hissa → period → Fetch details), one full ASP.NET postback per choice, with an honest user-agent. The portal

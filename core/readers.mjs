@@ -4,14 +4,24 @@
 // A word counts as read only where both readers agree after normalisation (old letters, Kannada digits, spacing).
 // Every disagreement, and every word when a reader is absent, goes to a person. Agreement is not truth: two
 // readers can agree on a wrong word, so format checks and the official-copy diff still apply (core/fields.mjs, R5).
-// Endpoint URLs and payloads are configurable and NOT verified here (no keys, network blocked): see HANDOFF.
+// The calls follow the providers' published docs as read on 19 Dec 2026 (sources below), but have NOT yet run with
+// real keys: `verified: false` until they have, and the desk says so.
+//   Sarvam Document AI "Parse" (docs.sarvam.ai/api-reference/doc-ai/job/parse): an async job. POST multipart to
+//     /doc-ai/v1/job/parse (file, language=kn-IN, output_format=json, content_type), poll /job/{id}/status until a
+//     terminal state, then GET /job/{id}/results: documents[].pages[].blocks[] with text and reading_order.
+//   Bhashini OCR (dibd-bhashini.gitbook.io, OCR call + pipeline config/compute): a config call with userID and
+//     ulcaApiKey returns the compute URL and an inference key; the compute call sends taskType "ocr" with serviceId
+//     bhashini/iiith-ocr-hw-all (handwriting, Kannada listed); the text is pipelineResponse[0].output[0].source.
+//     The config call's body (pipelineId) is not on the pages read: BHASHINI_PIPELINE_ID overrides the default.
 import { normaliseScript } from "./script.mjs";
 import { toAsciiDigits } from "./text.mjs";
 
 export function readerConfig(env = (typeof process !== "undefined" ? process.env : {})) {
   return {
-    sarvam: env.SARVAM_API_KEY ? { key: env.SARVAM_API_KEY, url: env.SARVAM_VISION_URL || "https://api.sarvam.ai/v1/vision/ocr", verified: false } : null,
-    bhashini: env.BHASHINI_API_KEY && env.BHASHINI_USER_ID ? { key: env.BHASHINI_API_KEY, user: env.BHASHINI_USER_ID, url: env.BHASHINI_URL || "https://dhruva-api.bhashini.gov.in/services/inference/pipeline", model: env.BHASHINI_HTR_MODEL || "iiith-ocr-hw-all", verified: false } : null,
+    sarvam: env.SARVAM_API_KEY ? { key: env.SARVAM_API_KEY, base: env.SARVAM_BASE || "https://api.sarvam.ai", contentType: env.SARVAM_CONTENT_TYPE || "mixed", verified: false } : null,
+    bhashini: env.BHASHINI_API_KEY && env.BHASHINI_USER_ID ? { key: env.BHASHINI_API_KEY, user: env.BHASHINI_USER_ID,
+      configUrl: env.BHASHINI_CONFIG_URL || "https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline",
+      pipelineId: env.BHASHINI_PIPELINE_ID || "64392f96daac500b55c543cd", model: env.BHASHINI_HTR_MODEL || "bhashini/iiith-ocr-hw-all", verified: false } : null,
   };
 }
 
@@ -53,18 +63,47 @@ export function agreement(linesA, linesB) {
 }
 
 // Server-side calls. Return { lines, component } or throw; the caller marks the reader absent on failure.
-export async function readWithSarvam(cfg, imageBase64, { fetchImpl = globalThis.fetch } = {}) {
-  const res = await fetchImpl(cfg.url, { method: "POST", headers: { "api-subscription-key": cfg.key, "content-type": "application/json" }, body: JSON.stringify({ image: imageBase64, language: "kn-IN" }) });
-  if (!res.ok) throw new Error(`Sarvam HTTP ${res.status}`);
-  const j = await res.json(); const text = j.text ?? j.output ?? (Array.isArray(j.lines) ? j.lines.join("\n") : null);
-  if (typeof text !== "string") throw new Error("Sarvam answer shape not recognised");
-  return { lines: text.split(/\n/).map((l) => l.trim()).filter(Boolean), component: "Sarvam Vision (reader A)" };
+const b64bytes = (s) => { const raw = String(s).replace(/^data:[^,]*,/, ""); return typeof Buffer !== "undefined" ? new Uint8Array(Buffer.from(raw, "base64")) : Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)); };
+const imageType = (b) => (b[0] === 0x89 && b[1] === 0x50 ? ["image/png", "page.png"] : b[0] === 0xff && b[1] === 0xd8 ? ["image/jpeg", "page.jpg"] : null);
+const toLines = (text) => String(text).replace(/<\/(tr|p|div|li|h\d)>|<br\s*\/?>/gi, "\n").replace(/<\/t[dh]>/gi, " ").replace(/<[^>]+>/g, "").split(/\n/).map((l) => l.trim()).filter(Boolean);
+
+// Sarvam Document AI Parse: submit, poll, read results. Lines are the blocks' text in reading order.
+export async function readWithSarvam(cfg, imageBase64, { fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), pollMs = 3000, timeoutMs = 120000 } = {}) {
+  const bytes = b64bytes(imageBase64); const t = imageType(bytes); if (!t) throw new Error("Sarvam: the page must be a PNG or JPEG");
+  const H = { "api-subscription-key": cfg.key };
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type: t[0] }), t[1]); form.append("language", "kn-IN"); form.append("output_format", "json"); form.append("content_type", cfg.contentType || "mixed");
+  const sub = await fetchImpl(`${cfg.base}/doc-ai/v1/job/parse`, { method: "POST", headers: H, body: form });
+  if (!sub.ok) throw new Error(`Sarvam submit HTTP ${sub.status}`);
+  const { job_id: id } = await sub.json(); if (!id) throw new Error("Sarvam answer shape not recognised (no job_id)");
+  let st = null; const t0 = Date.now();
+  for (;;) {
+    const r = await fetchImpl(`${cfg.base}/doc-ai/v1/job/${id}/status`, { headers: H }); if (!r.ok) throw new Error(`Sarvam status HTTP ${r.status}`);
+    st = (await r.json()).status;
+    if (["completed", "partially_completed", "failed", "rejected"].includes(st)) break;
+    if (Date.now() - t0 > timeoutMs) throw new Error(`Sarvam job still ${st} after ${timeoutMs / 1000} s`);
+    await sleep(pollMs);
+  }
+  if (st === "failed" || st === "rejected") throw new Error(`Sarvam job ${st}`);
+  const res = await fetchImpl(`${cfg.base}/doc-ai/v1/job/${id}/results`, { headers: H }); if (!res.ok) throw new Error(`Sarvam results HTTP ${res.status}`);
+  const j = await res.json(); const pages = j?.documents?.[0]?.pages;
+  if (!Array.isArray(pages)) throw new Error("Sarvam answer shape not recognised");
+  const blocks = pages.flatMap((p) => (p.blocks || []).slice().sort((a, b) => (a.reading_order ?? 0) - (b.reading_order ?? 0)));
+  return { lines: blocks.flatMap((b) => toLines(b.text || "")), component: `Sarvam Vision, Document AI Parse (reader A)${st === "partially_completed" ? ", partly completed" : ""}` };
 }
+
+// Bhashini: the config call gives the compute URL and its key; then one OCR compute call.
 export async function readWithBhashini(cfg, imageBase64, { fetchImpl = globalThis.fetch } = {}) {
-  const res = await fetchImpl(cfg.url, { method: "POST", headers: { Authorization: cfg.key, userID: cfg.user, "content-type": "application/json" },
-    body: JSON.stringify({ pipelineTasks: [{ taskType: "ocr", config: { language: { sourceLanguage: "kn" }, serviceId: cfg.model } }], inputData: { image: [{ imageContent: imageBase64 }] } }) });
+  const task = { taskType: "ocr", config: { language: { sourceLanguage: "kn" } } };
+  const c = await fetchImpl(cfg.configUrl, { method: "POST", headers: { userID: cfg.user, ulcaApiKey: cfg.key, "content-type": "application/json" },
+    body: JSON.stringify({ pipelineTasks: [task], pipelineRequestConfig: { pipelineId: cfg.pipelineId } }) });
+  if (!c.ok) throw new Error(`Bhashini config HTTP ${c.status}`);
+  const cj = await c.json(); const ep = cj?.pipelineInferenceAPIEndPoint; const url = ep?.callbackUrl ?? ep?.callbackURL; const k = ep?.inferenceApiKey;
+  if (!url || !k?.name) throw new Error("Bhashini config answer shape not recognised");
+  const res = await fetchImpl(url, { method: "POST", headers: { [k.name]: k.value, "content-type": "application/json" },
+    body: JSON.stringify({ pipelineTasks: [{ ...task, config: { ...task.config, serviceId: cfg.model } }], inputData: { image: [{ imageContent: String(imageBase64).replace(/^data:[^,]*,/, "") }] } }) });
   if (!res.ok) throw new Error(`Bhashini HTTP ${res.status}`);
   const j = await res.json(); const text = j?.pipelineResponse?.[0]?.output?.[0]?.source;
   if (typeof text !== "string") throw new Error("Bhashini answer shape not recognised");
-  return { lines: text.split(/\n/).map((l) => l.trim()).filter(Boolean), component: "Bhashini HTR (reader B)" };
+  return { lines: toLines(text), component: "Bhashini HTR, iiith-ocr-hw-all (reader B)" };
 }
