@@ -12,6 +12,8 @@ import { deskChecks } from "../core/deskchecks.mjs";
 import { NK_SERVICE, nkAffidavit, nkState, certificateCheck, declaredHeirs, parseHeirs, filingPack, filingPdf } from "../core/filing.mjs";
 import { STAGES, trackState } from "../core/tracker.mjs";
 import { runManager } from "../core/manager.mjs";
+import { consentState, consentRequest, esignConfig, SANDBOX_LABEL } from "../core/esign.mjs";
+import { sha256 } from "../core/attest.mjs";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -137,6 +139,7 @@ function afterPanels(s, v) {
     <p class="tf ${fp.ready ? "tf--g" : "tf--r"}"><b>${esc(fp.banner)}</b></p>
     <p class="hint">${esc(fp.office)}. ${esc(fp.timing)} No shares appear anywhere in the pack.</p>
     <span class="tqrow"><button class="dbtn dbtn--solid" id="fpPdf">Filing pack (PDF draft)</button></span>
+    ${consentPanel(s)}
     <span class="tqrow"><select class="inl" id="trStage">${STAGES.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select><input class="inl" id="trNote" placeholder="Ack no. / reason exactly as written"><button class="dbtn" id="trAdd">Record</button></span>
     ${tr.events.map((e) => `<p class="hint">${esc(C.fmtIst(e.at))} · ${esc(e.stage)}${e.ack ? ` · ${esc(e.ack)}` : ""}${e.reason ? ` · “${esc(e.reason)}”` : ""} · ${esc(e.by)}</p>`).join("")}
     <p class="hint"><b>Next:</b> ${esc(tr.next)}</p>
@@ -179,6 +182,24 @@ function listen() {
   r.onerror = (e) => toast(`Speech: ${e.error}`, true); r.start(); toast("Listening (Kannada)…");
 }
 function sayKn(text) { const u = new SpeechSynthesisUtterance(text); u.lang = "kn-IN"; const v = speechSynthesis.getVoices().find((x) => /kn/i.test(x.lang)); if (v) u.voice = v; else toast("No Kannada voice on this device; the operator reads it aloud.", true); speechSynthesis.speak(u); }
+
+// ---------- consent from each heir (eSign sandbox, clearly labelled; in person + second operator) ----------
+function consentPanel(s) {
+  const c = consentState(s, now()); if (!c.rows.length) return `<p class="hint">Consent opens once the heir checklist lists who must sign.</p>`;
+  return `<div class="tf ${c.all ? "tf--g" : "tf--a"}"><b>Consent: ${c.rows.filter((r) => r.counts).length} of ${c.rows.length} heirs counted</b>
+    <span class="hint">Aadhaar eSign needs a licensed eSign Service Provider contract (not configured). ${esc(SANDBOX_LABEL)} In person counts only after a second operator reviews the recorded statement.</span>
+    ${c.rows.map((r) => `<span class="fd"><b>${esc(r.name)}</b> (${esc(r.rel)}): ${esc(r.state)}</span><span class="tqrow">
+      <button class="dbtn" data-cs="requested" data-h="${esc(r.name)}">Send eSign link (sandbox)</button><button class="dbtn" data-cs="signed-sandbox" data-h="${esc(r.name)}">Simulate eSign (SANDBOX)</button>
+      <button class="dbtn" data-cs="signed-in_person" data-h="${esc(r.name)}">Signed in person</button><button class="dbtn" data-cs="reviewed" data-h="${esc(r.name)}">Review (second person)</button><button class="dbtn dbtn--red" data-cs="declined" data-h="${esc(r.name)}">Declined</button></span>`).join("")}</div>`;
+}
+function consentAct(action, heir) {
+  const docHash = sha256(new Uint8Array(filingPdf(st(), now())));
+  if (action === "requested") { const r = consentRequest(heir, docHash, esignConfig({}), now()); return act({ type: "consent", heir, action: "requested", mode: r.mode, txn: r.txn, docHash, label: r.label }); }
+  if (action === "signed-sandbox") return act({ type: "consent", heir, action: "signed", mode: "sandbox", txn: consentRequest(heir, docHash, { mode: "sandbox" }, now()).txn, docHash, label: SANDBOX_LABEL });
+  if (action === "signed-in_person") return act({ type: "consent", heir, action: "signed", mode: "in_person", docHash, note: "statement recorded at the desk" });
+  if (action === "reviewed") { const note = prompt(`What did you review for ${heir}? (recorded statement, photo ID)`); if (note === null) return; return act({ type: "consent", heir, action: "reviewed", note }); }
+  if (action === "declined") return act({ type: "consent", heir, action: "declined", docHash });
+}
 
 // ---------- live public records (one request per case per source; failure reads UNKNOWN) ----------
 const SRC = [["rtc", "Bhoomi RTC"], ["mutation", "Mutation extract"], ["rccms", "e-Chawadi court cases"], ["mutationStatus", "e-Chawadi mutation status"], ["epouti", "e-Chawadi e-Pauti"]];
@@ -434,6 +455,7 @@ document.addEventListener("click", async (ev) => {
   else if (t.id === "ixSave") { const v = $("#ixText").value.trim(); if (!v) return toast("Nothing to record.", true); act({ type: "fact", key: "intakeTranscript", value: v, source: "the family, spoken or typed at the desk" }); }
   else if (t.id === "mgrRun") managerRun();
   else if (t.id === "twoRead") twoReaders();
+  else if (d.cs) consentAct(d.cs, d.h);
   else if (t.id === "ixUse") { const h = lastRun?.hops.find((x) => x.job === "intake"); if (h) act({ type: "fact", key: "heirsDeclared", value: h.out.heirs, source: "intake draft, checked by the operator" }); }
   else if (t.id === "sayKn") { const h = lastRun?.hops.find((x) => x.job === "law_router"); if (h) sayKn(h.out.kn); }
   else if (t.id === "nkSave") { const h = parseHeirs($("#nkHeirs").value); if (!h.length) return toast("Type at least one family member.", true); act({ type: "fact", key: "heirsDeclared", value: h, source: "family, at the desk" }); }

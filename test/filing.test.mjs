@@ -42,8 +42,10 @@ test("filing pack: states no shares, and says NOT FOR FILING unless triage is GR
 test("tracker: filing is refused while the case is not cleared, and needs the acknowledgement number", () => {
   const log = base("sold").log; const bad = [...log, ev({ type: "fact", key: "court", value: "pending" })];
   assert.match(refuse(bad, ev({ type: "track", stage: "filed", ack: "MR-1" }, 5), NOW), /Not for filing yet/);
-  assert.match(refuse(log, ev({ type: "track", stage: "filed", ack: "" }, 5), NOW), /acknowledgement/);
-  assert.equal(refuse(log, ev({ type: "track", stage: "filed", ack: "AJSK/2026/1234" }, 5), NOW), null);
+  assert.match(refuse(log, ev({ type: "track", stage: "filed", ack: "AJSK/2026/1234" }, 5), NOW), /consent counted for 0 of 3/);
+  for (const [i, h] of ["Gowramma", "Ravi", "Kavya"].entries()) log.push(ev({ type: "consent", heir: h, action: "signed", mode: "in_person", note: "statement recorded" }, 10 + i), { ...ev({ type: "consent", heir: h, action: "reviewed", note: "watched the statement, ID seen" }, 20 + i), by: "Ravi (second reviewer)" });
+  assert.match(refuse(log, ev({ type: "track", stage: "filed", ack: "" }, 30), NOW), /acknowledgement/);
+  assert.equal(refuse(log, ev({ type: "track", stage: "filed", ack: "AJSK/2026/1234" }, 30), NOW), null);
 });
 test("tracker: a rejection reason becomes a fix plan; an unknown reason goes to a person, not a guess", () => {
   assert.equal(recoveryPlan("Vamshavruksha not produced").code, "C3");

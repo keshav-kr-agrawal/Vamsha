@@ -17,6 +17,7 @@ import { nameKey, sameName, parseExtent, parseDate, fmtExtent } from "./text.mjs
 import { triage } from "./triage.mjs";
 import { tenureHits } from "./deskchecks.mjs";
 import { certificateCheck } from "./filing.mjs";
+import { consentState } from "./esign.mjs";
 
 export const TTL_HOURS = 72;
 export const WILL_ITEMS = {
@@ -36,7 +37,7 @@ export function addPaperEvent({ paperId, kind, title, role, file, ocr, signals =
 
 // ---------- reduce ----------
 export function reduce(log) {
-  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, records: [], nk: [], track: [], makers: new Set(), people: new Set(), errors: [] };
+  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, records: [], nk: [], track: [], consents: [], makers: new Set(), people: new Set(), errors: [] };
   for (const e of log) {
     if (e.by && !String(e.by).includes(":") && e.by !== "code") st.people.add(e.by);
     switch (e.type) {
@@ -79,7 +80,8 @@ export function reduce(log) {
       // Only a named person can record one (refuse() below); an agent's answer never becomes a fact.
       // A public record fetched for this case (core/records.mjs), stamped with time and SHA-256. Evidence only.
       case "record": st.records.push(e); break;
-      case "nk": st.nk.push(e); break;        // Nadakacheri application: applied / status / issued / rejected
+      case "nk": st.nk.push(e); break;
+      case "consent": st.consents.push(e); break; // per heir: requested / signed / declined / reviewed (core/esign.mjs)        // Nadakacheri application: applied / status / issued / rejected
       case "track": st.track.push(e); break;  // mutation after filing: filed / notice / objection / certified / rtc_updated / rejected
       case "fact": st.facts[e.key] = { value: e.value, source: e.source || null, by: e.by, at: e.at }; break;
     }
@@ -102,7 +104,16 @@ export function refuse(log, e, now = new Date()) {
     if (e.type === "will_mark" && e.mark === "ok" && !e.note) return "Say what you checked.";
   }
   if (e.type === "field" && e.action === "correct" && !String(e.value || "").trim()) return "Type the value exactly as it is written on the paper.";
-  if (e.type === "track" && e.stage === "filed") { const s = status(st, now); if (!s.cleared) return `Not for filing yet: ${s.label}.`; if (!String(e.ack || "").trim()) return "Type the acknowledgement number the office gave."; }
+  if (e.type === "track" && e.stage === "filed") { const s = status(st, now); if (!s.cleared) return `Not for filing yet: ${s.label}.`;
+    const c = consentState(st, now); if (!c.all) return `Not for filing yet: consent counted for ${c.rows.filter((r) => r.counts).length} of ${c.rows.length} heirs who must sign (${c.rows.filter((r) => !r.counts).map((r) => `${r.name}: ${r.state}`).join("; ")}).`;
+    if (!String(e.ack || "").trim()) return "Type the acknowledgement number the office gave."; }
+  if (e.type === "consent" && e.action === "reviewed") {
+    const signed = [...st.consents].reverse().find((c) => c.heir === e.heir && c.action === "signed" && c.mode === "in_person");
+    if (!signed) return "There is no in-person signature for this heir to review.";
+    if (signed.by === e.by) return `Maker-checker: ${e.by} recorded this signature, so a second person must review it.`;
+    if (!String(e.note || "").trim()) return "Say what you reviewed (the recorded statement, the ID).";
+  }
+  if (e.type === "consent" && e.action === "signed" && e.mode === "esp" && !String(e.txn || "").startsWith("ESP-")) return "An eSign signature needs the ESP transaction; the sandbox cannot produce one.";
   if (e.type === "nk" && e.action === "applied" && !String(e.ack || "").trim()) return "Type the Nadakacheri application number.";
   if (e.type === "track" && e.stage === "rejected" && !String(e.reason || "").trim()) return "Type the reason exactly as the order states it.";
   if (e.type === "fact" && (e.value == null || String(e.value).trim() === "")) return "Record an answer, or leave the question unanswered (it stays unknown).";

@@ -126,6 +126,9 @@ export function triage(st, now = new Date(), fl = null) {
 
   // Q8 Objection?
   const obj = fact(st, "objection");
+  const declined = [...new Set((st.consents || []).filter((c) => c.action === "declined").map((c) => c.heir))]
+    .filter((h) => { const last = [...st.consents].reverse().find((c) => c.heir === h && c.action !== "reviewed"); return last?.action === "declined"; });
+  if (declined.length) add("RED", "T-B8-declined", `An heir declined to consent: ${declined.join(", ")}`, "Without every heir's consent the mutation is disputed. Vamsha takes no side and records her or his choice.", ["KLR-136"], "Explain the hearing route; refer to DLSA free legal aid.", { code: "C8" });
   if (obj === "yes") { step("Does anyone object?", "yes", fmtSrc(st, "objection"));
     add("RED", "T-B8", "An objection: this is a disputed mutation", "A disputed entry is heard by the Assistant Commissioner, then the Deputy Commissioner; title goes to a civil court.", ["KLR-136"], "Prepare the hearing file; refer to DLSA free legal aid. Vamsha takes no side.", { code: "C8" }); }
   else step("Does anyone object?", "no objection recorded so far", "");
