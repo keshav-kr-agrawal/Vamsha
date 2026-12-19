@@ -33,13 +33,12 @@ Still to do in Agent Studio: turn on Responsible AI (PII redaction) for each new
 Government portals: landrecords.karnataka.gov.in and rdservices.karnataka.gov.in did not answer from the cloud even with the hosts allowed (likely blocked outside India). Test them from a laptop in India.
 
 ### Simulated or unverified (also labelled on screen)
-Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · live portal parameters (unverified) · Sarvam/Bhashini endpoints (unverified) · law sections marked "(confirm)" in `core/law.mjs` and `docs/sources.md` (HSA s.15/s.30, KLR s.136, Registration Act s.17, RBD Act s.13, BSA s.111, HMGA s.8, personal law): not re-read, because indiacode.nic.in and prsindia.org are blocked here.
+Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · live portal parameters (unverified) · Sarvam/Bhashini endpoints (unverified) · three law entries still marked "(confirm)" (personal law, tenure, mutation papers; see local step 6 below). The single-section entries were read on 19 Dec.
 
 ### Keys and access needed
 | Need | Unlocks | How |
 |---|---|---|
 | Network: landrecords.karnataka.gov.in, rdservices.karnataka.gov.in | Live RTC / mutation / e-Chawadi fetch | Allow the hosts in the environment; run one request per source, check the parse, set `VERIFIED = true` in `core/records.mjs`. |
-| Network: indiacode.nic.in, prsindia.org | Re-read the "(confirm)" sections | Open each link in `docs/sources.md`, then drop `confirm: true`. |
 | `LYZR_API_KEY` (+ agent ids) | The manager and 8 new sub-agents on Lyzr | `LYZR_API_KEY=… LYZR_ONLY=manager,intake,records,law_router,planner,consent,tracker,lender_writer node scripts/lyzr-provision.mjs`, then merge the printed ids with the four existing ids below into `LYZR_AGENT_IDS`. |
 | `SARVAM_API_KEY` (+ `SARVAM_VISION_URL` if different) | Reader A | Server env. Check the endpoint and answer shape in `core/readers.mjs`. |
 | `BHASHINI_API_KEY`, `BHASHINI_USER_ID` (+ `BHASHINI_URL`, `BHASHINI_HTR_MODEL`) | Reader B (handwriting) | Server env; check the payload. |
@@ -48,7 +47,27 @@ Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · l
 
 ### Next
 1. Verify the live endpoints (one request each), then add the parse for the RTC page fields into an `official_rtc` paper.
-2. Re-read the "(confirm)" law sections. 3. Provision the Lyzr agents. 4. Real-50 pages for the readers.
+2. (Done 19 Dec: law sections read, local step 6.) 3. Provision the Lyzr agents. 4. Real-50 pages for the readers.
+
+## 19 Dec 2026, local step 6: law citations read against the statute text
+India Code moved to **indiacode.gov.in** (DSpace 9); the old indiacode.nic.in links now land on its home page, so
+`docs/sources.md` carries the new act-page and PDF links. Each section was read in the Act's PDF; KLR from the PRS copy.
+`npm test` 99 pass · `npm run selftest` 22 pass. Changed: `core/law.mjs`, `docs/sources.md`, this file.
+
+| Entry | Result | Read at |
+|---|---|---|
+| HSA-15 | **Corrected wording**: cite s.15 → s.15(1)(a), s.15(2); the parents'-property rule applies when she leaves no child *or child of a predeceased child*, and s.15(2)(b) (husband's/father-in-law's property → husband's heirs) added | https://indiacode.gov.in/act/3371dabc-b1ab-4bb1-874d-0411dd1c44bd |
+| HSA-30 | Confirmed as written | same |
+| KLR-136 | **Corrected**: s.136 → s.136(2)-(3). The Act sends the appeal (60 days) to "such officer as may be prescribed" and lets the DC revise; it does not name the AC, so the line no longer says it does. (`core/triage.mjs` T-B8 and `core/tracker.mjs` still say "Assistant Commissioner", backed by the court rulings in `docs/research/govt-research.md`, not by the Act text.) | https://prsindia.org/files/bills_acts/acts_states/karnataka/1964/1964KR12.pdf |
+| REG-17 | **Corrected**: s.17(1)(b) → s.17(1)(b), s.49; Rs 100 threshold added; "a signature on a form does not do it" now rests on s.49 (unregistered, it does not affect the land) | https://indiacode.gov.in/act/1930ffdb-10f3-4d71-bc42-f91303dae14e |
+| RBD-13 | **Corrected**: s.13 → s.13(3), (3A). Since 1 Oct 2026 (Act 12 of 2026): one to two years late, an executive magistrate's order; after two years, a Judicial Magistrate first class | https://indiacode.gov.in/act/f8696654-4d13-4754-a060-1e5816bfeee6 |
+| BSA-111 | **Corrected wording**: section number right (s.111, formerly Evidence Act s.108), but s.111 shifts the burden of proof; it does not say "presumed dead only when a court so finds". New line says that, and that it is a rule of evidence for a court | https://indiacode.gov.in/act/9e461245-2c13-4171-9d9d-267425c01e1d |
+| HMGA-8 | **Corrected**: s.8 → s.8(2)-(3); "a guardian" → "a natural guardian"; gift and exchange added; voidable without permission | https://indiacode.gov.in/act/b522ea80-7cb1-42e2-87fe-c8408ea7c12f |
+| PERSONAL-LAW | **Still flagged**: several Acts, not one section; confirm by reading Shariat Act 1937 s.2 and ISA 1925 ss.31-56 against the line | — |
+| TENURE | **Still flagged**: PTCL Act 1978 plus each grant's own conditions; confirm per survey number at the Taluk / AC office | — |
+| MUTATION-DOCS | **Still flagged**: an office practice list, not a statute; confirm at the Nadakacheri / Bhoomi service page | — |
+
+Flagged entries now carry a `confirmBy` note in `core/law.mjs` saying what would confirm them.
 
 ## 19 Dec 2026, local step 3 (in progress): live government records
 - `core/bhoomi.mjs` walks Bhoomi Service2 the way a person does (district → taluk → hobli → village → survey →
