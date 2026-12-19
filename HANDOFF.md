@@ -1,5 +1,10 @@
 # HANDOFF (keep current)
 
+## 19 Dec 2026 update (session ccr-8f365785-uk559s)
+- **The plan to win:** `docs/winning-plan.md` / `.pdf`. It covers the problem with data, what software can and can't solve, the competitor matrix from their code, the 9-step pipeline, flowcharts, the GREEN/AMBER/RED/BLACK decision tree, cases C1–C18, the 9 criteria to 9/10, and the keys needed.
+- **Repo map:** `docs/repo-map.md`. **Research:** `docs/research/` (competitors, government process, real Kannada documents; the government and reading-tech notes were partly taken from search-result snippets, so check them before using).
+- **First number on real pages:** `node bench/real-pages.mjs <dir>`. Stock Tesseract `kan` on 10 real MILE-IISc printed pages: CER 6.83%, WER 29.44%. The pages are not committed because they carry no licence.
+
 Updated 15 Dec 2026, 12:45 IST. Branch `claude/sleepy-ptolemy-gj80tr`. This is **Vamsha 2.0**, rebuilt after the mentor
 review; the plan is `docs/v2-design.md`. Prototype deadline **15 Dec 2026, 23:59 IST** (submit by 22:30).
 **Never submit on HackCulture from a session; Ishaan submits.**
