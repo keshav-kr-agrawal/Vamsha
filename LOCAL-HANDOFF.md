@@ -35,7 +35,7 @@ Then open **http://localhost:8080/app**. That's the desk: triage, heir checklist
 | Reader A (Sarvam Vision), reader B (Bhashini handwriting) | Agreement check is done; the adapters are not yet checked against the real APIs | Keys (step 4) |
 | Aadhaar eSign | Sandbox only, labelled | An eSign provider contract (step 7) |
 | Accuracy on real land papers | Only the 10 printed book pages so far (6.83% character error) | Your 3 real papers, then Real-50 (step 5) |
-| Law sections marked "(confirm)" | Listed in `core/law.mjs` and `docs/sources.md` | Re-read on indiacode.nic.in (step 6) |
+| Law sections marked "(confirm)" | Listed in `core/law.mjs` and `docs/sources.md` | Re-read on indiacode.gov.in (step 6) |
 
 ## 3. The road to 9/10, one step at a time
 Do them in this order. Each step says what **you** do and what **Claude** (local Claude Code in this folder) does.
@@ -47,7 +47,7 @@ Do them in this order. Each step says what **you** do and what **Claude** (local
 | 3 | Live government records | Give one real survey number and village (your family's) | Run one request per source, check the parse, set `VERIFIED = true` in `core/records.mjs`, and turn the RTC into an `official_rtc` paper | Prototype, Innovation |
 | 4 | Two real readers | Get a Sarvam key and a Bhashini (ULCA) userID + key | Check the endpoints and response shapes in `core/readers.mjs`, then run both readers on a page | Quality of AI |
 | 5 | Real papers, real numbers | Photograph your 3 papers (current RTC, old handwritten mutation entry, old deed), each 3 times. Have two people type each page. | Run `node bench/real-pages.mjs`, extend it to field accuracy for both readers, and put the numbers in `docs/benchmark.md` and the pitch page's yellow boxes | Quality of AI, Relevance |
-| 6 | Law confirmed | — | Re-read every "(confirm)" section on indiacode.nic.in and drop the flag | Relevance |
+| 6 | Law confirmed | — | Re-read every "(confirm)" section on indiacode.gov.in and drop the flag | Relevance |
 | 7 | Real signatures | Sign up for an eSign provider's sandbox (a licensed CA) | Wire the CCA eSign API into `core/esign.mjs` | Innovation, Prototype |
 | 8 | Market proof | Call 3 JanAI Café operators: their price per case, their pain, and a quote they agree to share | Put the quotes and unit economics in the deck | Market, Business, Jobs |
 | 9 | Deploy + video | Create a Render account (the server needs disk for SQLite) | Deploy with `render.yaml`, record the demo from `docs/pitch-full-product.html` | Prototype |

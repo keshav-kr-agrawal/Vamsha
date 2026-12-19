@@ -266,7 +266,7 @@ flowchart TD
   T -- GREEN routine --> PL[Case plan: office, Form-1, papers, fee, days. Affidavit draft ready for the notary]
   T -- AMBER fixable --> FX[Fix list: death certificate, vamshavruksha, name affidavit, certified copy, survey sketch. Each with office and steps]
   FX --> RE[Family brings the fix] --> V
-  T -- RED needs an authority --> RF[Prepared file + referral: Tahsildar, AC under KLR s.136, civil court, DLSA free legal aid. Vamsha takes no side]
+  T -- RED needs an authority --> RF[Prepared file + referral: Tahsildar, AC, the prescribed appeal officer under KLR s.136(2), civil court, DLSA free legal aid. Vamsha takes no side]
   T -- BLACK no lawful path --> BK[Honest stop: why, in Kannada, the law cited, what else they may be entitled to. No fee]
   PL --> CS[Each heir gets an SMS link and signs consent with Aadhaar eSign on their own phone]
   CS --> Q{All heirs signed, daughters included?}
@@ -324,7 +324,7 @@ flowchart TD
   Q7 -- court case pending --> R4[RED: waits on the court, TPA s.52]
   Q7 -- loan only --> G3[GREEN with flag: loan stays on the land]
   Q7 -- clear --> Q8{All heirs sign consent?}
-  Q8 -- someone objects --> R5[RED: dispute, AC under KLR s.136, DLSA aid]
+  Q8 -- someone objects --> R5[RED: dispute, AC, the prescribed appeal officer under KLR s.136(2), DLSA aid]
   Q8 -- yes --> Q9{Granted land: PTCL, Darkhast, Inam?}
   Q9 -- yes --> G4[GREEN with flag: inheritance allowed, sale may need permission]
   Q9 -- no --> G1[GREEN: routine pauti khata]
@@ -519,7 +519,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   subgraph C8 [C8 objection or dispute]
-    a8[Objection in notice] --> b8[Disputed mutation] --> c8[AC hearing, KLR s.136] --> d8[DC revision] --> e8[Civil court on title]
+    a8[Objection in notice] --> b8[Disputed mutation] --> c8[AC appeal, KLR s.136(2), 60 days] --> d8[DC revision] --> e8[Civil court on title]
     a8 --> f8[Vamsha: hearing file + DLSA free legal aid]
   end
 ```

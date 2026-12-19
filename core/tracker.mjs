@@ -14,7 +14,7 @@ const RECOVERY = [
   [/sign|consent|no.?objection|ಸಹಿ/i, "A signature or consent is missing", ["Collect the missing heir's consent (eSign link to their own phone, or in person).", "A second operator reviews the statement before re-filing."], "C6"],
   [/survey|extent|boundar|hissa|phodi|ಸರ್ವೆ/i, "Survey number, extent or sub-division does not match", ["Apply to the survey office (ADLR) for the sketch / phodi.", "Re-file once the RTC and the papers agree."], "C12"],
   [/court|stay|injunction|suit|ನ್ಯಾಯಾಲಯ/i, "A court case or stay on the land", ["The mutation waits on the court.", "Refer the family to DLSA free legal aid; track the hearing dates."], "C10"],
-  [/objection|dispute|ಆಕ್ಷೇಪ/i, "Treated as a disputed mutation", ["Prepare the hearing file for the Assistant Commissioner.", "Refer to DLSA free legal aid; Vamsha takes no side."], "C8"],
+  [/objection|dispute|ಆಕ್ಷೇಪ/i, "Treated as a disputed mutation", ["Prepare the hearing file for the appeal officer (the Assistant Commissioner in Karnataka; KLR s.136(2)), within 60 days.", "Refer to DLSA free legal aid; Vamsha takes no side."], "C8"],
   [/document|paper|missing|incomplete|ದಾಖಲೆ/i, "Papers missing or incomplete", ["List the papers the order names; collect them; re-file."], "C1"],
 ];
 
@@ -34,7 +34,7 @@ export function trackState(st, now = new Date()) {
   out.daysSinceFiling = filed ? days : null;
   if (last.stage === "rejected") { out.plan = recoveryPlan(last.reason); out.next = "Work through the fix plan, then re-file (a new acknowledgement)."; }
   else if (last.stage === "rtc_updated") out.next = "Done at the office. Fetch the new RTC, compare it with the filing, then the lender file can be made.";
-  else if (last.stage === "objection") out.next = "Disputed: hearing at the Assistant Commissioner. Refer to DLSA free legal aid.";
+  else if (last.stage === "objection") out.next = "Disputed: appeal within 60 days to the Assistant Commissioner (the prescribed officer, KLR s.136(2)). Refer to DLSA free legal aid.";
   else out.next = `Check e-Chawadi mutation status daily. ${filed ? `Day ${days} since filing; the Sakala limit for an undisputed inheritance mutation is 40 working days (S-SAKALA).` : ""}${filed && days > 56 ? " Past about 8 calendar weeks (40 working days): the family can raise it under Sakala." : ""}`;
   return out;
 }

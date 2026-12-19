@@ -323,7 +323,7 @@ records, and that the pipeline refuses what it should refuse.
 | S-KLR128 | Heirs must report an inheritance within three months; late fee Rs 2, up to Rs 10 after a year | Karnataka Land Revenue Act 1964, ss.128-129: https://prsindia.org/files/bills_acts/acts_states/karnataka/1964/1964KR12.pdf |
 | S-KLR133 | An entry in the record of rights is presumed true until the contrary is proved | Karnataka Land Revenue Act 1964, s.133: https://indiankanoon.org/doc/37664294/ |
 | S-JSLIP | J-slips for registered transfers of agricultural land are transmitted electronically from Kaveri to Bhoomi | District Tumkur, Stamps and Registration: https://tumkur.nic.in/en/stamps-and-registration/ |
-| S-HSA | Class I heir shares, Hindu Succession Act 1956 ss.8 and 10 | https://www.indiacode.nic.in/bitstream/123456789/1713/1/AAA1956suc___30.pdf |
+| S-HSA | Class I heir shares, Hindu Succession Act 1956 ss.8 and 10 | https://indiacode.gov.in/act/3371dabc-b1ab-4bb1-874d-0411dd1c44bd |
 | S-GUNTA | 1 acre = 40 guntas | CAG Report No. 5 of 2018 (Karnataka), ch. 1 |
 | S-DILRMP | 99.90% of records of rights computerised; 40.58 crore parcels with a unique parcel ID | PIB, Ministry of Rural Development, 27 Aug 2026: https://pib.gov.in/PressReleasePage.aspx?PRID=2303882 |
 | S-SVAMITVA | Sanctioned loan amounts rose about 23% in districts after SVAMITVA property cards (homestead land, not farmland) | EAC-PM Working Paper WP/46/2026: https://eacpm.gov.in/wp-content/uploads/2026/04/Unlocking-property-rights-through-SVAMITVA-Fin-rev.pdf |
@@ -331,16 +331,16 @@ records, and that the pipeline refuses what it should refuse.
 | S-LITIGANTS | Nearly 66% of respondents in civil cases said the dispute was about land or property | DAKSH Access to Justice Survey 2016: https://www.dakshindia.org/access-to-justice-survey-findings-india |
 | S-PHONE | 94.2% of rural households have a phone; 95.7% of rural people aged 15-24 can use one | NSO CAMS 2022-23 via PIB, 9 Oct 2024: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2063571 |
 | S-KANNADA | 4,37,06,512 people reported Kannada as mother tongue | Census 2011, Paper 1 of 2018 (C-16): https://censusindia.gov.in/nada/index.php/catalog/42458 |
-| S-TPA54 | A sale of immovable property worth Rs 100 or more needs a registered instrument | Transfer of Property Act 1882, s.54: https://www.indiacode.nic.in/bitstream/123456789/14648/1/tpa.pdf |
+| S-TPA54 | A sale of immovable property worth Rs 100 or more needs a registered instrument | Transfer of Property Act 1882, s.54: https://indiacode.gov.in/act/2b436b95-ae89-4c5f-ab70-3d5ef5ffd8e8 |
 | S-TPA52 | A transfer during a pending suit is vulnerable to the decree (lis pendens) | TPA 1882, s.52: same PDF |
 | S-TPA53A | Part performance: possession under a signed written contract gives a defence | TPA 1882, s.53A: https://research.lawsathi.in/acts/transfer-of-property-act-1882/section-53a/ |
-| S-REG23 | A document must be presented within four months of execution | Registration Act 1908, s.23: https://www.indiacode.nic.in/bitstream/123456789/15937/1/the_registration_act%2C1908.pdf |
+| S-REG23 | A document must be presented within four months of execution | Registration Act 1908, s.23: https://indiacode.gov.in/act/1930ffdb-10f3-4d71-bc42-f91303dae14e |
 | S-REG47 | A registered document operates from its execution date, not its registration date | Registration Act 1908, s.47: https://indiankanoon.org/doc/456575/ |
 | S-REG48 | Priority among registered documents relating to the same property | Registration Act 1908, s.48: same PDF as S-REG23 |
 | S-REG57 | Registering officers give certified copies of entries in the books | Registration Act 1908, s.57: https://indiankanoon.org/doc/9115/ |
-| S-CERSAI | CERSAI is the statutory central registry of security interests, including immovable property other than equitable mortgage | SARFAESI Act 2002: https://www.indiacode.nic.in/bitstream/123456789/2006/1/A2002-54.pdf ; RBI/2018-19/96: https://www.rbi.org.in/scripts/FS_Notification.aspx?Id=11439&Mode=0&fn=2 |
+| S-CERSAI | CERSAI is the statutory central registry of security interests, including immovable property other than equitable mortgage | SARFAESI Act 2002: https://indiacode.gov.in/act/c0e184ad-4538-4520-8981-3bd47bb7f80e ; RBI/2018-19/96: https://www.rbi.org.in/scripts/FS_Notification.aspx?Id=11439&Mode=0&fn=2 |
 | S-TSA | Certifying Authorities provide time stamping service under the IT Act regulations; time stamping legally establishes time | Controller of Certifying Authorities: https://cca.gov.in/timestamping.html and https://cca.gov.in/sites/files/pdf/guidelines/CCA-TSG.pdf |
-| S-BSA63 | An electronic record is proved with a hash value and a certificate | Bharatiya Sakshya Adhiniyam 2023, s.63: https://www.indiacode.nic.in/bitstream/123456789/20063/1/a2023-47.pdf |
+| S-BSA63 | An electronic record is proved with a hash value and a certificate | Bharatiya Sakshya Adhiniyam 2023, s.63: https://indiacode.gov.in/act/9e461245-2c13-4171-9d9d-267425c01e1d |
 | S-HKHPL | A historical Kannada palm-leaf dataset exists as a segmentation benchmark | https://doi.org/10.7759/s44389-025-04511-6 |
 | S-LIPI | Historical Kannada recognition research reports degraded documents, uneven spacing and no publicly available annotated dataset | AttentionLipi, Trans. on ML and AI: https://doi.org/10.14738/tmlai.14001.19862 |
 | S-LANDEED | Landeed's own published figures: 28 states, 1.8B+ records, 8M+ users | https://www.landeed.com/ |
