@@ -1,0 +1,140 @@
+/* Vamsha café desk, "the clerk's ledger": white ruled paper; the Karnataka flag's yellow is the highlighter a
+   revenue clerk runs over what matters now (this step, the chosen answer, the main action); the flag's red is the
+   clerk's red ink, kept for "stop" alone. One family (Anek Kannada, a Kannada face) at two widths. Loads after
+   wizard.css and only re-points tokens and restyles components; markup is unchanged. */
+:root {
+  --paper: oklch(0.992 0.006 95); --paper-2: oklch(0.978 0.013 95); --paper-3: oklch(0.958 0.028 95);
+  --y-50: oklch(0.985 0.03 98); --y-100: oklch(0.965 0.065 97); --y-300: oklch(0.92 0.13 95); --y-500: oklch(0.865 0.172 92);
+  --y-600: oklch(0.80 0.165 88); --y-700: oklch(0.52 0.11 80);
+  --ink: oklch(0.24 0.02 80); --ink-soft: oklch(0.40 0.02 80); --muted: oklch(0.54 0.02 80);
+  --rule: oklch(0.915 0.014 90); --rule-2: oklch(0.85 0.03 90);
+  --red: oklch(0.53 0.19 27); --red-100: oklch(0.96 0.03 27);
+  --leaf: oklch(0.52 0.09 150); --leaf-100: oklch(0.96 0.03 150);
+  /* the old green names now point into the ledger */
+  --g-50: var(--y-50); --g-100: var(--y-100); --g-200: oklch(0.94 0.09 96); --g-300: var(--y-300); --g-500: var(--y-500);
+  --g-600: var(--y-700); --g-700: oklch(0.36 0.03 80); --g-800: var(--ink); --g-900: var(--ink);
+  --moss-100: var(--y-100); --moss-500: var(--y-500); --moss-600: var(--y-700); --moss-700: var(--ink); --moss-800: var(--ink);
+  --shadow: 0 1px 2px oklch(0.4 0.03 80 / .06), 0 22px 44px -28px oklch(0.35 0.04 80 / .28);
+  --marker: linear-gradient(transparent 55%, var(--y-300) 55% 90%, transparent 90%);
+}
+body { background: var(--paper); font-variation-settings: "wdth" 100; }
+body::before { background:
+  repeating-linear-gradient(180deg, transparent 0 31px, oklch(0.93 0.02 92 / .55) 31px 32px),
+  radial-gradient(60% 100% at 12% 0, var(--y-100), transparent 70%); height: 380px;
+  -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
+h1, h2, .hero h1, .onb h1 { font-variation-settings: "wdth" 112; font-weight: 680; color: var(--ink); letter-spacing: -.025em; }
+.hero h1 { font-size: clamp(38px, 6vw, 72px); line-height: .98; max-width: 14ch; }
+.hero h1, .card > h1 { background: none; }
+.card > h1 { display: inline; background-image: var(--marker); background-repeat: no-repeat; background-size: 100% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.card > h1 + .lead { margin-top: 14px; }
+::selection { background: var(--y-300); }
+:focus-visible { outline: 3px solid var(--y-600); outline-offset: 2px; }
+
+/* chrome */
+.bar { background: color-mix(in oklch, var(--paper) 90%, transparent); border-bottom: 1px solid var(--rule); }
+.bar__logo svg rect { fill: var(--y-500); stroke: var(--ink); }
+.test { background: var(--y-50); color: var(--y-700); border-bottom: 1px solid var(--rule); }
+.chip { background: var(--paper); border-color: var(--rule-2); }
+.chip:hover, .bar .chip:hover { background: var(--y-50); border-color: var(--y-600); }
+
+/* the main action: flag yellow, ink text */
+.big, .btn--go { background: var(--y-500); color: var(--ink); border: 1px solid oklch(0.74 0.15 86); box-shadow: 0 1px 0 oklch(0.98 0.08 97) inset, 0 12px 26px -16px oklch(0.55 0.12 80 / .7); font-weight: 650; }
+.big:hover, .btn--go:hover { background: var(--y-600); color: var(--ink); transform: translateY(-1px); }
+.big:active, .btn--go:active, .btn:active, .pick button:active, .tile:active { transform: translateY(1px) scale(.985); }
+.btn { background: var(--paper); border-color: var(--rule-2); color: var(--ink); }
+.btn:hover { border-color: var(--ink); }
+.btn--v { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.link { color: var(--ink); text-decoration-color: var(--y-600); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* surfaces */
+.card { background: var(--paper); border-color: var(--rule); border-radius: 22px; }
+.crow, .portal, .tile, .owner, .gov, .pcard, .person, .heir { background: var(--paper); border-color: var(--rule); }
+.crow:hover, .portal:hover, .tile:hover, .owner:hover { border-color: var(--y-600); background: var(--y-50); }
+.tile.on, .owner.on { background: var(--y-100); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.tile__ic, .crow__ic, .portal__ic, .gov__ic { background: var(--y-100); color: var(--ink); }
+.tile.on .tile__ic { background: var(--y-500); }
+.portal--live .portal__ic { background: var(--y-500); color: var(--ink); }
+
+/* answers: the chosen one is highlighted, like a marker swipe */
+.pick button { background: var(--paper); border-color: var(--rule-2); }
+.pick button:hover { border-color: var(--ink); background: var(--y-50); }
+.pick button.on { background: var(--y-300); border-color: var(--ink); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+input[type=text], input[type=tel], input[type=date], input:not([type]), select, textarea { background: var(--paper); border-color: var(--rule-2); }
+input:focus, select:focus, textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 4px var(--y-100); outline: none; }
+
+/* steps: a ruled line; done steps get a tick, this step the highlighter */
+.step__n { background: var(--paper); border-color: var(--rule-2); color: var(--muted); }
+.step.on .step__n { background: var(--y-500); border-color: var(--ink); color: var(--ink); box-shadow: 0 0 0 5px var(--y-100); }
+.step.on { color: var(--ink); font-weight: 600; }
+.step.done .step__n { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.step.warn .step__n { background: var(--y-100); border-color: var(--y-700); color: var(--y-700); }
+.step.bad .step__n { background: var(--red); border-color: var(--red); color: #fff; }
+.step::before { background: var(--rule-2); }
+.step.done::before, .step.on::before { background: var(--ink); }
+
+/* notes keep their meaning: leaf = fine, yellow = needs work, red ink = stop */
+.note { background: var(--paper-2); border-left-color: var(--rule-2); }
+.note--ok { background: var(--leaf-100); border-color: var(--leaf); }
+.note--warn { background: var(--y-50); border-color: var(--y-600); }
+.note--bad { background: var(--red-100); border-color: var(--red); }
+.pill.lv-ok, .dot.lv-ok { background: var(--leaf-100); color: var(--leaf); }
+.cmp tr.bad td { background: var(--red-100); } .cmp tr.bad td:last-child { color: var(--red); }
+.cmp tr.ok td:last-child { color: var(--leaf); }
+.checks { background: var(--y-50); border: 1px solid var(--y-300); }
+
+/* home: the whole job as one ruled line with three stops (no card trio) */
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 6px 0 56px; position: relative; }
+.three::before { content: ""; position: absolute; left: 22px; right: 22px; top: 22px; height: 2px; background: repeating-linear-gradient(90deg, var(--ink) 0 8px, transparent 8px 14px); }
+.three li { background: none; border: 0; box-shadow: none; padding: 0 28px 0 0; position: relative; }
+.three__n { width: 46px; height: 46px; background: var(--y-500); color: var(--ink); border: 2px solid var(--ink); font-size: 0; margin-bottom: 14px; }
+.three__n svg { width: 22px; height: 22px; }
+.three li:nth-child(1) .three__n::after { content: ""; } 
+.three b { font-size: 21px; font-variation-settings: "wdth" 108; }
+
+/* papers */
+.shoot__btn { border-color: var(--ink); background: var(--y-50); color: var(--ink); border-style: dashed; }
+.shoot__btn:hover { background: var(--y-100); }
+.shoot__kind .chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* helpers at work: a ledger column */
+.acts { background: var(--paper-2); border-color: var(--rule); }
+.act__who { color: var(--ink); }
+.act__how.on { background: var(--y-300); color: var(--ink); }
+.live-dot { background: var(--y-600); box-shadow: 0 0 0 3px var(--y-100); }
+
+/* helpers dock and demo pill */
+.crew { background: color-mix(in oklch, var(--paper) 92%, transparent); border-color: var(--rule); }
+.demobar { border-color: var(--y-700); background: color-mix(in oklch, var(--paper) 94%, transparent); }
+.demobar span { color: var(--y-700); }
+.demobar button { background: var(--y-300); }
+.demobar button:hover { background: var(--y-500); }
+
+/* onboarding sketch in the ledger's colours */
+.onb { background: radial-gradient(70% 90% at 20% 30%, var(--y-100), var(--paper) 70%); }
+.onb { --ink-survey: oklch(0.42 0.06 70); }
+.sk__grid path { stroke: oklch(0.93 0.04 95); }
+.sk__plot { fill: color-mix(in oklch, var(--y-300) 55%, transparent); }
+.sk__pulse { fill: var(--y-600); }
+.sk__stamp circle, .sk__seal circle { stroke: var(--red); } .sk__stamp text, .sk__seal text { fill: var(--red) !important; }
+.chain::after, .chain i.on { background: var(--ink); border-color: var(--ink); }
+
+/* phones: recomposed, not squashed */
+@media (max-width: 760px) {
+  .wrap { padding: 18px 14px 190px; }
+  .hero h1 { font-size: clamp(34px, 10vw, 44px); }
+  .three { grid-template-columns: 1fr; gap: 18px; }
+  .three::before { left: 22px; right: auto; top: 22px; bottom: 22px; width: 2px; height: auto; background: repeating-linear-gradient(180deg, var(--ink) 0 8px, transparent 8px 14px); }
+  .three li { display: grid; grid-template-columns: 46px 1fr; column-gap: 14px; padding: 0; }
+  .three li > :not(.three__n) { grid-column: 2; } .three__n { grid-row: span 3; margin: 0; }
+  .steps { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 4px; margin: 0 -14px 18px; padding: 4px 14px 8px; max-width: none; scrollbar-width: none; }
+  .steps::-webkit-scrollbar { display: none; }
+  .step { flex: 0 0 76px; scroll-snap-align: center; }
+  .card { border-radius: 18px; padding: 20px 16px; }
+  .card > h1 { font-size: 28px; }
+  .pick { gap: 8px; } .pick button { min-height: 48px; }
+  .nav { position: sticky; bottom: 92px; background: color-mix(in oklch, var(--paper) 94%, transparent); backdrop-filter: blur(8px); margin: 18px -16px -20px; padding: 12px 16px; border-top: 1px solid var(--rule); border-radius: 0 0 18px 18px; }
+  .crew { transform: scale(.8); transform-origin: bottom center; }
+  .demobar { bottom: 84px; left: 50%; transform: translateX(-50%); }
+  .bar .chip { font-size: 13px; padding: 6px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .big:hover, .btn--go:hover { transform: none; } }

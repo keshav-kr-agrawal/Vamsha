@@ -269,9 +269,9 @@ function home() {
       <div class="samples"><span class="tiny muted">Practise:</span>${Object.entries(SAMPLES).map(([k, x]) => `<button class="chip" data-sample="${k}">${x.en}</button>`).join("")}</div></div>
   </section>
   <ol class="three">
-    <li><span class="three__n">1</span><b>Pick the problem</b><span>What the family says brought them in: a death, a sale, a split.</span><span class="kn">ಸಮಸ್ಯೆ ಆರಿಸಿ</span></li>
-    <li><span class="three__n">2</span><b>Photograph the papers</b><span>Vamsha reads each paper and compares it with the live Bhoomi record.</span><span class="kn">ದಾಖಲೆಗಳ ಫೋಟೋ ತೆಗೆಯಿರಿ</span></li>
-    <li><span class="three__n">3</span><b>See what's missing</b><span>A plain list: ready, fix this, or stop. Then print the papers to file.</span><span class="kn">ಏನು ಬಾಕಿ ಇದೆ ನೋಡಿ</span></li>
+    <li><span class="three__n">${ic("land", 22)}</span><b>Pick the problem</b><span>What the family says brought them in: a death, a sale, a split.</span><span class="kn">ಸಮಸ್ಯೆ ಆರಿಸಿ</span></li>
+    <li><span class="three__n">${ic("papers", 22)}</span><b>Photograph the papers</b><span>Vamsha reads each paper and compares it with the live Bhoomi record.</span><span class="kn">ದಾಖಲೆಗಳ ಫೋಟೋ ತೆಗೆಯಿರಿ</span></li>
+    <li><span class="three__n">${ic("result", 22)}</span><b>See what's missing</b><span>A plain list: ready, fix this, or stop. Then print the papers to file.</span><span class="kn">ಏನು ಬಾಕಿ ಇದೆ ನೋಡಿ</span></li>
   </ol>
   <section class="block">
     <div class="sect"><h2>Cases in ${esc(worker.taluk)}</h2><span class="tiny muted">${mine.length || "None yet"}</span></div>
