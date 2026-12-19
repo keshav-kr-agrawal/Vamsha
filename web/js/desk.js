@@ -6,6 +6,16 @@ import { normalise } from "../core/ocr.mjs";
 import { SPECS } from "../core/fields.mjs";
 import { imageSignals } from "../core/imagesig.mjs";
 import { reportPdf } from "../core/report.mjs";
+import { QUESTIONS, questionsFor } from "../core/facts.mjs";
+import { citeText } from "../core/law.mjs";
+import { deskChecks } from "../core/deskchecks.mjs";
+import { NK_SERVICE, nkAffidavit, nkState, certificateCheck, declaredHeirs, parseHeirs, filingPack, filingPdf } from "../core/filing.mjs";
+import { STAGES, trackState } from "../core/tracker.mjs";
+import { runManager } from "../core/manager.mjs";
+import { consentState, consentRequest, esignConfig, SANDBOX_LABEL } from "../core/esign.mjs";
+import { sha256 } from "../core/attest.mjs";
+import { valuation, lenderData, lenderPdf } from "../core/lender.mjs";
+import { inr } from "../core/value.mjs";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -20,7 +30,21 @@ const st = () => C.reduce(log);
 
 // ---------- storage (IndexedDB, this browser only) ----------
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open("vamsha-desk", 1); r.onupgradeneeded = () => r.result.createObjectStore("cases"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-async function save() { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").put(log, key); }
+async function save() { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").put(log, key); sync(); }
+// The durable store on the server (SQLite, hash-chained). The browser copy stays the working copy; the server
+// re-checks every event against the same rules. If the server or its store is off, the desk says so and carries on.
+const synced = new Map(); let storeNote = "", syncing = Promise.resolve();
+function sync() { syncing = syncing.then(syncNow, syncNow); return syncing; }
+async function syncNow() {
+  const a = await health(); if (!a || !a.store) { storeNote = "Case store: off (browser copy only)."; return; }
+  try {
+    if (!synced.has(key)) { const r = await fetch(`api/cases/${encodeURIComponent(key)}`, { cache: "no-store" }).then((x) => x.json()); synced.set(key, r.events.length); }
+    const from = synced.get(key); if (from >= log.length) return;
+    const r = await fetch(`api/cases/${encodeURIComponent(key)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from, events: log.slice(from) }) });
+    const j = await r.json(); if (j.ok) { synced.set(key, j.seq); storeNote = `Case store: ${j.seq} events saved on the server, head ${j.head.slice(0, 12)}…`; } else storeNote = `Case store: not saved (${j.error || j.reason}).`;
+  } catch (e) { storeNote = "Case store: server not reachable; browser copy only."; }
+  const el = $("#storeNote"); if (el) el.textContent = storeNote;
+}
 async function load(k) { const db = await idb(); return new Promise((res) => { const r = db.transaction("cases").objectStore("cases").get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); }
 async function drop(k) { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").delete(k); }
 
@@ -96,7 +120,177 @@ function render() {
   const s = st(); const v = C.status(s, now());
   const sb = $("#status"); sb.className = "dbar__status " + (v.cleared ? "is-ok" : "is-no");
   sb.innerHTML = `<b>${esc(v.label)}</b><span class="caps muted">${v.freshness.asOf ? `True as of ${esc(C.fmtIst(v.freshness.asOf))} · expires ${esc(C.fmtIst(v.freshness.expires))}` : "No official copy yet: nothing is true as of any time"}${hoursLater ? ` · demo clock +${hoursLater} h` : ""}</span>`;
-  renderPapers(s); renderViewer(s); renderFields(s); renderFlags(s, v); renderId(s); renderAudit();
+  renderPapers(s); renderViewer(s); renderFields(s); renderFlags(s, v); renderId(s); renderAudit(); renderTriage(s, v);
+}
+
+// ---------- Nadakacheri step, filing pack, tracker ----------
+function afterPanels(s, v) {
+  const aff = nkAffidavit(s, { applicant: s.identities.applicant?.name || null }), nk = nkState(s), cc = certificateCheck(s), fp = filingPack(s, now()), tr = trackState(s, now());
+  return `<details class="panel"><summary><h3 style="display:inline">Nadakacheri: family tree certificate (${esc(nk.stage)})</h3></summary>
+    <p class="hint">The café worker applies on the family's behalf on ${esc(NK_SERVICE.portal)} with the family's OTP, so the family never goes to an agent. ${esc(NK_SERVICE.note)}</p>
+    <label class="caps muted">Every family member, as the family says it (one per line, “Relation: Name”; ask daughters directly)</label>
+    <textarea class="inl" id="nkHeirs" rows="4" placeholder="Wife: Gowramma&#10;Son: Ravi&#10;Daughter: Kavya">${esc(declaredHeirs(s).map((h) => `${h.rel}: ${h.name}`).join("\n"))}</textarea>
+    <span class="tqrow"><button class="dbtn" id="nkSave">Record the family's list</button></span>
+    ${aff.problems.map((p) => `<p class="tf tf--r">${esc(p)}</p>`).join("")}
+    <details><summary class="caps">Affidavit draft (for notarisation)</summary><pre class="draft">${esc(aff.lines.join("\n"))}</pre></details>
+    <span class="tqrow"><input class="inl" id="nkAck" placeholder="Application no. from the portal"><button class="dbtn" data-nk="applied">Applied</button><button class="dbtn" data-nk="issued">Certificate issued</button><button class="dbtn dbtn--red" data-nk="rejected">Rejected</button></span>
+    ${nk.events.map((e) => `<p class="hint">${esc(C.fmtIst(e.at))} · ${esc(e.action)}${e.ack ? ` · ${esc(e.ack)}` : ""} · ${esc(e.by)}</p>`).join("")}
+    ${cc ? `<p class="tf ${cc.same ? "tf--g" : "tf--r"}"><b>Issued certificate vs the family's list:</b> ${cc.same ? "same names" : `${cc.missing.length ? `missing ${esc(cc.missing.map((h) => h.name).join(", "))}. ` : ""}${cc.extra.length ? `not declared ${esc(cc.extra.map((h) => h.name).join(", "))}.` : ""}`}</p>` : ""}
+  </details>
+  <details class="panel"><summary><h3 style="display:inline">Filing pack and tracking (${esc(tr.stage)})</h3></summary>
+    <p class="tf ${fp.ready ? "tf--g" : "tf--r"}"><b>${esc(fp.banner)}</b></p>
+    <p class="hint">${esc(fp.office)}. ${esc(fp.timing)} No shares appear anywhere in the pack.</p>
+    <span class="tqrow"><button class="dbtn dbtn--solid" id="fpPdf">Filing pack (PDF draft)</button></span>
+    ${consentPanel(s)}
+    <span class="tqrow"><select class="inl" id="trStage">${STAGES.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select><input class="inl" id="trNote" placeholder="Ack no. / reason exactly as written"><button class="dbtn" id="trAdd">Record</button></span>
+    ${tr.events.map((e) => `<p class="hint">${esc(C.fmtIst(e.at))} · ${esc(e.stage)}${e.ack ? ` · ${esc(e.ack)}` : ""}${e.reason ? ` · “${esc(e.reason)}”` : ""} · ${esc(e.by)}</p>`).join("")}
+    <p class="hint"><b>Next:</b> ${esc(tr.next)}</p>
+    ${tr.plan ? `<div class="tf tf--a"><b>Fix plan: ${esc(tr.plan.what)}</b>${tr.plan.steps.map((x) => `<span class="fd">· ${esc(x)}</span>`).join("")}${tr.plan.law ? `<span class="lawc">${esc(tr.plan.law)}</span>` : ""}</div>` : ""}
+  </details>
+  ${valuePanel(s)}`;
+}
+
+// ---------- intake (voice is for intake and explanation only, never identity) and the case manager ----------
+let lastRun = null;
+const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+function agentsPanel(s) {
+  const tx = s.facts.intakeTranscript?.value || "";
+  const hop = (j) => lastRun?.hops.find((h) => h.job === j);
+  const intake = hop("intake"), law = hop("law_router"), plan = hop("planner"), consent = hop("consent"), rec = hop("records"), trk = hop("tracker");
+  return `<details class="panel"><summary><h3 style="display:inline">Intake and the case manager (Lyzr)</h3></summary>
+    <p class="hint">Voice is used for intake and for explaining, never for identity. The transcript is a draft the operator reads before recording it.</p>
+    <textarea class="inl" id="ixText" rows="3" placeholder="What the family says: who died, who the children are (daughters too)…">${esc(tx)}</textarea>
+    <span class="tqrow">${SR ? `<button class="dbtn" id="ixMic">🎙 Speak (Kannada)</button>` : `<span class="hint">This browser has no speech recognition; type instead. Sarvam / Bhashini speech needs a key (HANDOFF).</span>`}<button class="dbtn" id="ixSave">Record what the family said</button></span>
+    <span class="tqrow"><button class="dbtn dbtn--solid" id="mgrRun">Run the case manager</button></span>
+    ${lastRun ? `<p class="hint">${esc(lastRun.note)}</p>
+      <ol class="tqs">${lastRun.hops.map((h) => `<li class="tq"><b>${esc(h.job)}</b><span class="caps muted">${esc(h.component)}</span>${h.job === "manager" ? `<span class="hint">next: ${esc(h.out.next)} · ${esc(h.out.why || "")}</span>` : ""}${(h.notes || []).map((n) => `<span class="hint">Gate: ${esc(n)}</span>`).join("")}</li>`).join("")}</ol>
+      ${intake ? `<div class="tf tf--a"><b>Intake draft (not a fact)</b>${intake.out.heirs.map((h) => `<span class="fd">${esc(h.rel)}: ${esc(h.name)}</span>`).join("")}${intake.out.ask.map((a) => `<span class="ff">${esc(a)}</span>`).join("")}<button class="dbtn" id="ixUse">I checked it: copy to the family's list</button></div>` : ""}
+      ${rec ? `<p class="hint"><b>Records to fetch:</b> ${esc(rec.out.fetch.join(", ") || "none")}${rec.out.missing.length ? ` · missing: ${esc(rec.out.missing.join("; "))}` : ""}</p>` : ""}
+      ${law ? `<div class="tf"><b>Why this colour (Law-router)</b><span lang="kn">${esc(law.out.kn)}</span><span class="fd">${esc(law.out.en)}</span>${"speechSynthesis" in window ? `<button class="dbtn" id="sayKn">🔊 Read aloud in Kannada</button>` : ""}</div>` : ""}
+      ${plan ? `<div class="tf"><b>Plan (Planner)</b>${plan.out.steps.map((x, i) => `<span class="fd">${i + 1}. ${esc(x)}</span>`).join("")}</div>` : ""}
+      ${consent ? `<div class="tf"><b>Consent messages (drafts; each heir signs on their own phone)</b>${consent.out.messages.map((m) => `<span class="fd"><b>${esc(m.name)}</b>: <span lang="kn">${esc(m.kn)}</span></span>`).join("")}</div>` : ""}
+      ${trk && trk.out.extra.length ? `<div class="tf"><b>Tracker's extra steps</b>${trk.out.extra.map((x) => `<span class="fd">${esc(x)}</span>`).join("")}</div>` : ""}` : ""}
+  </details>`;
+}
+async function managerRun() {
+  toast("Case manager running…");
+  const { localAgent } = await import("../core/agents.mjs");
+  lastRun = await runManager(st(), { now: now(), call: (job, input) => agent(job, input), fallback: localAgent });
+  for (const h of lastRun.hops) log.push({ type: "agent", job: h.job, component: h.component, out: h.out, notes: h.notes, by: `agent:${h.job}`, at: now().toISOString() });
+  save(); render();
+}
+function listen() {
+  const r = new SR(); r.lang = "kn-IN"; r.interimResults = false; r.maxAlternatives = 1;
+  r.onresult = (e) => { const t = [...e.results].map((x) => x[0].transcript).join(" "); $("#ixText").value = ($("#ixText").value + " " + t).trim(); toast("Heard. Read it and correct it before recording."); };
+  r.onerror = (e) => toast(`Speech: ${e.error}`, true); r.start(); toast("Listening (Kannada)…");
+}
+function sayKn(text) { const u = new SpeechSynthesisUtterance(text); u.lang = "kn-IN"; const v = speechSynthesis.getVoices().find((x) => /kn/i.test(x.lang)); if (v) u.voice = v; else toast("No Kannada voice on this device; the operator reads it aloud.", true); speechSynthesis.speak(u); }
+
+// ---------- after the mutation: value range and lender file ----------
+function valuePanel(s) {
+  const v = s.facts.valuation?.value || {}; const r = valuation(s, now()); const L = lenderData(s, now());
+  const lw = lastRun?.hops.find((h) => h.job === "lender_writer");
+  return `<details class="panel"><summary><h3 style="display:inline">Value range and lender file (${L.ready ? "ready" : "not a lender file"})</h3></summary>
+    <p class="hint">Type the guidance value from Kaveri and the comparable sales from the EC. The range is never a price; it leans low, shows its sample size and expires in 72 hours. No figures are filled in for you.</p>
+    <span class="tqrow"><input class="inl" id="vGuide" type="number" min="0" placeholder="Guidance value, Rs per acre" value="${esc(v.guidancePerAcre ?? "")}"><input class="inl" id="vSrc" placeholder="Source (Kaveri, date)" value="${esc(v.guidanceSource ?? "")}"></span>
+    <textarea class="inl" id="vSales" rows="4" placeholder="One EC sale per line: dd/mm/yyyy, extent a-gg, consideration Rs">${esc((v.sales || []).map((x) => `${x.date}, ${x.extent}, ${x.consideration}`).join("\n"))}</textarea>
+    <span class="tqrow"><button class="dbtn" id="vSave">Record the inputs</button><button class="dbtn dbtn--solid" id="lenderPdf">Lender file (PDF with QR)</button></span>
+    ${r ? (r.ok ? `<p class="tf tf--g"><b>Low end ${esc(inr(r.low))} · range ${esc(inr(r.low))} to ${esc(inr(r.high))}</b><span class="fd">${esc(r.method)}. Sample size ${r.n}${r.dropped ? ` (${r.dropped} row(s) unusable)` : ""}. Guidance floor ${esc(inr(r.floor))}${r.flooredAtGuidance ? " (the low end sits on the floor)" : ""}. Expires ${esc(C.fmtIst(r.expires))}.</span><span class="ff">${esc(r.label)}</span></p>`
+      : `<p class="tf tf--a"><b>No range.</b> ${esc(r.reason || "")}${r.floor ? ` Guidance floor ${esc(inr(r.floor))}.` : ""}</p>`) : ""}
+    <p class="hint"><b>Lender file:</b> ${L.ready ? "ready" : `NOT A LENDER FILE: ${esc(L.why.join("; "))}`}. QR holds the case id and SHA-256 ${esc(L.hash.slice(0, 16))}…</p>
+    ${lw ? `<p class="hint"><b>Lender-file writer (gated):</b> ${esc(lw.out.summary)}</p>` : ""}
+  </details>`;
+}
+
+// ---------- consent from each heir (eSign sandbox, clearly labelled; in person + second operator) ----------
+function consentPanel(s) {
+  const c = consentState(s, now()); if (!c.rows.length) return `<p class="hint">Consent opens once the heir checklist lists who must sign.</p>`;
+  return `<div class="tf ${c.all ? "tf--g" : "tf--a"}"><b>Consent: ${c.rows.filter((r) => r.counts).length} of ${c.rows.length} heirs counted</b>
+    <span class="hint">Aadhaar eSign needs a licensed eSign Service Provider contract (not configured). ${esc(SANDBOX_LABEL)} In person counts only after a second operator reviews the recorded statement.</span>
+    ${c.rows.map((r) => `<span class="fd"><b>${esc(r.name)}</b> (${esc(r.rel)}): ${esc(r.state)}</span><span class="tqrow">
+      <button class="dbtn" data-cs="requested" data-h="${esc(r.name)}">Send eSign link (sandbox)</button><button class="dbtn" data-cs="signed-sandbox" data-h="${esc(r.name)}">Simulate eSign (SANDBOX)</button>
+      <button class="dbtn" data-cs="signed-in_person" data-h="${esc(r.name)}">Signed in person</button><button class="dbtn" data-cs="reviewed" data-h="${esc(r.name)}">Review (second person)</button><button class="dbtn dbtn--red" data-cs="declined" data-h="${esc(r.name)}">Declined</button></span>`).join("")}</div>`;
+}
+function consentAct(action, heir) {
+  const docHash = sha256(new Uint8Array(filingPdf(st(), now())));
+  if (action === "requested") { const r = consentRequest(heir, docHash, esignConfig({}), now()); return act({ type: "consent", heir, action: "requested", mode: r.mode, txn: r.txn, docHash, label: r.label }); }
+  if (action === "signed-sandbox") return act({ type: "consent", heir, action: "signed", mode: "sandbox", txn: consentRequest(heir, docHash, { mode: "sandbox" }, now()).txn, docHash, label: SANDBOX_LABEL });
+  if (action === "signed-in_person") return act({ type: "consent", heir, action: "signed", mode: "in_person", docHash, note: "statement recorded at the desk" });
+  if (action === "reviewed") { const note = prompt(`What did you review for ${heir}? (recorded statement, photo ID)`); if (note === null) return; return act({ type: "consent", heir, action: "reviewed", note }); }
+  if (action === "declined") return act({ type: "consent", heir, action: "declined", docHash });
+}
+
+// ---------- live public records (one request per case per source; failure reads UNKNOWN) ----------
+const SRC = [["rtc", "Bhoomi RTC"], ["mutation", "Mutation extract"], ["rccms", "e-Chawadi court cases"], ["mutationStatus", "e-Chawadi mutation status"], ["epouti", "e-Chawadi e-Pauti"]];
+function recordsPanel(s) {
+  const off = C.officials(s).slice(-1)[0]; const v = (k) => (off && C.val(off, k)) || "";
+  return `<details class="panel"><summary><h3 style="display:inline">Official records: live fetch (${s.records.length})</h3></summary>
+    <p class="hint">The server makes one request per case per source, stamps the copy with its time and SHA-256, and reads UNKNOWN on any failure. A fetched record is evidence: you read it, then answer the question above. Endpoint parameters are not yet verified against the live portals.</p>
+    <span class="tqrow"><input class="inl" id="rqVillage" placeholder="Village" value="${esc(v("village"))}"><input class="inl" id="rqSurvey" placeholder="Survey no." value="${esc(v("survey"))}" style="width:7em"></span>
+    <span class="tqrow"><input class="inl" id="rqTaluk" placeholder="Taluk" value="${esc(v("taluk"))}"><input class="inl" id="rqDistrict" placeholder="District code"><input class="inl" id="rqHobli" placeholder="Hobli code" style="width:7em"></span>
+    <span class="tqrow">${SRC.map(([k, t]) => `<button class="dbtn" data-rec="${k}">${esc(t)}</button>`).join("")}</span>
+    <ol class="tqs">${s.records.slice().reverse().map((r) => `<li class="tq ${r.status === "fetched" ? "" : "tq--unk"}"><b>${esc(r.source)}: ${r.status === "fetched" ? "fetched" : "UNKNOWN"}</b>
+      <span class="hint">${esc(r.status === "fetched" ? r.summary : r.reason)}</span><span class="caps muted">${esc(C.fmtIst(r.fetchedAt))} · asked by ${esc(r.by)}${r.sha256 ? ` · SHA-256 ${esc(r.sha256.slice(0, 16))}…` : ""}${r.verifiedEndpoint ? "" : " · endpoint unverified"}</span></li>`).join("")}</ol>
+  </details>`;
+}
+async function fetchRec(kind) {
+  const query = { village: $("#rqVillage").value, survey: $("#rqSurvey").value, taluk: $("#rqTaluk").value, district: $("#rqDistrict").value, hobli: $("#rqHobli").value };
+  const src = SRC.find((x) => x[0] === kind)[1]; let r;
+  if (!(await health())) r = { kind, source: src, status: "unknown", reason: "no server: this page is the static build, which cannot reach the portals", fetchedAt: now().toISOString(), query };
+  else { toast(`Asking ${src}…`); try { r = await fetch(`api/records/${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ caseId: key, query }) }).then((x) => x.json()); }
+    catch { r = { kind, source: src, status: "unknown", reason: "the desk could not reach its own server", fetchedAt: now().toISOString(), query }; } }
+  act({ type: "record", ...r, at: now().toISOString() });
+}
+
+// ---------- triage, heirs, questions, record checks ----------
+const TONE = { GREEN: "g", AMBER: "a", RED: "r", "NO PATH": "k" };
+const lawChip = (l) => `<span class="lawc" title="${esc(l.says)}">${esc(citeText(l.id))}</span>`;
+function renderTriage(s, v) {
+  const t = v.triage, h = t.heirs, d = deskChecks(s, log);
+  const qs = questionsFor(s);
+  const fRow = (f) => `<li class="tf tf--${TONE[f.colour]}"><span class="tchip tchip--${TONE[f.colour]}">${esc(f.colour)}${f.flag ? " + flag" : ""}${f.unknown ? " · unknown" : ""}</span>
+    <b>${esc(f.title)}</b><span class="fd">${esc(f.why)}</span><span class="ff">Next: ${esc(f.next)}</span>
+    <span class="tlaw"><span class="caps muted">Rule ${esc(f.rule)}${f.code ? ` · case ${esc(f.code)}` : ""}</span>${f.law.map(lawChip).join("")}</span></li>`;
+  const q = (Q) => { const cur = s.facts[Q.key];
+    const input = Q.number ? `<input class="inl" type="number" min="0" max="20" data-fq="${Q.key}" value="${esc(cur?.value ?? "")}" style="width:5em">`
+      : `<select class="inl" data-fq="${Q.key}"><option value="">Unknown (not asked)</option>${Q.options.map(([val, lab]) => `<option value="${esc(val)}" ${cur?.value === val ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select>`;
+    return `<li class="tq ${cur ? "" : "tq--unk"}"><span>${esc(Q.ask)} <span lang="kn" class="muted">${esc(Q.kn)}</span></span><span class="caps muted">Source: ${esc(Q.source)}${cur ? ` · recorded by ${esc(cur.by)}, ${esc(C.fmtIst(cur.at))}` : " · UNKNOWN"}</span>
+      <span class="tqrow">${input}<button class="dbtn" data-fact="${Q.key}">Record</button></span></li>`; };
+  // Keep open panels open across re-renders (every recorded action re-renders the desk).
+  const wasOpen = [...$("#triBox").querySelectorAll("details")].map((d) => d.open);
+  setTimeout(() => { const ds = $("#triBox").querySelectorAll("details"); if (wasOpen.length === ds.length) ds.forEach((d, i) => { d.open = wasOpen[i]; }); });
+  $("#triBox").innerHTML = `
+  <div class="tcol">
+    <div class="tverdict tverdict--${TONE[t.colour]}"><span class="caps">Triage</span><b>${esc(t.label)}</b><span class="hint">${esc(t.note)} ${t.unknowns ? `${t.unknowns} unknown${t.unknowns === 1 ? "" : "s"}: an unknown is never read as clear.` : ""}</span></div>
+    <ol class="tfl">${t.findings.map(fRow).join("")}</ol>
+    <details class="tsteps"><summary class="caps">The path through the decision tree</summary><ol>${t.steps.map((x) => `<li><b>${esc(x.q)}</b> ${esc(x.a)}${x.src ? ` <span class="muted">(${esc(x.src)})</span>` : ""}</li>`).join("")}</ol></details>
+  </div>
+  <div class="tcol">
+    <div class="panel"><h3>Heir checklist: who must sign</h3>
+      <p class="hint">${h.basis ? `${esc(h.basis.note)} ${lawChip(h.basis.law)}` : "Answer the law and the deceased's sex first; the checklist follows the law that applies."}</p>
+      ${h.tree ? `<table class="ftable"><tr><th>On the certificate</th><th>Relation</th><th>Signs?</th></tr>${h.members.length ? h.rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.rel)}</td><td class="${r.mustSign ? "m--ok" : "muted"}" title="${esc(r.why)}">${r.mustSign ? "Must sign" : "Not in first group"}</td></tr>`).join("") || h.members.map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.label)}</td><td class="muted">—</td></tr>`).join("") : `<tr><td colspan="3" class="muted">No member approved on the certificate yet.</td></tr>`}</table>` : `<p class="hint">No family tree certificate on file. The café worker can apply for it at the Nadakacheri from this desk.</p>`}
+      ${h.problems.map((p) => `<p class="tf tf--${TONE[p.colour]}"><span class="tchip tchip--${TONE[p.colour]}">${esc(p.colour)}</span> <b>${esc(p.title)}</b></p>`).join("")}
+    </div>
+    ${h.defaultShares ? `<div class="panel tshare"><h3>What the law gives if there is no will</h3><p class="hint"><b>${esc(h.defaultShares.label)}</b> ${lawChip(h.defaultShares.rule)}</p>
+      <table class="ftable">${h.defaultShares.rows.map((r) => `<tr><td>${esc(r.who)}</td><td>${esc(r.rel)}</td><td>${esc(r.share)}</td></tr>`).join("")}</table>
+      ${h.defaultShares.caveats.map((c) => `<p class="hint">${esc(c)}</p>`).join("")}</div>` : `<p class="hint">Default shares are shown only for a Hindu man's intestate case with every heir question answered and no problem open. A will, if any, decides; the office records shares.</p>`}
+    ${afterPanels(s, v)}
+  </div>
+  <div class="tcol">
+    <details class="panel" open><summary><h3 style="display:inline">Questions the triage needs (${qs.filter((Q) => !s.facts[Q.key]).length} unknown)</h3></summary>
+      <p class="hint">A person records each answer, with where it came from. Agents can't. Ask daughters directly.</p><ol class="tqs">${qs.map(q).join("")}</ol></details>
+    ${agentsPanel(s)}
+    ${recordsPanel(s)}
+    <details class="panel"><summary><h3 style="display:inline">Record checks and reading aids</h3></summary>
+      <p class="hint" id="storeNote">${esc(storeNote)}</p>
+      <p class="hint"><b>Case SHA-256</b> <code class="hash">${esc(d.attest.caseHash)}</code> over ${d.attest.events} log events. ${esc(d.attest.disclaimer)}</p>
+      <p class="hint"><b>Parcel ledger</b>: ${d.ledger.entries.length} official fetch(es), chain ${d.ledger.check.ok ? "intact" : `broken at ${d.ledger.check.brokenAt}`}. ${esc(d.ledger.note)}</p>
+      ${d.ledger.entries.map((e) => `<p class="hint">#${e.seq} ${esc(e.kind)} · ${esc(e.assertedBy)} · ${esc(e.docRef)} · <code class="hash">${esc(e.hash.slice(0, 16))}…</code></p>`).join("")}
+      <p class="hint"><b>30-year title chain</b>: ${d.chain.state === "unknown" ? "UNKNOWN. " : ""}${d.chain.gaps.map((g) => esc(g.evidence)).join(" ")}</p>
+      <p class="hint"><b>Tenure words</b>: ${d.tenure.length ? d.tenure.map((x) => `${esc(x.title)}: ${esc(x.flag)}`).join("; ") + " (raised as flags)" : "none seen on any page"}.</p>
+      ${d.glossary.map((g) => `<p class="hint"><b>${esc(g.title)}</b>: ${g.hits.map((x) => `<span lang="kn">${esc(x.term)}</span> = ${esc(x.gloss_en)}${x.needs_human ? " (more than one meaning: a person reads it)" : ""}`).join("; ")}</p>`).join("")}
+    </details>
+  </div>`;
 }
 
 function paperState(p) {
@@ -188,8 +382,26 @@ function renderWill(s, p) {
   const a = sigCrop(p.id), b = ref && sigCrop(ref); if (a) $("#sigA").appendChild(a); if (b) $("#sigB").appendChild(b);
 }
 function renderAgents(s, p) {
-  const notes = s.agents.filter((a) => a.paperId === p.id);
-  $("#agentBox").innerHTML = notes.length ? `<div class="panel"><h3>What the agents said (advice only)</h3>${notes.map((a) => `<p class="hint"><b>${esc(a.component)}</b> · ${esc(a.job)}: ${esc(summary(a))}</p>`).join("")}</div>` : "";
+  const notes = s.agents.filter((a) => a.paperId === p.id && a.job !== "readers");
+  const two = [...s.agents].reverse().find((a) => a.paperId === p.id && a.job === "readers");
+  $("#agentBox").innerHTML = (notes.length ? `<div class="panel"><h3>What the agents said (advice only)</h3>${notes.map((a) => `<p class="hint"><b>${esc(a.component)}</b> · ${esc(a.job)}: ${esc(summary(a))}</p>`).join("")}</div>` : "")
+    + `<div class="panel"><h3>Two readers</h3><p class="hint">Reader A (printed: Sarvam Vision, or this browser's Tesseract) and reader B (handwriting: Bhashini). Only words both agree on count; every other word goes to you. Agreement is not truth: format checks and the official copy still decide.</p>
+      <button class="dbtn" id="twoRead">Run the two-reader check</button>
+      ${two ? `<p class="hint"><b>${esc(two.out.a)}</b> vs <b>${esc(two.out.b || "reader B absent")}</b> · ${two.out.rate == null ? "nothing agreed: only one reader" : `${two.out.agreed} of ${two.out.total} words agree (${Math.round(two.out.rate * 100)}%)`}${two.out.reason ? ` · ${esc(two.out.reason)}` : ""}</p>
+        <ol class="tqs">${two.out.toPerson.slice(0, 12).map((w) => `<li class="hint">Line ${w.line}: ${w.a != null || w.b != null ? `A “${esc(w.a ?? "—")}” · B “${esc(w.b ?? "—")}”` : esc(w.text)} · ${esc(w.why)}</li>`).join("")}${two.out.toPerson.length > 12 ? `<li class="hint">…and ${two.out.toPerson.length - 12} more</li>` : ""}</ol>` : ""}</div>`;
+}
+async function twoReaders() {
+  const p = st().papers[sel]; const img = images.get(sel); if (!p || !img) return;
+  const { agreement } = await import("../core/readers.mjs");
+  let A = { lines: p.ocr.lines.map((l) => l.text), component: "Tesseract in this browser (reader A stand-in: no Sarvam key)" }, B = null, reason = "";
+  if (await health()) {
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0);
+    try { const r = await fetch("api/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: c.toDataURL("image/png").split(",")[1] }) }).then((x) => x.json());
+      if (r.a) A = r.a; if (r.b) B = r.b; reason = r.reason || ""; } catch { reason = "server not reachable"; }
+  } else reason = "no server: reader B needs the Bhashini key on a server";
+  const g = agreement(A.lines, B ? B.lines : null);
+  log.push({ type: "agent", job: "readers", paperId: sel, component: "two-reader agreement (code)", out: { a: A.component, b: B?.component || null, agreed: g.agreed, total: g.total, rate: g.rate, toPerson: g.toPerson.slice(0, 60), reason }, by: "agent:readers", at: now().toISOString() });
+  save(); render();
 }
 const summary = (a) => a.job === "reader" ? (a.out.fields.length ? `${a.out.fields.length} fields compared with the OCR` : "no disagreement with the OCR") : a.job === "skeptic" ? (a.out.checks.map((c) => c.title).join("; ") || "nothing to add") : a.job === "will_checker" ? `${a.out.witnesses.length} witness line(s) found; registration: ${a.out.registration || "not found"}; ${a.out.bequests.length} bequest(s) copied as written` : "";
 
@@ -215,7 +427,7 @@ function renderId(s) {
     <div id="cam"></div><span style="display:flex;gap:.4em;flex-wrap:wrap"><input class="inl" id="idName" placeholder="Applicant's name as on their photo ID" style="flex:1"><button class="dbtn dbtn--solid" id="idRec">Record the check</button></span></div>`;
 }
 function renderAudit() {
-  $("#audit").innerHTML = log.map((e) => `<li>${esc(C.fmtIst(e.at))} · ${esc(e.by)} · ${esc(e.type)}${e.key ? ` ${esc(e.key)}` : ""}${e.action ? ` ${esc(e.action)}` : ""}${e.flagId ? ` ${esc(e.flagId)}` : ""}${e.item ? ` ${esc(e.item)} ${esc(e.mark)}` : ""}${e.component ? ` · ${esc(e.component)}` : ""}${e.title ? ` · ${esc(e.title)}` : ""}</li>`).join("");
+  $("#audit").innerHTML = log.map((e) => `<li>${esc(C.fmtIst(e.at))} · ${esc(e.by)} · ${esc(e.type)}${e.key ? ` ${esc(e.key)}` : ""}${e.type === "fact" ? ` = ${esc(e.value)}` : ""}${e.action ? ` ${esc(e.action)}` : ""}${e.flagId ? ` ${esc(e.flagId)}` : ""}${e.item ? ` ${esc(e.item)} ${esc(e.mark)}` : ""}${e.component ? ` · ${esc(e.component)}` : ""}${e.title ? ` · ${esc(e.title)}` : ""}</li>`).join("");
 }
 
 // ---------- identity capture ----------
@@ -257,6 +469,24 @@ document.addEventListener("click", async (ev) => {
   else if (d.w) act({ type: "will_mark", item: d.w, mark: d.m, note: document.querySelector(`[data-wn="${d.w}"]`).value.trim() });
   else if (d.rv) act({ type: "identity_review", personId: d.rv, mark: d.m, note: document.querySelector(`[data-in="${CSS.escape(d.rv)}"]`).value.trim() || (d.m === "match" ? "" : "see clip") }) ;
   else if (t.id === "idRec") recordIdentity();
+  else if (d.rec) fetchRec(d.rec);
+  else if (t.id === "ixMic") listen();
+  else if (t.id === "ixSave") { const v = $("#ixText").value.trim(); if (!v) return toast("Nothing to record.", true); act({ type: "fact", key: "intakeTranscript", value: v, source: "the family, spoken or typed at the desk" }); }
+  else if (t.id === "mgrRun") managerRun();
+  else if (t.id === "twoRead") twoReaders();
+  else if (d.cs) consentAct(d.cs, d.h);
+  else if (t.id === "vSave") { const sales = $("#vSales").value.split("\n").map((l) => l.split(",").map((x) => x.trim())).filter((a) => a.length >= 3 && a[0]).map(([date, extent, ...c]) => ({ date, extent, consideration: c.join("") }));
+    act({ type: "fact", key: "valuation", value: { guidancePerAcre: +$("#vGuide").value || null, guidanceSource: $("#vSrc").value.trim() || null, sales }, source: "Kaveri guidance value and EC, typed by the operator" }); }
+  else if (t.id === "lenderPdf") { const lw = lastRun?.hops.find((h) => h.job === "lender_writer"); const b = new Blob([lenderPdf(st(), now(), lw?.out.summary || null)], { type: "application/pdf" }); window.open(URL.createObjectURL(b), "_blank"); }
+  else if (t.id === "ixUse") { const h = lastRun?.hops.find((x) => x.job === "intake"); if (h) act({ type: "fact", key: "heirsDeclared", value: h.out.heirs, source: "intake draft, checked by the operator" }); }
+  else if (t.id === "sayKn") { const h = lastRun?.hops.find((x) => x.job === "law_router"); if (h) sayKn(h.out.kn); }
+  else if (t.id === "nkSave") { const h = parseHeirs($("#nkHeirs").value); if (!h.length) return toast("Type at least one family member.", true); act({ type: "fact", key: "heirsDeclared", value: h, source: "family, at the desk" }); }
+  else if (d.nk) act({ type: "nk", action: d.nk, ack: $("#nkAck").value.trim() });
+  else if (t.id === "fpPdf") { const b = new Blob([filingPdf(st(), now())], { type: "application/pdf" }); window.open(URL.createObjectURL(b), "_blank"); }
+  else if (t.id === "trAdd") { const stage = $("#trStage").value, note = $("#trNote").value.trim(); act({ type: "track", stage, ...(stage === "filed" ? { ack: note } : stage === "rejected" ? { reason: note } : { note }) }); }
+  else if (d.fact) { const el = document.querySelector(`[data-fq="${d.fact}"]`); const Q = QUESTIONS.find((x) => x.key === d.fact);
+    if (!el.value) return toast("Pick an answer. If you don't know, leave it: it stays unknown.", true);
+    act({ type: "fact", key: d.fact, value: el.value, source: Q?.source || "operator" }); }
   else if (t.id === "vOrig" || t.id === "vEnh") { view = t.id === "vEnh" ? "enh" : "orig"; renderViewer(st()); }
   else if (t.id === "later") { hoursLater = hoursLater ? 0 : C.TTL_HOURS + 1; render(); }
   else if (t.id === "recheck" && !busy) { busy = true; const c = INDEX.find((x) => x.key === key); await addPaper({ paperId: c.later.id, kind: c.later.kind, title: c.later.title + " (re-check)", role: "official", file: c.later.file, ref: "Bhoomi RTC (simulated), re-check", signals: false }); busy = false; sel = c.later.id; progress(""); render(); }

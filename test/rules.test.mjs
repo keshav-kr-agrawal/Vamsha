@@ -47,6 +47,7 @@ test("R3: a mismatch with the official record cannot be cleared by anyone", () =
 });
 test("R4: there is no share calculation anywhere in the code", () => {
   for (const d of ["core", "web/js"]) for (const f of fs.readdirSync(path.join(root, d))) {
+    if (fs.statSync(path.join(root, d, f)).isDirectory()) continue; // core/vendor holds third-party code (QR encoder)
     const src = fs.readFileSync(path.join(root, d, f), "utf8");
     // fraction.mjs is exact arithmetic; ledger.mjs and chain.mjs use it only to compare shares as written on deeds.
     if (f === "fraction.mjs") continue;
@@ -76,9 +77,19 @@ test("R6: re-check against a changed official record is a hard flag naming the f
   const r = runScenario(CASES.find((c) => c.key === "sold"), OCR, { late: true }); const f = r.status.flags.find((x) => x.id.startsWith("recheck:"));
   assert.ok(f.hard); assert.match(f.detail, /owner/);
 });
-test("R7: identity needs a recorded video reviewed by a second person; no voice input anywhere", () => {
+// The 19 Dec plan allows Kannada voice for intake and explanation only (docs/winning-plan.md S0). Voice is never
+// identity, and what is heard only fills a text box a person reads and records; it never becomes an event itself.
+test("R7: identity needs a recorded video reviewed by a second person; voice only fills the intake box", () => {
   const s = status(reduce(open("clean")), NOW); assert.ok(s.flags.some((f) => f.id === "id:none"));
-  for (const f of fs.readdirSync(path.join(root, "web/js"))) assert.doesNotMatch(fs.readFileSync(path.join(root, "web/js", f), "utf8"), /SpeechRecognition|webkitSpeech/, f);
+  for (const f of fs.readdirSync(path.join(root, "web/js"))) {
+    const src = fs.readFileSync(path.join(root, "web/js", f), "utf8");
+    if (!/SpeechRecognition|webkitSpeech/.test(src)) continue;
+    assert.equal(f, "desk.js", `${f} uses speech recognition`);
+    const listen = src.slice(src.indexOf("function listen()"), src.indexOf("function sayKn("));
+    assert.ok(listen.length > 0 && !/act\(|log\.push|identity/.test(listen), "speech only fills #ixText; it never records an event");
+    const id = src.slice(src.indexOf("async function recordIdentity()"), src.indexOf("async function recordIdentity()") + 3000);
+    assert.doesNotMatch(id, /SpeechRecognition|listen\(|\bSR\b/, "identity never uses voice");
+  }
 });
 test("R8: a will with one witness, or a signature marked different, stops the case", () => {
   const r = runScenario(CASES.find((c) => c.key === "will"), OCR); assert.ok(r.status.flags.some((f) => f.id === "will:witnesses" && f.hard));

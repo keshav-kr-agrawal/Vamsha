@@ -61,3 +61,31 @@
 .progress { color: var(--ink-soft); }
 input.inl { font: inherit; padding: .3em; border: 1px solid var(--rule-dark); border-radius: 3px; width: 100%; background: var(--paper); color: var(--ink); }
 @media (max-width: 1000px) { .dgrid { grid-template-columns: 1fr; } .dbar { grid-template-columns: 1fr 1fr; } }
+
+/* Triage panel (19 Dec 2026) */
+.tri { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 1em; padding: 1em; border-bottom: 1px solid var(--rule); }
+.tcol { display: grid; gap: .8em; align-content: start; min-width: 0; }
+.tverdict { display: grid; gap: .3em; padding: 1em; border-radius: 4px; }
+.tverdict b { font-size: 1.35em; }
+.tverdict--g { background: var(--moss-100); color: var(--moss-700); } .tverdict--a { background: var(--ochre-100); color: var(--ochre-700); }
+.tverdict--r { background: var(--red-100); color: var(--red-600); } .tverdict--k { background: var(--ink); color: var(--paper); }
+.tverdict--k .hint { color: var(--paper); opacity: .8; }
+.tfl, .tqs { list-style: none; display: grid; gap: .5em; padding: 0; margin: 0; }
+.tf { display: grid; gap: .25em; padding: .6em .8em; border-left: 3px solid var(--rule); }
+.tf--g { border-color: var(--moss-600); } .tf--a { border-color: var(--ochre-700); } .tf--r { border-color: var(--red-600); } .tf--k { border-color: var(--ink); }
+.tf .fd { color: var(--ink-soft); font-size: .92em; } .tf .ff { font-size: .9em; }
+.tchip { justify-self: start; font-size: .72em; text-transform: uppercase; letter-spacing: .04em; padding: .12em .55em; border-radius: 2em; }
+.tchip--g { background: var(--moss-100); color: var(--moss-700); } .tchip--a { background: var(--ochre-100); color: var(--ochre-700); }
+.tchip--r { background: var(--red-100); color: var(--red-600); } .tchip--k { background: var(--ink); color: var(--paper); }
+.tlaw { display: flex; flex-wrap: wrap; gap: .35em; align-items: center; }
+.lawc { font-size: .78em; padding: .1em .5em; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--rule); cursor: help; }
+.tq { display: grid; gap: .25em; padding: .45em 0; border-bottom: 1px dashed var(--rule); }
+.tq--unk > span:first-child::before { content: "? "; color: var(--ochre-700); font-weight: 700; }
+.tqrow { display: flex; gap: .4em; flex-wrap: wrap; } .tqrow select { flex: 1; min-width: 10em; }
+.tshare { box-shadow: inset 0 0 0 1px var(--ochre-700); }
+.hash { font-size: .8em; word-break: break-all; }
+.tsteps ol { padding-left: 1.2em; display: grid; gap: .3em; font-size: .92em; }
+@media (max-width: 1000px) { .tri { grid-template-columns: 1fr; } }
+.tfl, .tqs { max-height: 62vh; overflow-y: auto; }
+.draft { white-space: pre-wrap; font-size: .82em; background: var(--paper-3); padding: .6em; border-radius: 3px; max-height: 18em; overflow: auto; }
+textarea.inl { width: 100%; font: inherit; }

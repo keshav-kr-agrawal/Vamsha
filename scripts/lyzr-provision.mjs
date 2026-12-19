@@ -6,7 +6,10 @@ const key = process.env.LYZR_API_KEY; if (!key) { console.error("Set LYZR_API_KE
 const base = process.env.LYZR_BASE || "https://agent-prod.studio.lyzr.ai";
 const model = process.argv[2] || process.env.LYZR_MODEL || "gpt-4o-mini";
 const ids = {};
+// LYZR_ONLY=manager,intake,... creates only those (the four v2 agents already exist; see HANDOFF).
+const only = (process.env.LYZR_ONLY || "").split(",").map((x) => x.trim()).filter(Boolean);
 for (const [job, a] of Object.entries(AGENTS)) {
+  if (only.length && !only.includes(job)) continue;
   const res = await fetch(`${base}/v3/agents/`, { method: "POST", headers: { "x-api-key": key, "content-type": "application/json" },
     body: JSON.stringify({ name: a.lyzrName + (process.env.LYZR_NAME_SUFFIX ?? "-v2"), description: a.goal, agent_role: a.role, agent_goal: a.goal, agent_instructions: a.instructions,
       provider_id: "OpenAI", model, temperature: 0, top_p: 1, llm_credential_id: "lyzr_openai", features: [], tools: [] }) });

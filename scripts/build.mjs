@@ -6,7 +6,8 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."); cons
 fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(path.join(root, "web"), out, { recursive: true });
 fs.mkdirSync(path.join(out, "core"), { recursive: true });
-for (const f of fs.readdirSync(path.join(root, "core"))) if (f.endsWith(".mjs") && f !== "node-ocr.mjs") fs.copyFileSync(path.join(root, "core", f), path.join(out, "core", f));
+for (const f of fs.readdirSync(path.join(root, "core"))) if (f.endsWith(".mjs") && !["node-ocr.mjs", "store.mjs"].includes(f)) fs.copyFileSync(path.join(root, "core", f), path.join(out, "core", f));
+fs.cpSync(path.join(root, "core", "vendor"), path.join(out, "core", "vendor"), { recursive: true });
 fs.mkdirSync(path.join(out, "data"), { recursive: true });
 fs.copyFileSync(path.join(root, "test/fixtures/ocr.json"), path.join(out, "data/ocr.json"));
 if (fs.existsSync(path.join(root, "bench/results.json"))) fs.copyFileSync(path.join(root, "bench/results.json"), path.join(out, "data/results.json"));

@@ -42,3 +42,19 @@ The ids (S-…) are referenced from the copy. v2 (15 Dec 2026) added S-ISA63 to 
 
 **Not verified, so not used:** the "67 lakh farmers" Bhoomi figure; "land disputes take 20 years"; NAFIS informal-credit shares; any WhatsApp-specific reach figure.
 **Synthetic, and labelled so everywhere:** every record, name, survey number, guidance value and comparable sale in the app, tests and benchmark (`core/fixtures.mjs`).
+
+### Added 19 Dec 2026 for the triage engine and heir checklist (`core/law.mjs`)
+These section numbers come from the plan and general legal knowledge; the statute text was **not** re-opened in this
+session (the network here blocks indiacode.nic.in and prsindia.org). The desk shows "(confirm)" next to each until a
+person opens the link and ticks it here. S-HSA (above) now also backs the "default shares" panel: the panel shows the
+s.10 rule in words, labelled "what the law gives if there is no will, not a ruling", and those shares are never filed.
+
+| Id | Fact we use | Safe wording | Source |
+|---|---|---|---|
+| S-HSA-15 | A Hindu woman's property on intestacy: s.15(1)(a) sons, daughters, husband first; s.15(2) inherited-from-parents rule; s.30 testamentary succession | as stated; (confirm) | Hindu Succession Act 1956, s.15, s.16, s.30 (India Code): https://www.indiacode.nic.in/bitstream/123456789/1713/1/AAA1956suc___30.pdf |
+| S-KLR136 | Appeals and revision against record-of-rights entries (disputed mutation: AC, then DC) | "a disputed entry is heard by the Assistant Commissioner"; (confirm section number) | Karnataka Land Revenue Act 1964, s.136 (PRS copy): https://prsindia.org/files/bills_acts/acts_states/karnataka/1964/1964KR12.pdf |
+| S-REG-17 | A non-testamentary instrument that releases an interest in immovable property (Rs 100 or more) must be registered | "a release only by registered deed"; (confirm) | Registration Act 1908, s.17(1)(b) (India Code): https://www.indiacode.nic.in/bitstream/123456789/1593/1/A1908-16.pdf |
+| S-RBD13 | A death reported more than one year late is registered only on a magistrate's order | as stated; (confirm) | Registration of Births and Deaths Act 1969, s.13(3) (India Code): https://www.indiacode.nic.in/handle/123456789/1890 |
+| S-BSA111 | Presumption of death of a person not heard of for seven years | "only a court can declare a person presumed dead"; (confirm) | Bharatiya Sakshya Adhiniyam 2023, s.111 (formerly Indian Evidence Act 1872, s.108) (India Code): https://www.indiacode.nic.in/handle/123456789/20063 |
+| S-HMGA8 | A natural guardian needs the court's permission to sell or mortgage a minor's immovable property | as stated; (confirm) | Hindu Minority and Guardianship Act 1956, s.8(2) (India Code): https://www.indiacode.nic.in/handle/123456789/1649 |
+| S-PERSONAL-LAW | Muslims: succession by Muslim personal law; Christians and Parsis: Indian Succession Act 1925, Part V | "the family's personal law applies; Vamsha's checklist covers the HSA only"; (confirm) | Muslim Personal Law (Shariat) Application Act 1937, s.2; Indian Succession Act 1925, ss.31-56 (India Code): https://www.indiacode.nic.in/bitstream/123456789/2385/1/a192539.pdf |

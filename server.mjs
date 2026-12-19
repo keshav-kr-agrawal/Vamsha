@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
 import { lyzrConfig, runAgent, AGENTS } from "./core/agents.mjs";
 import { selfTest } from "./core/selftest.mjs";
+import { fetchRecord, SOURCES } from "./core/records.mjs";
+import { refuse } from "./core/case.mjs";
+import { readerConfig, readWithSarvam, readWithBhashini } from "./core/readers.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +(process.env.PORT || 8080);
@@ -14,15 +17,44 @@ const MOUNTS = [["/core/", path.join(root, "core")], ["/data/", path.join(root, 
 const lyzr = lyzrConfig();
 const json = (res, code, body) => { res.writeHead(code, { "content-type": TYPES[".json"], "cache-control": "no-store" }); res.end(JSON.stringify(body)); };
 async function body(req) { let s = ""; for await (const c of req) { s += c; if (s.length > 2e6) throw new Error("too large"); } return s ? JSON.parse(s) : {}; }
+// The durable store is optional: if node:sqlite can't open the file (read-only host), the desk keeps its browser copy.
+let store = null;
+try { const { openStore } = await import("./core/store.mjs"); store = openStore(process.env.VAMSHA_DB || path.join(root, "vamsha.db")); } catch (e) { console.warn("case store off:", e.message); }
 const runtime = lyzr ? "server · Lyzr agents" : "server · local agents (no Lyzr key)";
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x"); const p = decodeURIComponent(url.pathname);
   try {
-    if (p === "/api/health") return json(res, 200, { ok: true, agents: lyzr ? "lyzr" : "local", runtime, lyzrAgents: Object.values(AGENTS).map((a) => a.lyzrName) });
+    if (p === "/api/health") return json(res, 200, { ok: true, store: !!store, agents: lyzr ? "lyzr" : "local", runtime, lyzrAgents: Object.values(AGENTS).map((a) => a.lyzrName) });
     if (p.startsWith("/api/agent/") && req.method === "POST") {
       const job = p.split("/").pop(); if (!AGENTS[job]) return json(res, 404, { error: "no such agent" });
       const b = await body(req); return json(res, 200, await runAgent(job, b.input, { lyzr, caseId: String(b.caseId || "case").slice(0, 60) }));
+    }
+    // One public-record fetch for one case. The server does it so the portal sees one request, not one per browser.
+    if (p.startsWith("/api/records/") && req.method === "POST") {
+      const kind = p.split("/").pop(); if (!SOURCES[kind]) return json(res, 404, { error: "no such source" });
+      const b = await body(req); const caseId = String(b.caseId || "").slice(0, 60); if (!caseId) return json(res, 400, { error: "caseId needed" });
+      return json(res, 200, await fetchRecord(caseId, kind, b.query || {}));
+    }
+    // The durable case log. The server checks each event against the same rules as the desk before appending.
+    if (p.startsWith("/api/cases/")) {
+      if (!store) return json(res, 503, { error: "case store is off on this server" });
+      const caseId = decodeURIComponent(p.split("/")[3] || "").slice(0, 60);
+      if (req.method === "GET") return json(res, 200, { caseId, events: store.log(caseId), verify: store.verify(caseId) });
+      if (req.method === "POST") {
+        const b = await body(req); const have = store.log(caseId); const add = Array.isArray(b.events) ? b.events : [];
+        const sim = [...have];
+        for (const e of add) { const why = ["field", "clear", "will_mark", "identity_review", "fact"].includes(e.type) ? refuse(sim, e, new Date(e.at || Date.now())) : null;
+          if (why) return json(res, 409, { error: why, at: sim.length }); sim.push(e); }
+        return json(res, 200, store.append(caseId, add, b.from ?? null));
+      }
+    }
+    // Two readers for one page image. A reader without a key, or one that fails, is reported absent with the reason.
+    if (p === "/api/read" && req.method === "POST") {
+      const b = await body(req); const rc = readerConfig(); const why = [];
+      const a = rc.sarvam ? await readWithSarvam(rc.sarvam, b.image).catch((e) => { why.push(`reader A: ${e.message}`); return null; }) : (why.push("reader A: no SARVAM_API_KEY"), null);
+      const bb = rc.bhashini ? await readWithBhashini(rc.bhashini, b.image).catch((e) => { why.push(`reader B: ${e.message}`); return null; }) : (why.push("reader B: no BHASHINI keys"), null);
+      return json(res, 200, { a, b: bb, reason: why.join("; ") });
     }
     if (p === "/api/selftest") return json(res, 200, { ...selfTest(JSON.parse(fs.readFileSync(path.join(root, "test/fixtures/ocr.json")))), runtime });
     for (const [prefix, dir] of MOUNTS) {

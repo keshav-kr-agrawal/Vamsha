@@ -14,6 +14,10 @@
 import { suggestFields, REQUIRED } from "./fields.mjs";
 import { pageGate } from "./ocr.mjs";
 import { nameKey, sameName, parseExtent, parseDate, fmtExtent } from "./text.mjs";
+import { triage } from "./triage.mjs";
+import { tenureHits } from "./deskchecks.mjs";
+import { certificateCheck } from "./filing.mjs";
+import { consentState } from "./esign.mjs";
 
 export const TTL_HOURS = 72;
 export const WILL_ITEMS = {
@@ -33,7 +37,7 @@ export function addPaperEvent({ paperId, kind, title, role, file, ocr, signals =
 
 // ---------- reduce ----------
 export function reduce(log) {
-  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, makers: new Set(), people: new Set(), errors: [] };
+  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, records: [], nk: [], track: [], consents: [], makers: new Set(), people: new Set(), errors: [] };
   for (const e of log) {
     if (e.by && !String(e.by).includes(":") && e.by !== "code") st.people.add(e.by);
     switch (e.type) {
@@ -72,6 +76,14 @@ export function reduce(log) {
       case "identity": st.identities[e.personId] = { ...e, review: null }; break;
       case "identity_review": if (st.identities[e.personId]) st.identities[e.personId].review = { mark: e.mark, note: e.note, by: e.by, at: e.at }; break;
       case "clear": st.clears[e.flagId] = e; break;
+      // A fact the operator recorded from what the family said or from a record they looked at (EC, e-Chawadi).
+      // Only a named person can record one (refuse() below); an agent's answer never becomes a fact.
+      // A public record fetched for this case (core/records.mjs), stamped with time and SHA-256. Evidence only.
+      case "record": st.records.push(e); break;
+      case "nk": st.nk.push(e); break;
+      case "consent": st.consents.push(e); break; // per heir: requested / signed / declined / reviewed (core/esign.mjs)        // Nadakacheri application: applied / status / issued / rejected
+      case "track": st.track.push(e); break;  // mutation after filing: filed / notice / objection / certified / rtc_updated / rejected
+      case "fact": st.facts[e.key] = { value: e.value, source: e.source || null, by: e.by, at: e.at }; break;
     }
   }
   return st;
@@ -92,14 +104,27 @@ export function refuse(log, e, now = new Date()) {
     if (e.type === "will_mark" && e.mark === "ok" && !e.note) return "Say what you checked.";
   }
   if (e.type === "field" && e.action === "correct" && !String(e.value || "").trim()) return "Type the value exactly as it is written on the paper.";
+  if (e.type === "track" && e.stage === "filed") { const s = status(st, now); if (!s.cleared) return `Not for filing yet: ${s.label}.`;
+    const c = consentState(st, now); if (!c.all) return `Not for filing yet: consent counted for ${c.rows.filter((r) => r.counts).length} of ${c.rows.length} heirs who must sign (${c.rows.filter((r) => !r.counts).map((r) => `${r.name}: ${r.state}`).join("; ")}).`;
+    if (!String(e.ack || "").trim()) return "Type the acknowledgement number the office gave."; }
+  if (e.type === "consent" && e.action === "reviewed") {
+    const signed = [...st.consents].reverse().find((c) => c.heir === e.heir && c.action === "signed" && c.mode === "in_person");
+    if (!signed) return "There is no in-person signature for this heir to review.";
+    if (signed.by === e.by) return `Maker-checker: ${e.by} recorded this signature, so a second person must review it.`;
+    if (!String(e.note || "").trim()) return "Say what you reviewed (the recorded statement, the ID).";
+  }
+  if (e.type === "consent" && e.action === "signed" && e.mode === "esp" && !String(e.txn || "").startsWith("ESP-")) return "An eSign signature needs the ESP transaction; the sandbox cannot produce one.";
+  if (e.type === "nk" && e.action === "applied" && !String(e.ack || "").trim()) return "Type the Nadakacheri application number.";
+  if (e.type === "track" && e.stage === "rejected" && !String(e.reason || "").trim()) return "Type the reason exactly as the order states it.";
+  if (e.type === "fact" && (e.value == null || String(e.value).trim() === "")) return "Record an answer, or leave the question unanswered (it stays unknown).";
   return null;
 }
 const makerChecker = (who) => `Maker-checker: ${who} approved or typed fields in this case, so a second person must do this.`;
 
 // ---------- values that people approved ----------
-const val = (p, key) => { const f = p?.fields[key]; return f && (f.status === "approved" || f.status === "corrected") ? f.value : null; };
-const multi = (p, prefix) => p ? Object.values(p.fields).filter((f) => f.key.startsWith(prefix) && /\d+$/.test(f.key) && (f.status === "approved" || f.status === "corrected")).map((f) => f) : [];
-const byKind = (st, kind, role) => st.order.map((id) => st.papers[id]).filter((p) => p.kind === kind && (!role || p.role === role));
+export const val = (p, key) => { const f = p?.fields[key]; return f && (f.status === "approved" || f.status === "corrected") ? f.value : null; };
+export const multi = (p, prefix) => p ? Object.values(p.fields).filter((f) => f.key.startsWith(prefix) && /\d+$/.test(f.key) && (f.status === "approved" || f.status === "corrected")).map((f) => f) : [];
+export const byKind = (st, kind, role) => st.order.map((id) => st.papers[id]).filter((p) => p.kind === kind && (!role || p.role === role));
 export const officials = (st) => byKind(st, "official_rtc").sort((a, b) => a.at.localeCompare(b.at));
 const sameValue = (k, a, b) => k === "owner" ? nameKey(a) === nameKey(b) : String(a).replace(/\s+/g, "").toLowerCase() === String(b).replace(/\s+/g, "").toLowerCase();
 export const parseBequest = (v) => { const m = String(v).match(/^(\d{1,3}-[0-3]\d) to (.+?)(?: \(([^)]+)\))?$/); return m ? { extent: m[1], to: m[2].trim(), relation: m[3] || null } : null; };
@@ -133,6 +158,16 @@ export function flags(st, now = new Date()) {
       add(`signal:${p.id}:${s.code}`, "normal", `${p.title}: ${s.title}`, s.detail, { clearable: true, fix: "Note where this image came from. This is a hint only; the official-copy comparison is what decides.", cites: [{ paper: p.id }] });
   }
 
+  // Tenure words on any page (PTCL, Inam, Gomala, B-kharab, phodi, non-alienation): a person confirms at the office.
+  for (const t of tenureHits(st)) add(`tenure:${t.paper}:${t.flag}`, t.flag === "GOMALA" || t.flag === "KHARAB_B" ? "high" : "normal", `${t.title}: ${t.flag.replace(/_/g, " ").toLowerCase()} on the page`,
+    `${t.effect} Seen on line ${t.evidence.line}: “${t.evidence.text}”.`, { clearable: true, fix: `${t.needs}. Confirm the current restriction at the office and note it.`, cites: [{ paper: t.paper }] });
+
+  // The issued family tree certificate against what the family declared at the desk (Nadakacheri step).
+  const cc = certificateCheck(st);
+  if (cc && !cc.same) add("nk:certificate", "high", "The family tree certificate differs from what the family declared",
+    `${cc.missing.length ? `Declared but not on the certificate: ${cc.missing.map((h) => `${h.name} (${h.rel})`).join(", ")}. ` : ""}${cc.extra.length ? `On the certificate but not declared: ${cc.extra.map((m) => `${m.name} (${m.rel})`).join(", ")}.` : ""}`,
+    { fix: "Find out why with the family. A missing heir means the certificate must be corrected; the desk never decides two names are one person.", cites: [{ paper: byKind(st, "family_tree")[0].id }] });
+
   // An inheritance case needs these papers at minimum; a missing one cannot be cleared away.
   for (const [k, t] of [["death", "Death certificate of the owner"], ["family_tree", "Family tree (vamshavruksha) certificate"]])
     if (!byKind(st, k).length) add(`case:missing:${k}`, "high", `${t} is not on file`, "An inheritance case cannot go to the office without it.", { fix: "Add the paper." });
@@ -165,9 +200,11 @@ export function flags(st, now = new Date()) {
   if (tree && death && val(tree, "deceased") && val(death, "name") && !sameName(val(tree, "deceased"), val(death, "name"))) add("x:tree-death", "high", "Family tree certificate is for someone else", `Tree: “${val(tree, "deceased")}”, death certificate: “${val(death, "name")}”.`, { fix: "No one can clear this." });
 
   // R4 + R8: the will. Code copies and adds up; it never divides land and never approves a will.
-  if (death && !will) add("instrument:none", "high", "No will, partition deed or court order on file",
-    "Vamsha never divides land on its own. Without a legal instrument, the succession is decided by the revenue authority under the law that applies to this family, not by this desk.",
-    { fix: "Add the will, partition deed or order, or send the family to the Nada Kacheri for a succession decision." });
+  // Without a will, the succession is by law and the office records the shares. The desk only needs a person to
+  // record that the family says there is no will; the heir checklist (core/heirs.mjs) then decides who must sign.
+  if (death && !will && st.facts.will?.value !== "none") add("instrument:none", "high", st.facts.will?.value === "exists" ? "The family says there is a will, but it is not on file" : "Not yet asked: is there a will?",
+    "Vamsha never divides land on its own. If there is a will, it decides; if there is none, the law that applies to this family decides and the revenue office records the shares, not this desk.",
+    { fix: st.facts.will?.value === "exists" ? "Add the will." : "Ask the family and record the answer in the triage questions." });
   if (will) {
     const wsv = val(will, "survey"), osv = val(off, "survey");
     if (wsv && osv && !sameValue("survey", wsv, osv)) add("x:will-survey", "high", "The will names a different survey number", `Will: ${wsv}, official RTC: ${osv}.`, { fix: "No one can clear this." });
@@ -235,9 +272,12 @@ export function pendingFields(st) {
 // The verdict. Never "ready" or "approved": at best the family may take this file to the office, as of a time.
 export function status(st, now = new Date()) {
   const fl = flags(st, now); const open = fl.filter((f) => !f.cleared); const pending = pendingFields(st); const fr = freshness(st, now);
-  const cleared = !open.length && !pending.length && fr.asOf && !fr.stale;
-  return { cleared, label: cleared ? "CLEARED FOR FILING" : fr.stale ? "STALE: CHECK AGAIN" : `NOT CLEARED: ${open.length} open flag${open.length === 1 ? "" : "s"}${pending.length ? `, ${pending.length} field${pending.length === 1 ? "" : "s"} awaiting approval` : ""}`,
-    open: open.length, high: open.filter((f) => f.severity === "high").length, pending: pending.length, freshness: fr, flags: fl };
+  // The triage colour can only make the verdict stricter: anything but GREEN keeps the case NOT CLEARED.
+  const tr = triage(st, now, fl);
+  const cleared = !open.length && !pending.length && fr.asOf && !fr.stale && tr.colour === "GREEN";
+  const why = [open.length ? `${open.length} open flag${open.length === 1 ? "" : "s"}` : "", pending.length ? `${pending.length} field${pending.length === 1 ? "" : "s"} awaiting approval` : "", tr.colour !== "GREEN" ? `triage ${tr.colour}` : ""].filter(Boolean).join(", ");
+  return { cleared, label: cleared ? "CLEARED FOR FILING" : fr.stale ? "STALE: CHECK AGAIN" : `NOT CLEARED: ${why || "no official copy"}`,
+    open: open.length, high: open.filter((f) => f.severity === "high").length, pending: pending.length, freshness: fr, flags: fl, triage: tr };
 }
 
 export function fmtIst(iso) {

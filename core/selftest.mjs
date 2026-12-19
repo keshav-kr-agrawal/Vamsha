@@ -48,6 +48,12 @@ export function runScenario(c, OCR, { late = false, now = new Date(T0 + 60 * 60e
     apply(log, { type: "will_mark", item: "witnesses", mark: "ok", note: "witness signatures present on the original", by: CHECKER, at: at(m++) }, now);
     apply(log, { type: "will_mark", item: "original", mark: "ok", note: "original seen at the desk", by: CHECKER, at: at(m++) }, now);
   }
+  // The answers the operator records in the triage questions, from the family and from the EC and e-Chawadi checks.
+  const hasWill = c.papers.some((p) => p.kind === "will");
+  for (const [k, v, src] of [["law", "hindu", "family"], ["deceasedSex", "male", "death certificate"], ["will", hasWill ? "exists" : "none", "family"], ...(hasWill ? [["willAccepted", "yes", "each heir, asked separately"]] : []),
+    ["ec", "no_transfer", "EC (operator's download)"], ["court", "none", "e-Chawadi RCCMS"], ["spouseAlive", "yes", "family"], ["motherAlive", "no", "family"], ["sonsSaid", "1", "family"], ["daughtersSaid", "1", "family, Kavya asked herself"],
+    ["predeceased", "no", "family"], ["heirMissing", "no", "family"], ["minors", "no", "family"]])
+    apply(log, { type: "fact", key: k, value: v, source: src, by: MAKER, at: at(m++) }, now);
   if (c.later && late) { const p = c.later; log.push(addPaperEvent({ paperId: p.id, kind: p.kind, title: KINDS[p.kind] + " (re-check)", role: "official", file: `papers/${c.key}-${p.id}.png`, ocr: OCR[`${c.key}-${p.id}.png`], by: MAKER, at: at(m++), ref: "Bhoomi RTC (simulated), re-check" })); work(); }
   for (const f of flags(reduce(log), now)) if (f.clearable && !f.cleared) {
     if (f.severity === "high") refusals.push(apply(log, { type: "clear", flagId: f.id, evidence: f.evidence, reason: "checked it myself", by: MAKER, at: at(m++) }, now));
@@ -61,20 +67,24 @@ export function runScenario(c, OCR, { late = false, now = new Date(T0 + 60 * 60e
 export const EXPECT = {
   clean: (r) => [["Clean case ends CLEARED FOR FILING after both people act", r.status.cleared],
     ["The will's 3-00 + 1-00 to a son and a neighbour is taken as written (no equal split)", !r.status.flags.some((f) => f.id === "x:bequest-total")],
-    ["A maker cannot review identity or clear a high flag", r.refusals.length >= 1 && r.refusals.every((x) => /Maker-checker/.test(x))]],
+    ["A maker cannot review identity or clear a high flag", r.refusals.length >= 1 && r.refusals.every((x) => /Maker-checker/.test(x))],
+    ["Triage is GREEN: mutation by a will every heir accepts", r.status.triage.colour === "GREEN" && r.status.triage.findings.some((f) => f.rule === "T-A4-will")]],
   fake: (r) => [["Changed owner on the family copy is caught against the official copy", r.status.flags.some((f) => f.id === "mismatch:rtc:owner" && !f.cleared)],
     ["Changed extent is caught", r.status.flags.some((f) => f.id === "mismatch:rtc:extent" && !f.cleared)],
     ["No one can clear a mismatch with the official record", r.status.flags.filter((f) => f.id.startsWith("mismatch:")).every((f) => !f.clearable)],
+    ["Triage is AMBER: papers disagree, the official record stands", r.status.triage.colour === "AMBER" && r.status.triage.findings.some((f) => f.rule === "T-B6")],
     ["Case is NOT CLEARED", !r.status.cleared]],
   old: (r) => [["The old page is gated for human reading", !r.st.papers.old.gate.readable],
     ["Not one field was suggested from the old page", Object.values(r.st.papers.old.fields).every((f) => f.src !== "ocr" || f.value == null || f.status === "corrected")],
     ["Case is NOT CLEARED", !r.status.cleared]],
   sold: (r) => [["Re-check against a later official copy names the change", r.status.flags.some((f) => f.id.startsWith("recheck:") && /owner/.test(f.detail))],
     ["A change on re-check cannot be cleared", r.status.flags.filter((f) => f.id.startsWith("recheck:")).every((f) => !f.clearable)],
+    ["Triage is NO PATH: the land was sold, nothing to inherit", r.status.triage.colour === "NO PATH" && r.status.triage.findings.some((f) => f.code === "C17")],
     ["Case is NOT CLEARED", !r.status.cleared]],
   will: (r) => [["A will with one witness is flagged and cannot be cleared", r.status.flags.some((f) => f.id === "will:witnesses" && !f.clearable && !f.cleared)],
     ["A signature marked as different stops the case", r.status.flags.some((f) => f.id === "will:signature:problem")],
     ["Land left to a non-relative is accepted as written, and flagged for identity", r.status.flags.some((f) => f.id.startsWith("x:beneficiary:"))],
+    ["Triage is RED: a will with a defect goes to a court", r.status.triage.colour === "RED" && r.status.triage.findings.some((f) => f.rule === "T-A4-defect")],
     ["Case is NOT CLEARED", !r.status.cleared]],
 };
 
