@@ -40,6 +40,14 @@ Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · l
 1. Verify the live endpoints (one request each), then add the parse for the RTC page fields into an `official_rtc` paper.
 2. Re-read the "(confirm)" law sections. 3. Provision the Lyzr agents. 4. Real-50 pages for the readers.
 
+## 19 Dec 2026, local step 2: Lyzr live on Ishaan's machine
+- Keys load from a git-ignored `.env` (`server.mjs` calls `process.loadEnvFile`), so `npm start` needs no shell variables.
+- The 8 new agents now exist in the Lyzr account. All 12 ids (not secret):
+  `LYZR_AGENT_IDS='{"reader":"6b22cf0156bc823e55abfdc1","skeptic":"6b22cf018c744df3c9e518a3","will_checker":"6b22cf01fed9a4ee464226c4","explainer":"6b22cf0156bc823e55abfdc3","manager":"6b263835e3d521bee00605e5","intake":"6b263837e3d521bee00605e7","records":"6b263837ecd9a9f2e83916e2","law_router":"6b26383812fe1618d111fda8","planner":"6b26383907b97d4d33aaccc9","consent":"6b26383907b97d4d33aacccb","tracker":"6b26383ae3d521bee00605e9","lender_writer":"6b26383ae3d521bee00605eb"}'`
+- Live replies are cached in `.lyzr-cache.json` (git-ignored) and capped at `LYZR_MAX_CALLS` (default 40) per server run, to save credits.
+- `/api/health` says `"agents":"lyzr"`. One run of the case manager on the "clean" case took 6 hops (manager → law_router → manager → records → manager → planner), all of them on Lyzr with no local fallback. Intake, consent, tracker and lender_writer haven't run live yet: this AMBER case doesn't reach them.
+- Still to do: turn on Responsible AI (PII redaction) for each agent in Agent Studio.
+
 ## 19 Dec 2026 update (session ccr-8f365785-uk559s)
 - **The plan to win:** `docs/winning-plan.md` / `.pdf`. It covers the problem with data, what software can and can't solve, the competitor matrix from their code, the 9-step pipeline, flowcharts, the GREEN/AMBER/RED/BLACK decision tree, cases C1–C18, the 9 criteria to 9/10, and the keys needed.
 - **Repo map:** `docs/repo-map.md`. **Research:** `docs/research/` (competitors, government process, real Kannada documents; the government and reading-tech notes were partly taken from search-result snippets, so check them before using).

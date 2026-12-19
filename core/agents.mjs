@@ -52,10 +52,28 @@ Object.assign(AGENTS, {
 export function lyzrConfig(env = (typeof process !== "undefined" ? process.env : {})) {
   const key = env.LYZR_API_KEY; if (!key) return null;
   let ids = {}; try { ids = JSON.parse(env.LYZR_AGENT_IDS || "{}"); } catch {}
-  return { key, ids, base: env.LYZR_BASE || "https://agent-prod.studio.lyzr.ai", userId: env.LYZR_USER_ID || "vamsha-desk" };
+  return { key, ids, base: env.LYZR_BASE || "https://agent-prod.studio.lyzr.ai", userId: env.LYZR_USER_ID || "vamsha-desk",
+    maxCalls: Number(env.LYZR_MAX_CALLS ?? 40), used: 0, cacheFile: env.LYZR_CACHE ?? ".lyzr-cache.json" };
 }
 
-async function lyzrChat(cfg, job, sessionId, message, { timeoutMs = 30000 } = {}) {
+// Lyzr credits are limited: each live reply is cached on disk by (agent, prompt), so a repeat run costs nothing,
+// and a per-process cap (LYZR_MAX_CALLS, default 40) stops a loop from draining the account. Set LYZR_CACHE="" to turn the cache off.
+let _cache = null;
+async function cacheOf(cfg) {
+  if (_cache || !cfg.cacheFile) return _cache || {};
+  try { const fs = await import("node:fs"); _cache = JSON.parse(fs.readFileSync(cfg.cacheFile, "utf8")); } catch { _cache = {}; }
+  return _cache;
+}
+async function lyzrChat(cfg, job, sessionId, message, opts) {
+  const c = await cacheOf(cfg); const k = job + "|" + message;
+  if (c[k] !== undefined) return c[k];
+  if (cfg.used >= cfg.maxCalls) throw new Error(`Lyzr call cap reached (${cfg.maxCalls}); raise LYZR_MAX_CALLS`);
+  cfg.used++; console.log(`[lyzr] live call ${cfg.used}/${cfg.maxCalls}: ${job}`);
+  const text = await lyzrLive(cfg, job, sessionId, message, opts);
+  if (cfg.cacheFile) { c[k] = text; try { const fs = await import("node:fs"); fs.writeFileSync(cfg.cacheFile, JSON.stringify(c, null, 1)); } catch {} }
+  return text;
+}
+async function lyzrLive(cfg, job, sessionId, message, { timeoutMs = 30000 } = {}) {
   const id = cfg.ids[job]; if (!id) throw new Error(`no Lyzr agent id for ${job}`);
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {

@@ -16,3 +16,4 @@ docs/ishaan-global-rules.md
 .ocr-cache/
 bench/papers/
 vamsha.db*
+.lyzr-cache.json

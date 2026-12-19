@@ -11,6 +11,8 @@ import { refuse } from "./core/case.mjs";
 import { readerConfig, readWithSarvam, readWithBhashini } from "./core/readers.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+// Keys live in a local .env (git-ignored). Variables already set in the shell win over the file.
+try { process.loadEnvFile(path.join(root, ".env")); } catch {}
 const PORT = +(process.env.PORT || 8080);
 const TYPES = { ".html": "text/html; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".pdf": "application/pdf", ".webmanifest": "application/manifest+json", ".gz": "application/gzip", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".mp4": "video/mp4" };
 const MOUNTS = [["/core/", path.join(root, "core")], ["/data/", path.join(root, "test/fixtures")], ["/data/", path.join(root, "bench")], ["/", path.join(root, "web")]];
