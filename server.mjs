@@ -36,7 +36,15 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/records/") && req.method === "POST") {
       const kind = p.split("/").pop(); if (!SOURCES[kind]) return json(res, 404, { error: "no such source" });
       const b = await body(req); const caseId = String(b.caseId || "").slice(0, 60); if (!caseId) return json(res, 400, { error: "caseId needed" });
-      const r = await fetchRecord(caseId, kind, b.query || {});
+      const q = b.query || {}; let r = await fetchRecord(caseId, kind, q);
+      // A portal that is slow or down must not stop the desk. Each real answer is kept on this machine (git-ignored:
+      // it names real owners); when the portal fails, the last real answer for the same query comes back, marked
+      // `source: "saved"` with the time it was fetched. It is a real portal answer, never made up, and never called live.
+      const key = `${kind}|${["district", "taluk", "hobli", "village", "survey"].map((k) => String(q[k] || "").trim().toLowerCase()).join("|")}`;
+      const savedFile = path.join(root, "local-records", "last-good.json");
+      let saved = {}; try { saved = JSON.parse(fs.readFileSync(savedFile, "utf8")); } catch {}
+      if (r.status === "fetched") { const { html, ...keep } = r; saved[key] = keep; fs.mkdirSync(path.dirname(savedFile), { recursive: true }); fs.writeFileSync(savedFile, JSON.stringify(saved)); r.source = "live"; }
+      else if (saved[key]) { r = { ...saved[key], source: "saved", liveReason: r.reason, savedAt: saved[key].fetchedAt }; }
       // The full page names real owners: keep it on this machine (git-ignored), never in the case log or the browser.
       if (r.html) { const dir = path.join(root, "local-records"); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, `${kind}-${r.sha256.slice(0, 16)}.html`); fs.writeFileSync(f, r.html); r.copyPath = path.relative(root, f); delete r.html; }
       return json(res, 200, r);

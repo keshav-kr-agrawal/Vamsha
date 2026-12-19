@@ -169,7 +169,7 @@ const pick = (path, opts, cls = "") => { const v = getPath(C(), path); return `<
 const field = (path, label, { type = "text", ph = "", r = false } = {}) => `<label><span class="fl">${label}</span><input type="${type}" data-f="${path}" ${r ? "data-r" : ""} value="${esc(getPath(C(), path) ?? "")}" placeholder="${esc(ph)}"></label>`;
 const govCard = (key, ask, path, ph = "") => { const g = GOV[key]; return `<div class="gov"><div class="gov__ic">${g.ab}</div><div class="gov__t"><b>${g.name} <span class="kn" style="display:inline">${g.kn}</span></b>${ask}${path ? `<input type="text" data-f="${path}" value="${esc(getPath(C(), path) ?? "")}" placeholder="${esc(ph)}">` : ""}</div><a class="btn btn--v btn--sm" href="${g.url}" target="_blank" rel="noopener">${ic("out", 16)} Open</a></div>`; };
 const nav = (prev, next, nextLabel = "Next") => `<div class="nav">${prev ? `<button class="btn" data-go="${prev}">Back</button>` : "<span></span>"}${next ? `<button class="btn btn--go" data-go="${next}">${nextLabel}</button>` : ""}</div>`;
-const note = (kind, title, body = "") => `<div class="note note--${kind}"><b>${title}</b>${body}</div>`;
+const note = (kind, title, body = "") => `<div class="note note--${kind}"><b>${title}</b>${body ? `<div>${body}</div>` : ""}</div>`;
 const relName = (m) => m.name || REL[m.rel]?.en || "—";
 
 function render() {
@@ -226,7 +226,7 @@ const VIEWS = {
       ${L.flags?.courtStay ? note("bad", "RTC shows a court stay") : ""}${L.flags?.ongoingMutation ? note("warn", "A mutation is already pending on this land") : ""}${L.flags?.govRestriction ? note("warn", "RTC shows a government restriction") : ""}
       </div>
       <div class="q"><span class="ql">Any court case on this land? <span class="kn" style="display:inline">ನ್ಯಾಯಾಲಯ ಪ್ರಕರಣ?</span></span>
-        ${L.court ? `<p class="tiny ${L.court.status === "fetched" ? "" : "muted"}">e-Chawadi: ${esc(L.court.status === "fetched" ? L.court.summary : `could not check (${L.court.reason})`)}</p>` : ""}
+        ${L.court ? (L.court.status === "loading" ? `<p class="tiny"><span class="live-dot"></span> Fetching live data from e-Chawadi…</p>` : `<p class="tiny ${L.court.status === "fetched" ? "" : "muted"}">e-Chawadi: ${esc(L.court.status === "fetched" ? L.court.summary : `could not check (${L.court.reason})`)}${L.court.status === "fetched" && L.court.from ? ` · <span class="muted">${esc(L.court.from)}</span>` : ""}</p>`) : ""}
         ${pick("land.courtCase", [["no", "No", "ಇಲ್ಲ"], ["yes", "Yes", "ಹೌದು"]])}
         ${govCard("rccms", "Check revenue court cases if e-Chawadi could not.", null)}</div>` : "";
     return `<div class="card">
@@ -395,12 +395,17 @@ function printDoc(kind) {
 }
 
 // ---------- actions ----------
+// Where a record came from, said plainly: live now, or the last real answer this desk got from the portal.
+function fromWhere(r, portal) {
+  const t = (x) => x ? new Date(x).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  return r.source === "saved" ? `${portal} is slow right now, so this is the desk's last copy from ${portal}, fetched ${t(r.savedAt)}. Fetch again before filing.` : `Live from ${portal}, ${t(r.fetchedAt)}.`;
+}
 async function fetchRtc() {
   const c = C(), L = c.land;
   const miss = ["district", "taluk", "hobli", "village", "survey"].filter((k) => !String(L[k] || "").trim());
   if (miss.length) { L.fetchMsg = { kind: "warn", title: `Fill ${miss.join(", ")} first`, body: "" }; touch(); return render(); }
-  agentSay("bhoo", `Asking Bhoomi for Sy. No. ${L.survey}, ${L.village}…`, { working: true });
-  L.fetchMsg = { kind: "", title: "Bhoo is reading Bhoomi…", body: "" }; render();
+  agentSay("bhoo", `Fetching live from Bhoomi: Sy. No. ${L.survey}, ${L.village}…`, { working: true });
+  L.fetchMsg = { kind: "", title: `<span class="live-dot"></span> Fetching live data from Bhoomi (landrecords.karnataka.gov.in)…`, body: "The government portal can take 10 to 20 seconds." }; render();
   const h = await health(); let r = null;
   if (!h) r = { status: "unknown", reason: "this copy of the desk has no server (static site)" };
   else try { r = await api("api/records/rtc", { caseId: c.id, query: { district: L.district, taluk: L.taluk, hobli: L.hobli, village: L.village, survey: L.survey } }); } catch (e) { r = { status: "unknown", reason: e.message }; }
@@ -408,8 +413,8 @@ async function fetchRtc() {
   if (r.status === "fetched" && r.rtc?.owners?.length) {
     L.owners = r.rtc.owners.map((o) => ({ name: o.name, extent: o.extent?.text, category: o.category }));
     L.flags = { courtStay: r.rtc.owners.some((o) => o.courtStay), govRestriction: r.rtc.owners.some((o) => o.govRestriction), ongoingMutation: !!r.rtc.ongoingMutation };
-    L.source = "live"; L.fetchedAt = r.fetchedAt; L.sha = r.sha256; L.ownerMatch = null; L.ownerIndex = null;
-    L.fetchMsg = { kind: "ok", title: `Found ${L.owners.length} owner(s) on the official RTC`, body: "" };
+    L.source = r.source === "saved" ? "saved" : "live"; L.fetchedAt = r.fetchedAt; L.sha = r.sha256; L.ownerMatch = null; L.ownerIndex = null;
+    L.fetchMsg = { kind: "ok", title: `Found ${L.owners.length} owner(s) on the official RTC`, body: fromWhere(r, "Bhoomi") };
     agentSay("bhoo", `Found ${L.owners.length} owner(s). Now checking court cases…`, { working: true });
     touch(); render(); await checkCourt();
   } else {
@@ -421,8 +426,10 @@ async function fetchRtc() {
 }
 async function checkCourt() {
   const c = C(), L = c.land; let r;
+  agentSay("bhoo", "Fetching live from e-Chawadi: court cases and pending changes…", { working: true });
+  L.court = { status: "loading" }; render();
   try { r = await api("api/records/rccms", { caseId: c.id, query: { district: L.district, taluk: L.taluk, hobli: L.hobli, village: L.village, survey: L.survey } }); } catch (e) { r = { status: "unknown", reason: e.message }; }
-  L.court = { status: r.status, summary: r.summary, reason: r.reason, rows: r.rows };
+  L.court = { status: r.status, summary: r.summary, reason: r.reason, rows: r.rows, from: fromWhere(r, "e-Chawadi") };
   agentSay("bhoo", r.status === "fetched" ? `e-Chawadi: ${r.summary}. You confirm.` : "Couldn't check court cases. Use the RCCMS portal.", { hold: 7000 });
   touch(); render();
 }
