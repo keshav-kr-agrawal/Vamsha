@@ -112,9 +112,9 @@ export async function runAgent(job, input, ctx = {}) {
   return { out: LOCAL[job](input), component: err ? `local fallback (${AGENTS[job].lyzrName} failed: ${err})` : `local ${AGENTS[job].lyzrName} (no Lyzr key)`, fallback: true };
 }
 
-const numbered = (lines) => lines.map((l) => `${l.i}: ${l.text}`).join("\n");
+const numbered = (lines) => lines.map((l, k) => typeof l === "string" ? `${k + 1}: ${l}` : `${l.i}: ${l.text}`).join("\n");
 const PROMPT = {
-  reader: ({ kind, lines, keys }) => `Paper type: ${kind}\nFields to find: ${keys.join(", ")}\nOCR lines:\n${numbered(lines)}`,
+  reader: ({ kind, lines, keys }) => `Paper type: ${kind}\nFields to find: ${keys.join(", ")}\nLabels may be printed in Kannada only: ಮಾಲೀಕರ ಹೆಸರು / ಸ್ವಾಮಿಯ ಹೆಸರು / ಖಾತೆದಾರರು = owner; ಸರ್ವೆ ನಂ. / ಸರ್ವೇ ಸಂಖ್ಯೆ = survey number; ಗ್ರಾಮ / ಗ್ರಾಮದ ಹೆಸರು = village; ವಿಸ್ತೀರ್ಣ = extent. A table row under a header line gives its values in the header's column order. Copy the Kannada value as written.\nOCR lines:\n${numbered(lines)}`,
   skeptic: ({ kind, fields }) => `Paper type: ${kind}\nApproved fields: ${JSON.stringify(fields)}`,
   will_checker: ({ lines }) => `Will OCR lines:\n${numbered(lines)}`,
   explainer: ({ flags }) => `Open flags:\n${flags.map((f) => `- ${f.title}: ${f.fix}`).join("\n")}`,

@@ -306,6 +306,11 @@ function caseView() {
 const KINDS = { rtc: "Family's RTC copy", death: "Death certificate", will: "Will", tree: "Family tree certificate", other: "Other paper" };
 const FIELDS = { rtc: ["owner", "survey number", "village", "extent"], death: ["name of the deceased", "date of death"], will: ["testator", "date of will", "beneficiaries"], tree: ["head of family", "members"], other: ["names", "survey number"] };
 const SAMPLE_PAPERS = [["rtc", "papers/clean-rtc.png", "RTC copy"], ["rtc", "papers/fake-rtc.png", "Edited RTC copy"], ["death", "papers/clean-death.png", "Death certificate"], ["will", "papers/will-will.png", "Will"]];
+// Real family papers kept on this machine (served by the desk's own server from local-records/papers, never in git).
+let LOCAL_PAPERS = null;
+async function loadLocalPapers() { if (LOCAL_PAPERS) return; LOCAL_PAPERS = [];
+  try { if (await health()) { const r = await fetch("api/local-papers"); if (r.ok) LOCAL_PAPERS = (await r.json()).papers || []; } } catch {}
+  if (LOCAL_PAPERS.length && document.querySelector("[data-samplepaper]")) render(); }
 const VIEWS = {
   photos: (c) => { const P = c.photos || []; const L = c.land;
     return `<div class="card">
@@ -313,6 +318,7 @@ const VIEWS = {
     <div class="shoot"><label class="shoot__btn">${ic("papers", 26)}<span><b>Take or upload a photo</b><span class="tiny muted">Flat on a table, all four corners in view</span></span>
       <input type="file" id="shot" accept="image/*" capture="environment" hidden></label>
       <div class="shoot__kind"><span class="tiny muted">This paper is a</span>${Object.entries(KINDS).map(([k, x]) => `<button class="chip ${(c.nextKind || "rtc") === k ? "on" : ""}" data-kind="${k}">${x}</button>`).join("")}</div></div>
+    ${(loadLocalPapers(), LOCAL_PAPERS?.length) ? `<div class="realp"><span class="tiny muted">The family's own papers on this desk</span>${LOCAL_PAPERS.map((x, i) => `<button class="realp__b" data-localpaper="${i}"><img src="local-papers/${encodeURIComponent(x.file)}" alt="" loading="lazy"><span>${esc(x.name)}</span></button>`).join("")}</div>` : ""}
     <p class="tiny muted">No paper at hand? Try a made-up page (for a made-up village, so it will not match a real Bhoomi record): ${SAMPLE_PAPERS.map(([k, f, n], i) => `<button class="link" data-samplepaper="${i}">${n}</button>`).join(" · ")}</p>
     ${!L.owners?.length ? note("warn", "Fetch the land record first", "On the Land step, so each paper can be compared with Bhoomi.") : ""}
     ${P.map((p, i) => paperCard(c, p, i)).join("")}
@@ -555,7 +561,8 @@ function paperCard(c, p, i) {
       ${rows.length ? `<table class="cmp"><tr><th></th><th>On the paper</th><th>Bhoomi (official)</th><th></th></tr>${rows.map(([k, a, b, ok]) => `<tr class="${ok === false ? "bad" : ok ? "ok" : ""}"><td>${esc(k)}</td><td>${esc(a)}</td><td>${b == null ? `<span class="muted">—</span>` : esc(b)}</td><td>${ok === false ? "Does not match" : ok ? "Matches" : ""}</td></tr>`).join("")}</table>` : ""}
       ${bad ? note("bad", `${bad} thing(s) on this paper do not match the official record`, "Trust the government copy. Ask the family where this paper came from.") : rows.some((r) => r[3]) ? note("ok", "Matches the official record", "") : ""}
       ${p.checks?.length ? `<div class="checks"><b class="tiny">Check before trusting it</b>${p.checks.map((x) => `<div><b>${esc(x.title)}</b> <span class="muted">${esc(x.why)}</span></div>`).join("")}</div>` : ""}
-      ${p.lines?.length ? `<details><summary class="tiny">What was read (${p.lines.length} lines)</summary><pre>${esc(p.lines.join("\n"))}</pre></details>` : ""}
+      ${p.rejected?.length ? note("warn", "Set aside: the reader agent wrote something that is not on the paper", p.rejected.map((x) => `${esc(x.key)}: “${esc(x.value)}”`).join("<br>")) : ""}
+      ${p.lines?.length ? `<details open><summary class="tiny">What was read (${p.lines.length} lines)</summary><pre>${esc(p.lines.join("\n"))}</pre></details>` : ""}
     </div></div>`;
 }
 const loadImg = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
@@ -578,6 +585,15 @@ function quickFields(kind, lines) {
   const f = kind === "rtc" ? { owner: find(/(?:Khatedar|Owner)[^:]*:\s*(.+)/i), "survey number": find(/Survey No[^:]*:\s*([\w\/-]+)/i), village: find(/Village[^:]*:\s*(.+)/i), extent: find(/(?:Total extent|extent)[^:]*:\s*([\d.-]+)/i) }
     : kind === "death" ? { "name of the deceased": find(/(?:Name of the deceased|Name)[^:]*:\s*(.+)/i), "date of death": find(/Date of death[^:]*:\s*([\d\/.-]+)/i) }
     : kind === "will" ? { testator: find(/Testator[^:]*:\s*(.+)/i), "date of will": find(/Date of will[^:]*:\s*(.+)/i) } : {};
+  if (kind === "rtc") { // Kannada-only labels, as on old pahani and patta papers
+    f.owner ||= find(/(?:ಮಾಲೀಕರ ಹೆಸರು|ಸ್ವಾಮಿಯ ಹೆಸರು|ಖಾತೆದಾರ[^:]*)\s*:\s*(.+)/);
+    f["survey number"] ||= find(/ಸರ್ವ[ೆೇ]\s*(?:ನಂ\.?|ಸಂಖ್ಯೆ)\s*:?\s*([\d][\d\/-]*)/);
+    f.village ||= find(/ಗ್ರಾಮ(?:ದ ಹೆಸರು)?\s*:\s*(.+)/);
+    f.extent ||= find(/ವಿಸ್ತೀರ್ಣ\s*:\s*(.+)/);
+    const h = lines.findIndex((l) => /ಸರ್ವ[ೆೇ] ಸಂಖ್ಯೆ/.test(l) && /ವಿಸ್ತೀರ್ಣ/.test(l)); // table: "1. 287 2.17 ಎಕರೆ" under its header
+    const row = h >= 0 && lines[h + 1]?.match(/^\s*\d+\.?\s+([\d\/-]+)\s+(?:.*?\s)?([\d.]+\s*(?:ಎಕರೆ|ಗುಂಟೆ).*)$/);
+    if (row) { f["survey number"] ||= row[1]; f.extent ||= row[2]; }
+  }
   return Object.entries(f).filter(([, v]) => v).map(([key, value]) => ({ key, value }));
 }
 async function addPhoto(src, sample = false) {
@@ -591,7 +607,14 @@ async function addPhoto(src, sample = false) {
   p.lines = lines; logAct("reader", `Read the ${KINDS[kind].toLowerCase()}`, r.a ? "Sarvam Vision, live" : "Bhashini, live", `${lines.length} lines`);
   p.stage = "Finding the fields…"; touch(); render();
   const fr = await agent("reader", { kind, lines, keys: FIELDS[kind] }, "skeptic", "Finding the owner, survey and extent…");
-  p.fields = fr.out?.fields?.filter((x) => x.value) || []; if (!p.fields.length) p.fields = quickFields(kind, lines);
+  // Code gate: keep an agent's value only if it is printed on the paper; anything else is set aside and named.
+  // Whole value only: "17 ಎಕರೆ" cut from "2.17 ಎಕರೆ" does not count.
+  const onPaper = (v) => { const n = (x) => String(x).replace(/\s+/g, " ").trim(); const e = n(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(^|[^\\d./])${e}($|[^\\d./])`); return !!n(v) && lines.some((l) => re.test(n(l))); };
+  const said = fr.out?.fields?.filter((x) => x.value) || [];
+  p.fields = said.filter((x) => onPaper(x.value)); p.rejected = said.filter((x) => !onPaper(x.value));
+  for (const q of quickFields(kind, lines)) if (!p.fields.some((x) => x.key === q.key)) p.fields.push(q);
+  if (p.rejected.length) logAct("reader", "Set aside the agent's reading", "code check", p.rejected.map((x) => `${x.key}: "${x.value}" is not on the paper`).join("; "));
   p.stage = "Comparing with Bhoomi…"; touch(); render();
   const ck = await agent("skeptic", { kind: KINDS[kind], fields: Object.fromEntries(p.fields.map((x) => [x.key, x.value])) }, "skeptic", "What should you check on this paper?");
   p.checks = ck.out?.checks || [];
@@ -739,10 +762,11 @@ function profileModal(first = false) {
 
 // ---------- events ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-kind],[data-samplepaper],[data-delpaper],[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice],[data-problem],[data-sample]"); if (!t) return;
+  const t = e.target.closest("[data-kind],[data-samplepaper],[data-localpaper],[data-delpaper],[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice],[data-problem],[data-sample]"); if (!t) return;
   const c = C(); const a = t.dataset;
   if (a.go) { step = a.go; render(); scrollTo({ top: 0, behavior: "smooth" }); return; }
   if (a.kind) { c.nextKind = a.kind; touch(); return render(); }
+  if (a.localpaper != null) { const x = LOCAL_PAPERS[+a.localpaper]; c.nextKind = x.kind; return addPhoto(`local-papers/${encodeURIComponent(x.file)}`, false); }
   if (a.samplepaper != null) { const [k, f] = SAMPLE_PAPERS[+a.samplepaper]; c.nextKind = k; return addPhoto(f, true); }
   if (a.delpaper != null) { c.photos.splice(+a.delpaper, 1); touch(); return render(); }
   if (a.open) { cur = a.open; const oc = C(); step = oc.signoff ? "result" : "start"; return render(); }

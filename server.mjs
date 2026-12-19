@@ -77,6 +77,19 @@ const server = http.createServer(async (req, res) => {
       const bb = rc.bhashini ? await readWithBhashini(rc.bhashini, b.image).catch((e) => { why.push(`reader B: ${e.message}`); return null; }) : (why.push("reader B: no BHASHINI keys"), null);
       return json(res, 200, { a, b: bb, reason: why.join("; ") });
     }
+    // Real family papers kept on this machine only (local-records/papers, git-ignored), for showing the reader live.
+    // A clone of the repo has none, so the desk shows no such buttons there. papers.json, if present, names them.
+    if (p === "/api/local-papers" || p.startsWith("/local-papers/")) {
+      const dir = path.join(root, "local-records", "papers"); if (!fs.existsSync(dir)) return json(res, 200, { papers: [] });
+      if (p === "/api/local-papers") {
+        let names = {}; try { names = JSON.parse(fs.readFileSync(path.join(dir, "papers.json"), "utf8")); } catch {}
+        const papers = fs.readdirSync(dir).filter((f) => /\.(webp|png|jpe?g)$/i.test(f)).sort().map((f) => ({ file: f, kind: names[f]?.kind || "rtc", name: names[f]?.name || f.replace(/\.[^.]+$/, "") }));
+        return json(res, 200, { papers });
+      }
+      const f = path.join(dir, path.basename(p)); if (!fs.existsSync(f)) return json(res, 404, { error: "not found" });
+      res.writeHead(200, { "content-type": TYPES[path.extname(f).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
+      return fs.createReadStream(f).pipe(res);
+    }
     if (p === "/api/selftest") return json(res, 200, { ...selfTest(JSON.parse(fs.readFileSync(path.join(root, "test/fixtures/ocr.json")))), runtime });
     for (const [prefix, dir] of MOUNTS) {
       if (!p.startsWith(prefix)) continue;
