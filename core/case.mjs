@@ -14,6 +14,7 @@
 import { suggestFields, REQUIRED } from "./fields.mjs";
 import { pageGate } from "./ocr.mjs";
 import { nameKey, sameName, parseExtent, parseDate, fmtExtent } from "./text.mjs";
+import { triage } from "./triage.mjs";
 
 export const TTL_HOURS = 72;
 export const WILL_ITEMS = {
@@ -33,7 +34,7 @@ export function addPaperEvent({ paperId, kind, title, role, file, ocr, signals =
 
 // ---------- reduce ----------
 export function reduce(log) {
-  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, makers: new Set(), people: new Set(), errors: [] };
+  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, makers: new Set(), people: new Set(), errors: [] };
   for (const e of log) {
     if (e.by && !String(e.by).includes(":") && e.by !== "code") st.people.add(e.by);
     switch (e.type) {
@@ -72,6 +73,9 @@ export function reduce(log) {
       case "identity": st.identities[e.personId] = { ...e, review: null }; break;
       case "identity_review": if (st.identities[e.personId]) st.identities[e.personId].review = { mark: e.mark, note: e.note, by: e.by, at: e.at }; break;
       case "clear": st.clears[e.flagId] = e; break;
+      // A fact the operator recorded from what the family said or from a record they looked at (EC, e-Chawadi).
+      // Only a named person can record one (refuse() below); an agent's answer never becomes a fact.
+      case "fact": st.facts[e.key] = { value: e.value, source: e.source || null, by: e.by, at: e.at }; break;
     }
   }
   return st;
@@ -92,14 +96,15 @@ export function refuse(log, e, now = new Date()) {
     if (e.type === "will_mark" && e.mark === "ok" && !e.note) return "Say what you checked.";
   }
   if (e.type === "field" && e.action === "correct" && !String(e.value || "").trim()) return "Type the value exactly as it is written on the paper.";
+  if (e.type === "fact" && (e.value == null || String(e.value).trim() === "")) return "Record an answer, or leave the question unanswered (it stays unknown).";
   return null;
 }
 const makerChecker = (who) => `Maker-checker: ${who} approved or typed fields in this case, so a second person must do this.`;
 
 // ---------- values that people approved ----------
-const val = (p, key) => { const f = p?.fields[key]; return f && (f.status === "approved" || f.status === "corrected") ? f.value : null; };
-const multi = (p, prefix) => p ? Object.values(p.fields).filter((f) => f.key.startsWith(prefix) && /\d+$/.test(f.key) && (f.status === "approved" || f.status === "corrected")).map((f) => f) : [];
-const byKind = (st, kind, role) => st.order.map((id) => st.papers[id]).filter((p) => p.kind === kind && (!role || p.role === role));
+export const val = (p, key) => { const f = p?.fields[key]; return f && (f.status === "approved" || f.status === "corrected") ? f.value : null; };
+export const multi = (p, prefix) => p ? Object.values(p.fields).filter((f) => f.key.startsWith(prefix) && /\d+$/.test(f.key) && (f.status === "approved" || f.status === "corrected")).map((f) => f) : [];
+export const byKind = (st, kind, role) => st.order.map((id) => st.papers[id]).filter((p) => p.kind === kind && (!role || p.role === role));
 export const officials = (st) => byKind(st, "official_rtc").sort((a, b) => a.at.localeCompare(b.at));
 const sameValue = (k, a, b) => k === "owner" ? nameKey(a) === nameKey(b) : String(a).replace(/\s+/g, "").toLowerCase() === String(b).replace(/\s+/g, "").toLowerCase();
 export const parseBequest = (v) => { const m = String(v).match(/^(\d{1,3}-[0-3]\d) to (.+?)(?: \(([^)]+)\))?$/); return m ? { extent: m[1], to: m[2].trim(), relation: m[3] || null } : null; };
@@ -165,9 +170,11 @@ export function flags(st, now = new Date()) {
   if (tree && death && val(tree, "deceased") && val(death, "name") && !sameName(val(tree, "deceased"), val(death, "name"))) add("x:tree-death", "high", "Family tree certificate is for someone else", `Tree: “${val(tree, "deceased")}”, death certificate: “${val(death, "name")}”.`, { fix: "No one can clear this." });
 
   // R4 + R8: the will. Code copies and adds up; it never divides land and never approves a will.
-  if (death && !will) add("instrument:none", "high", "No will, partition deed or court order on file",
-    "Vamsha never divides land on its own. Without a legal instrument, the succession is decided by the revenue authority under the law that applies to this family, not by this desk.",
-    { fix: "Add the will, partition deed or order, or send the family to the Nada Kacheri for a succession decision." });
+  // Without a will, the succession is by law and the office records the shares. The desk only needs a person to
+  // record that the family says there is no will; the heir checklist (core/heirs.mjs) then decides who must sign.
+  if (death && !will && st.facts.will?.value !== "none") add("instrument:none", "high", st.facts.will?.value === "exists" ? "The family says there is a will, but it is not on file" : "Not yet asked: is there a will?",
+    "Vamsha never divides land on its own. If there is a will, it decides; if there is none, the law that applies to this family decides and the revenue office records the shares, not this desk.",
+    { fix: st.facts.will?.value === "exists" ? "Add the will." : "Ask the family and record the answer in the triage questions." });
   if (will) {
     const wsv = val(will, "survey"), osv = val(off, "survey");
     if (wsv && osv && !sameValue("survey", wsv, osv)) add("x:will-survey", "high", "The will names a different survey number", `Will: ${wsv}, official RTC: ${osv}.`, { fix: "No one can clear this." });
@@ -235,9 +242,12 @@ export function pendingFields(st) {
 // The verdict. Never "ready" or "approved": at best the family may take this file to the office, as of a time.
 export function status(st, now = new Date()) {
   const fl = flags(st, now); const open = fl.filter((f) => !f.cleared); const pending = pendingFields(st); const fr = freshness(st, now);
-  const cleared = !open.length && !pending.length && fr.asOf && !fr.stale;
-  return { cleared, label: cleared ? "CLEARED FOR FILING" : fr.stale ? "STALE: CHECK AGAIN" : `NOT CLEARED: ${open.length} open flag${open.length === 1 ? "" : "s"}${pending.length ? `, ${pending.length} field${pending.length === 1 ? "" : "s"} awaiting approval` : ""}`,
-    open: open.length, high: open.filter((f) => f.severity === "high").length, pending: pending.length, freshness: fr, flags: fl };
+  // The triage colour can only make the verdict stricter: anything but GREEN keeps the case NOT CLEARED.
+  const tr = triage(st, now, fl);
+  const cleared = !open.length && !pending.length && fr.asOf && !fr.stale && tr.colour === "GREEN";
+  const why = [open.length ? `${open.length} open flag${open.length === 1 ? "" : "s"}` : "", pending.length ? `${pending.length} field${pending.length === 1 ? "" : "s"} awaiting approval` : "", tr.colour !== "GREEN" ? `triage ${tr.colour}` : ""].filter(Boolean).join(", ");
+  return { cleared, label: cleared ? "CLEARED FOR FILING" : fr.stale ? "STALE: CHECK AGAIN" : `NOT CLEARED: ${why || "no official copy"}`,
+    open: open.length, high: open.filter((f) => f.severity === "high").length, pending: pending.length, freshness: fr, flags: fl, triage: tr };
 }
 
 export function fmtIst(iso) {
