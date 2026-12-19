@@ -1,5 +1,14 @@
 # HANDOFF (keep current)
 
+
+## 19 Dec 2026, Lyzr orchestration you can show in Agent Studio
+- `vamsha-orchestrator` (Lyzr id 6b2659b7ecd9a9f2e839177c) is a manager agent with the other 11 Vamsha agents attached
+  as managed agents, each with a one-line "when to use" (`scripts/lyzr-orchestrator.mjs`; re-running creates another).
+- Live test on a fictional case: it called intake, reader, law-router, records, planner and consent-coordinator in turn
+  (30k tokens, 31 s) and replied with a numbered summary and "Still needed". It still called the reader with no OCR lines.
+- The desk does NOT use it: the desk calls each agent itself so code gates sit between every step. This is for showing
+  the orchestration inside Lyzr. The 12 desk agents were not changed.
+
 ## 19 Dec 2026, café desk at /cafe (web/cafe.html, js/wizard.js, css/wizard.css, core/wizard.mjs)
 A one-question-at-a-time desk for the JanAI Café worker. The detailed desk at /app is untouched.
 - Starts with "What brought them in?": owner died, bought the land, gift, partition, wrong RTC entry, stuck application, sale/loan check, dispute. Only "owner died" asks who died; for the rest it asks which RTC owner and whether that owner is alive (never assumed). If the owner has died, one button switches the case to the inheritance steps.
