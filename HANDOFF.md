@@ -22,6 +22,15 @@ The new desk panels sit in a band above the old three columns: triage (left), he
 | Kannada voice | desk intake panel | Browser speech recognition (kn-IN) only fills a text box a person reads and records; read-aloud uses the device's Kannada voice if it has one. Never identity. Sarvam/Bhashini speech not wired (needs keys). |
 | Value range + lender PDF with QR | `core/value.mjs`, `core/lender.mjs` | Guidance floor + EC sales + leave-one-out conformal (80%), leans low, sample size shown, no range under 4 sales, 72 h expiry. Every input typed by the operator; **no figures shipped**. QR = case id + SHA-256 (decoded in tests with jsQR). NOT A LENDER FILE until the new RTC. |
 
+
+### Lyzr: live (19 Dec, afternoon)
+The Lyzr key is saved as a network secret on the cloud environment "Vamsha". In this cloud environment, run scripts with `LYZR_API_KEY=proxy-injected NODE_USE_ENV_PROXY=1`. On a laptop, put the real key in `.env`.
+The 8 new agents were created. One full case ("sold") ran end to end on live Lyzr agents: manager, law-router, records, planner, consent.
+These agent ids are not secret:
+`LYZR_AGENT_IDS='{"reader":"6b22cf0156bc823e55abfdc1","skeptic":"6b22cf018c744df3c9e518a3","will_checker":"6b22cf01fed9a4ee464226c4","explainer":"6b22cf0156bc823e55abfdc3","manager":"6b2640db07b97d4d33aaccf1","intake":"6b2640db2b0c87d76f3f3b22","records":"6b2640dbecd9a9f2e8391703","law_router":"6b2640db07b97d4d33aaccf3","planner":"6b2640db2b0c87d76f3f3b24","consent":"6b2640dbecd9a9f2e8391705","tracker":"6b2640dc07b97d4d33aaccf5","lender_writer":"6b2640dc2b0c87d76f3f3b26"}'`
+Still to do in Agent Studio: turn on Responsible AI (PII redaction) for each new agent.
+Government portals: landrecords.karnataka.gov.in and rdservices.karnataka.gov.in did not answer from the cloud even with the hosts allowed (likely blocked outside India). Test them from a laptop in India.
+
 ### Simulated or unverified (also labelled on screen)
 Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · live portal parameters (unverified) · Sarvam/Bhashini endpoints (unverified) · law sections marked "(confirm)" in `core/law.mjs` and `docs/sources.md` (HSA s.15/s.30, KLR s.136, Registration Act s.17, RBD Act s.13, BSA s.111, HMGA s.8, personal law): not re-read, because indiacode.nic.in and prsindia.org are blocked here.
 
