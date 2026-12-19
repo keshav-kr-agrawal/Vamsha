@@ -3,6 +3,7 @@
 // STRICTER (mark a field for human reading, add a flag); it can never make it looser.
 // With LYZR_API_KEY + LYZR_AGENT_IDS on the server, each job runs on its Lyzr agent (scripts/lyzr-provision.mjs).
 // Without them a labelled local fallback runs and every log entry says which one ran.
+import { redact } from "./redact.mjs";
 
 export const AGENTS = {
   reader: { lyzrName: "vamsha-reader", role: "Second reader of Karnataka land papers",
@@ -64,7 +65,9 @@ async function cacheOf(cfg) {
   try { const fs = await import("node:fs"); _cache = JSON.parse(fs.readFileSync(cfg.cacheFile, "utf8")); } catch { _cache = {}; }
   return _cache;
 }
-async function lyzrChat(cfg, job, sessionId, message, opts) {
+async function lyzrChat(cfg, job, sessionId, raw, opts) {
+  const r = redact(raw); const message = r.text; // identifiers never leave this machine (core/redact.mjs)
+  if (r.removed) console.log(`[lyzr] ${job}: removed ${Object.entries(r.counts).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(", ")} before sending`);
   const c = await cacheOf(cfg); const k = job + "|" + sessionId + "|" + message; // per case, so erasure can find it
   if (c[k] !== undefined) return c[k];
   if (cfg.used >= cfg.maxCalls) throw new Error(`Lyzr call cap reached (${cfg.maxCalls}); raise LYZR_MAX_CALLS`);

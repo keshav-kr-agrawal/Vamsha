@@ -49,6 +49,30 @@ Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · l
 1. Verify the live endpoints (one request each), then add the parse for the RTC page fields into an `official_rtc` paper.
 2. (Done 19 Dec: law sections read, local step 6.) 3. Provision the Lyzr agents. 4. Real-50 pages for the readers.
 
+## 19 Dec 2026, the four missing pieces (built, tested, run)
+`npm test` 113 pass · `npm run selftest` 22 pass.
+- **Service11 mutation extract** (`mutationExtract` in `core/bhoomi.mjs`). The public /Service11/ page keeps its
+  Fetch button disabled. The RTC page's MR link posts `UserName=User` to `MR_MutationExtract.aspx`, and that form
+  works: survey number posted first, then Fetch. For Basavapura surveys 1, 6, 9 and 15 its panel came back empty,
+  in a real browser too, so an empty panel reads UNKNOWN ("not proof of no mutations"). The RTC's View
+  (`PreviewRTC.aspx`) is a PNG of the official RTC, MR numbers included; reading it needs the real readers.
+  `walk()` can now press another button and follow a page in the same session.
+- **DPDP consent** (`core/dpdp.mjs`). A new case is `real: true` and takes nothing (papers, records, facts) until the
+  family agrees to a versioned English/Kannada notice. Its SHA-256 is stored with the consent (s.6(10)). The desk
+  records who agreed, how the notice was read, and a guardian for minors. Withdrawal stops everything; erasure
+  deletes the case's key. The server store now encrypts every event with a per-case key (AES-256-GCM), so erasure
+  leaves the hash chain verifying but the data unreadable. Erasure also drops the case's Lyzr reply cache and lists
+  the Lyzr sessions to delete by hand. Sections read on India Code: ss.5, 6, 8(7), 9(1), 12, 13.
+  **Open: a Kannada speaker must check the Kannada notice** (`knChecked: false`; the desk says so).
+- **Straightening** (`core/dewarp.mjs`, pure JS). Finds the page's corners, undoes the perspective, then levels
+  tilted text, before Tesseract reads the photo. The photo as taken is kept on the paper ("Photo as taken" button).
+  Synthetic check on one demo RTC (words matching the clean page, of 47): 3° 37→44, 7° 25→45. Not flattened: curls.
+- **PII redaction** (`core/redact.mjs`). Lyzr's Responsible AI policies are UI-only (no documented API), have no
+  Aadhaar type, and their "Names" redaction would blank the heirs. So every message is redacted in code before it
+  leaves: Aadhaar (Verhoeff-checked, so a Bhoomi Land ID isn't caught), mobile numbers, email, PAN. Ran live:
+  Lyzr answered "Aadhaar information is absent". Optional: also turn on Lyzr's policy for phones and emails in
+  Agent Studio.
+
 ## 19 Dec 2026, local step 6: law citations read against the statute text
 India Code moved to **indiacode.gov.in** (DSpace 9); the old indiacode.nic.in links now land on its home page, so
 `docs/sources.md` carries the new act-page and PDF links. Each section was read in the Act's PDF; KLR from the PRS copy.
