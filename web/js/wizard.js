@@ -3,6 +3,7 @@
 // Cases stay in this browser (localStorage) under the worker's area.
 import { shares, verdict, heirsOf, REL, TRACK, PROBLEMS, visibleQs } from "../core/wizard.mjs";
 import { localAgent } from "../core/agents.mjs";
+import { toGrey, findPage, warp, estimateSkew } from "../core/dewarp.mjs";
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -130,6 +131,12 @@ addEventListener("pointermove", (e) => {
 let server = null; // null = unknown, false = static (no server), {agents}
 async function health() { if (server !== null) return server; try { const r = await fetch("api/health"); server = r.ok ? await r.json() : false; } catch { server = false; } return server; }
 async function api(path, body) { const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
+// What the helpers did, newest first: shown on every case so the worker sees who did what, and how (live or backup).
+function logAct(who, what, how, found = "") { const c = C(); if (!c) return; (c.activity ||= []).unshift({ who, what, how, found: String(found).slice(0, 160), at: Date.now() }); c.activity.length = Math.min(c.activity.length, 30); saveCases(); const el = $("#acts"); if (el) el.outerHTML = actsPanel(c); }
+const WHO = { bhoo: "Land checker", skeptic: "Fake spotter", kivi: "Family listener", daari: "Route planner", sandesha: "Note writer", reader: "Paper reader" };
+const actsPanel = (c) => `<aside class="acts" id="acts"><div class="acts__h"><b>Helpers at work</b><span class="tiny muted">${(c.activity || []).length ? "newest first" : "they start when you fetch the land or add a paper"}</span></div>
+  ${(c.activity || []).slice(0, 8).map((a) => `<div class="act"><span class="act__who">${esc(WHO[a.who] || a.who)}</span><span class="act__what">${esc(a.what)}${a.found ? `<span class="act__found">${esc(a.found)}</span>` : ""}</span><span class="act__how ${/live|Lyzr/.test(a.how) ? "on" : ""}">${esc(a.how)}</span></div>`).join("")}</aside>`;
+const JOBTXT = { intake: "Turned the family's words into a list", planner: "Planned the next steps", explainer: "Wrote a note for the family", consent: "Wrote a note for each heir", reader: "Found the fields on the paper", skeptic: "Listed what to check before trusting the paper" };
 async function agent(job, input, who, says) {
   agentSay(who, says, { working: true });
   const h = await health(); let res;
@@ -137,6 +144,7 @@ async function agent(job, input, who, says) {
   if (!res) res = { out: localAgent(job, input), component: "local (no server)", fallback: true };
   await new Promise((r) => setTimeout(r, 500));
   agentSay(who, "Ready. Have a look.", { tag: res.fallback ? "basic" : "AI" });
+  logAct(who, JOBTXT[job] || job, res.fallback ? "local backup" : "Lyzr agent, live", res.fallback ? "" : (res.component || "").replace("Lyzr agent ", ""));
   return res;
 }
 
@@ -197,9 +205,9 @@ const SAMPLES = {
 const STEP = {
   start: { en: "Problem", kn: "ಸಮಸ್ಯೆ" }, land: { en: "Land", kn: "ಜಮೀನು" }, details: { en: "Details", kn: "ವಿವರ" },
   death: { en: "Who died", kn: "ಮೃತರು" }, will: { en: "Will", kn: "ಉಯಿಲು" }, family: { en: "Family", kn: "ಕುಟುಂಬ" },
-  papers: { en: "Heirs agree", kn: "ಒಪ್ಪಿಗೆ" }, result: { en: "Result", kn: "ಫಲಿತಾಂಶ" },
+  photos: { en: "Papers", kn: "ದಾಖಲೆಗಳು" }, papers: { en: "Heirs agree", kn: "ಒಪ್ಪಿಗೆ" }, result: { en: "Result", kn: "ಫಲಿತಾಂಶ" },
 };
-const stepsFor = (c) => !c.problem ? ["start"] : c.problem === "died" ? ["start", "land", "death", "will", "family", "papers", "result"] : ["start", "land", "details", "result"];
+const stepsFor = (c) => !c.problem ? ["start"] : c.problem === "died" ? ["start", "land", "photos", "death", "will", "family", "papers", "result"] : ["start", "land", "photos", "details", "result"];
 const nextOf = (c, k, d = 1) => { const s = stepsFor(c); return s[s.indexOf(k) + d] || null; };
 const pick = (path, opts, cls = "") => { const v = getPath(C(), path); return `<div class="pick ${cls}">${opts.map(([val, en, kn]) => `<button type="button" class="${String(v) === String(val) ? "on" : ""}" data-pick="${path}" data-v="${esc(val)}">${en}${kn ? `<span class="kn">${kn}</span>` : ""}</button>`).join("")}</div>`; };
 const field = (path, label, { type = "text", ph = "", r = false } = {}) => `<label><span class="fl">${label}</span><input type="${type}" data-f="${path}" ${r ? "data-r" : ""} value="${esc(getPath(C(), path) ?? "")}" placeholder="${esc(ph)}"></label>`;
@@ -260,6 +268,11 @@ function home() {
     <div class="hero__go"><button class="big" data-act="new">${ic("plus")} New case</button>
       <div class="samples"><span class="tiny muted">Practise:</span>${Object.entries(SAMPLES).map(([k, x]) => `<button class="chip" data-sample="${k}">${x.en}</button>`).join("")}</div></div>
   </section>
+  <ol class="three">
+    <li><span class="three__n">1</span><b>Pick the problem</b><span>What the family says brought them in: a death, a sale, a split.</span><span class="kn">ಸಮಸ್ಯೆ ಆರಿಸಿ</span></li>
+    <li><span class="three__n">2</span><b>Photograph the papers</b><span>Vamsha reads each paper and compares it with the live Bhoomi record.</span><span class="kn">ದಾಖಲೆಗಳ ಫೋಟೋ ತೆಗೆಯಿರಿ</span></li>
+    <li><span class="three__n">3</span><b>See what's missing</b><span>A plain list: ready, fix this, or stop. Then print the papers to file.</span><span class="kn">ಏನು ಬಾಕಿ ಇದೆ ನೋಡಿ</span></li>
+  </ol>
   <section class="block">
     <div class="sect"><h2>Cases in ${esc(worker.taluk)}</h2><span class="tiny muted">${mine.length || "None yet"}</span></div>
     ${mine.length ? `<div class="cases">${mine.map((c) => { const v = verdict(c); const P = PROBLEMS[c.problem]; return `<button class="crow" data-open="${c.id}">
@@ -285,12 +298,25 @@ function caseView() {
     <span class="casehead__t">${P ? `${ic(P.icon, 16)} ${esc(P.en)}` : "New case"}</span><span class="tiny muted">${c.id}${c.sample ? " · sample" : ""}</span></div>
   <nav class="steps" aria-label="Steps" style="--n:${S.length}">${S.map((k, n) => { const st = k === step ? "on" : k !== "result" && c.seen?.[k] ? state(k) : "";
     return `<button class="step ${st}" data-go="${k}" ${S.length === 1 ? "disabled" : ""}><span class="step__n">${st === "done" ? ic("ok", 14) : st === "bad" ? "!" : n + 1}</span><span class="step__l">${STEP[k].en}<span class="kn">${STEP[k].kn}</span></span></button>`; }).join("")}</nav>
-  <section id="stepBody" class="stepbody">${VIEWS[step](c, v)}</section>`;
+  <div class="casegrid"><section id="stepBody" class="stepbody">${VIEWS[step](c, v)}</section>${actsPanel(c)}</div>`;
   c.seen = { ...(c.seen || {}), [step]: true }; saveCases();
   if (step === "result") autoPlan(c, v);
 }
 
+const KINDS = { rtc: "Family's RTC copy", death: "Death certificate", will: "Will", tree: "Family tree certificate", other: "Other paper" };
+const FIELDS = { rtc: ["owner", "survey number", "village", "extent"], death: ["name of the deceased", "date of death"], will: ["testator", "date of will", "beneficiaries"], tree: ["head of family", "members"], other: ["names", "survey number"] };
+const SAMPLE_PAPERS = [["rtc", "papers/clean-rtc.png", "RTC copy"], ["rtc", "papers/fake-rtc.png", "Edited RTC copy"], ["death", "papers/clean-death.png", "Death certificate"], ["will", "papers/will-will.png", "Will"]];
 const VIEWS = {
+  photos: (c) => { const P = c.photos || []; const L = c.land;
+    return `<div class="card">
+    <h1>Photograph the papers</h1><p class="lead">One photo per paper. Vamsha reads it and checks it against the government record.<span class="kn">ಪ್ರತಿ ದಾಖಲೆಗೆ ಒಂದು ಫೋಟೋ.</span></p>
+    <div class="shoot"><label class="shoot__btn">${ic("papers", 26)}<span><b>Take or upload a photo</b><span class="tiny muted">Flat on a table, all four corners in view</span></span>
+      <input type="file" id="shot" accept="image/*" capture="environment" hidden></label>
+      <div class="shoot__kind"><span class="tiny muted">This paper is a</span>${Object.entries(KINDS).map(([k, x]) => `<button class="chip ${(c.nextKind || "rtc") === k ? "on" : ""}" data-kind="${k}">${x}</button>`).join("")}</div></div>
+    <p class="tiny muted">No paper at hand? Try a made-up page (for a made-up village, so it will not match a real Bhoomi record): ${SAMPLE_PAPERS.map(([k, f, n], i) => `<button class="link" data-samplepaper="${i}">${n}</button>`).join(" · ")}</p>
+    ${!L.owners?.length ? note("warn", "Fetch the land record first", "On the Land step, so each paper can be compared with Bhoomi.") : ""}
+    ${P.map((p, i) => paperCard(c, p, i)).join("")}
+    ${navC(c, "photos")}</div>`; },
   start: (c) => `<div class="card">
     <h1>What brought them in?</h1><p class="lead">Pick what the family says. ಕುಟುಂಬದ ಸಮಸ್ಯೆ ಏನು?</p>
     <div class="tiles">${Object.entries(PROBLEMS).map(([k, x]) => `<button class="tile ${c.problem === k ? "on" : ""}" data-problem="${k}"><span class="tile__ic">${ic(x.icon, 24)}</span><span class="tile__t"><b>${x.en}</b><span class="kn">${x.kn}</span></span>${c.problem === k ? `<span class="tile__ok">${ic("ok", 16)}</span>` : ""}</button>`).join("")}</div>
@@ -502,6 +528,80 @@ function printDoc(kind) {
   w.document.close();
 }
 
+// ---------- papers: photo -> straighten -> read (Sarvam) -> fields (Lyzr reader) -> compare with Bhoomi -> checks (Lyzr skeptic) ----------
+const normName = (x) => String(x || "").toUpperCase().replace(/[^A-Z\u0C80-\u0CFF ]/g, " ").replace(/\b(BIN|W\/O|S\/O|D\/O|WIFE OF|SON OF)\b/g, " ").replace(/\s+/g, " ").trim();
+const nameHit = (a, b) => { const A = normName(a).split(" ").filter((w) => w.length > 2), B = new Set(normName(b).split(" ")); return A.length && A.filter((w) => B.has(w)).length >= Math.min(2, A.length); };
+function compareRows(c, p) {
+  const f = Object.fromEntries((p.fields || []).map((x) => [x.key, x.value])); const L = c.land; const rows = [];
+  if (p.kind === "rtc") {
+    if (f.owner) rows.push(["Owner", f.owner, L.owners?.length ? L.owners.map((o) => o.name).join("; ") : null, L.owners?.length ? L.owners.some((o) => nameHit(f.owner, o.name) || nameHit(o.name, f.owner)) : null]);
+    if (f["survey number"]) rows.push(["Survey no.", f["survey number"], L.survey || null, L.survey ? String(f["survey number"]).replace(/\s/g, "").startsWith(String(L.survey).replace(/\s/g, "")) : null]);
+    if (f.village) rows.push(["Village", f.village, L.village || null, L.village ? normName(f.village).includes(normName(L.village)) || normName(L.village).includes(normName(f.village)) : null]);
+    if (f.extent) rows.push(["Extent", f.extent, L.owners?.[L.ownerIndex ?? 0]?.extent || null, null]);
+  } else if (p.kind === "death") {
+    if (f["name of the deceased"]) rows.push(["Name", f["name of the deceased"], c.deceased.name || L.owners?.[L.ownerIndex ?? 0]?.name || null, (c.deceased.name || L.owners?.length) ? nameHit(f["name of the deceased"], c.deceased.name || L.owners[L.ownerIndex ?? 0]?.name) : null]);
+    if (f["date of death"]) rows.push(["Date of death", f["date of death"], c.deceased.dod || null, null]);
+  } else for (const [k, v] of Object.entries(f)) rows.push([k, v, null, null]);
+  return rows;
+}
+function paperCard(c, p, i) {
+  const rows = compareRows(c, p); const bad = rows.filter((r) => r[3] === false).length;
+  return `<div class="pcard">
+    <img src="${p.thumb}" alt="${esc(KINDS[p.kind])}">
+    <div class="pcard__b"><div class="pcard__h"><b>${esc(KINDS[p.kind])}</b>${p.sample ? `<span class="tiny muted">sample page</span>` : ""}<button class="link" data-delpaper="${i}">Remove</button></div>
+      ${p.status === "reading" ? `<p class="tiny"><span class="live-dot"></span> ${esc(p.stage || "Reading…")}</p>` : ""}
+      ${p.note ? `<p class="tiny muted">${esc(p.note)}</p>` : ""}
+      ${p.status === "failed" ? note("warn", "Could not read this photo", esc(p.why || "") + " Retake it flat and bright, or type the key lines on the next steps.") : ""}
+      ${rows.length ? `<table class="cmp"><tr><th></th><th>On the paper</th><th>Bhoomi (official)</th><th></th></tr>${rows.map(([k, a, b, ok]) => `<tr class="${ok === false ? "bad" : ok ? "ok" : ""}"><td>${esc(k)}</td><td>${esc(a)}</td><td>${b == null ? `<span class="muted">—</span>` : esc(b)}</td><td>${ok === false ? "Does not match" : ok ? "Matches" : ""}</td></tr>`).join("")}</table>` : ""}
+      ${bad ? note("bad", `${bad} thing(s) on this paper do not match the official record`, "Trust the government copy. Ask the family where this paper came from.") : rows.some((r) => r[3]) ? note("ok", "Matches the official record", "") : ""}
+      ${p.checks?.length ? `<div class="checks"><b class="tiny">Check before trusting it</b>${p.checks.map((x) => `<div><b>${esc(x.title)}</b> <span class="muted">${esc(x.why)}</span></div>`).join("")}</div>` : ""}
+      ${p.lines?.length ? `<details><summary class="tiny">What was read (${p.lines.length} lines)</summary><pre>${esc(p.lines.join("\n"))}</pre></details>` : ""}
+    </div></div>`;
+}
+const loadImg = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
+async function prepare(src) {
+  const img = await loadImg(src); const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+  let cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+  let x = cv.getContext("2d"); x.drawImage(img, 0, 0, cv.width, cv.height); const did = [];
+  try { let px = x.getImageData(0, 0, cv.width, cv.height); const page = findPage(toGrey(px.data, cv.width, cv.height), cv.width, cv.height);
+    if (page?.ok) { const out = warp(px.data, cv.width, cv.height, page.quad, { maxSide: 2000 }); if (out) { cv = document.createElement("canvas"); cv.width = out.w; cv.height = out.h; x = cv.getContext("2d"); x.putImageData(new ImageData(out.rgba, out.w, out.h), 0, 0); did.push("page corners found, angle undone"); } }
+    px = x.getImageData(0, 0, cv.width, cv.height); const sk = estimateSkew(toGrey(px.data, cv.width, cv.height), cv.width, cv.height);
+    if (sk.confident && Math.abs(sk.angle) >= 0.5) { const r = (-sk.angle * Math.PI) / 180, W = cv.width, H = cv.height; const R2 = document.createElement("canvas");
+      R2.width = Math.round(Math.abs(W * Math.cos(r)) + Math.abs(H * Math.sin(r))); R2.height = Math.round(Math.abs(W * Math.sin(r)) + Math.abs(H * Math.cos(r)));
+      const y = R2.getContext("2d"); y.fillStyle = "#fff"; y.fillRect(0, 0, R2.width, R2.height); y.translate(R2.width / 2, R2.height / 2); y.rotate(r); y.drawImage(cv, -W / 2, -H / 2); cv = R2; did.push(`text levelled ${Math.abs(sk.angle)}°`); } } catch {}
+  const t = document.createElement("canvas"); const tk = 320 / Math.max(cv.width, cv.height); t.width = Math.round(cv.width * tk); t.height = Math.round(cv.height * tk); t.getContext("2d").drawImage(cv, 0, 0, t.width, t.height);
+  return { jpeg: cv.toDataURL("image/jpeg", 0.85), thumb: t.toDataURL("image/jpeg", 0.7), did };
+}
+// Fields when the reader agent is not reachable: the label before a colon, in the paper's own words.
+function quickFields(kind, lines) {
+  const find = (re) => { for (const l of lines) { const m = l.match(re); if (m) return m[1].split(" / ").pop().trim(); } return null; };
+  const f = kind === "rtc" ? { owner: find(/(?:Khatedar|Owner)[^:]*:\s*(.+)/i), "survey number": find(/Survey No[^:]*:\s*([\w\/-]+)/i), village: find(/Village[^:]*:\s*(.+)/i), extent: find(/(?:Total extent|extent)[^:]*:\s*([\d.-]+)/i) }
+    : kind === "death" ? { "name of the deceased": find(/(?:Name of the deceased|Name)[^:]*:\s*(.+)/i), "date of death": find(/Date of death[^:]*:\s*([\d\/.-]+)/i) }
+    : kind === "will" ? { testator: find(/Testator[^:]*:\s*(.+)/i), "date of will": find(/Date of will[^:]*:\s*(.+)/i) } : {};
+  return Object.entries(f).filter(([, v]) => v).map(([key, value]) => ({ key, value }));
+}
+async function addPhoto(src, sample = false) {
+  const c = C(); const kind = c.nextKind || "rtc"; const p = { kind, status: "reading", stage: "Straightening the photo…", sample, at: Date.now() };
+  (c.photos ||= []).push(p); touch(); render();
+  const prep = await prepare(src); p.thumb = prep.thumb; p.note = prep.did.length ? `Straightened: ${prep.did.join(", ")}` : ""; p.stage = "Reading with Sarvam Vision (live)…"; touch(); render();
+  agentSay("skeptic", "Reading the paper…", { working: true });
+  let r = null; try { r = (await health()) ? await api("api/read", { image: prep.jpeg.split(",")[1] }) : null; } catch (e) { p.why = e.message; }
+  const lines = r?.a?.lines || r?.b?.lines || [];
+  if (!lines.length) { p.status = "failed"; p.why ||= r?.reason || "no server"; logAct("reader", "Tried to read a paper", "not read", p.why); agentSay("skeptic", "I couldn't read that one.", { hold: 6000 }); touch(); return render(); }
+  p.lines = lines; logAct("reader", `Read the ${KINDS[kind].toLowerCase()}`, r.a ? "Sarvam Vision, live" : "Bhashini, live", `${lines.length} lines`);
+  p.stage = "Finding the fields…"; touch(); render();
+  const fr = await agent("reader", { kind, lines, keys: FIELDS[kind] }, "skeptic", "Finding the owner, survey and extent…");
+  p.fields = fr.out?.fields?.filter((x) => x.value) || []; if (!p.fields.length) p.fields = quickFields(kind, lines);
+  p.stage = "Comparing with Bhoomi…"; touch(); render();
+  const ck = await agent("skeptic", { kind: KINDS[kind], fields: Object.fromEntries(p.fields.map((x) => [x.key, x.value])) }, "skeptic", "What should you check on this paper?");
+  p.checks = ck.out?.checks || [];
+  const bad = compareRows(c, p).filter((x) => x[3] === false).length;
+  if (bad) logAct("skeptic", "Compared the paper with Bhoomi", "code check", `${bad} field(s) do not match the official record`);
+  else if (compareRows(c, p).some((x) => x[3])) logAct("skeptic", "Compared the paper with Bhoomi", "code check", "matches the official record");
+  agentSay("skeptic", bad ? `${bad} thing(s) don't match Bhoomi. Look closely.` : "Read. Check the table.", { hold: 7000 });
+  p.status = "read"; delete p.stage; touch(); render();
+}
+
 // ---------- actions ----------
 // Where a record came from, said plainly: live now, or the last real answer this desk got from the portal.
 function fromWhere(r, portal) {
@@ -524,6 +624,7 @@ async function fetchRtc() {
     L.source = r.source === "saved" ? "saved" : "live"; L.fetchedAt = r.fetchedAt; L.sha = r.sha256; L.ownerMatch = null; L.ownerIndex = null;
     L.fetchMsg = { kind: "ok", title: `Found ${L.owners.length} owner(s) on the official RTC`, body: fromWhere(r, "Bhoomi") };
     agentSay("bhoo", `Found ${L.owners.length} owner(s). Now checking court cases…`, { working: true });
+    logAct("bhoo", `Read the official RTC for Sy. No. ${L.survey}, ${L.village}`, r.source === "saved" ? "Bhoomi, saved copy" : "Bhoomi, live", `${L.owners.length} owner(s): ${L.owners.slice(0, 2).map((o) => o.name).join(", ")}${L.owners.length > 2 ? "…" : ""}`);
     touch(); render(); await checkCourt();
   } else {
     L.fetchMsg = { kind: "warn", title: "Bhoomi did not answer", body: `${esc(r.reason || "unknown")}. Open Bhoomi yourself, or type the owner from the family's copy.` };
@@ -538,6 +639,7 @@ async function checkCourt() {
   L.court = { status: "loading" }; render();
   try { r = await api("api/records/rccms", { caseId: c.id, query: { district: L.district, taluk: L.taluk, hobli: L.hobli, village: L.village, survey: L.survey } }); } catch (e) { r = { status: "unknown", reason: e.message }; }
   L.court = { status: r.status, summary: r.summary, reason: r.reason, rows: r.rows, from: fromWhere(r, "e-Chawadi") };
+  logAct("bhoo", "Checked revenue court cases", r.status === "fetched" ? (r.source === "saved" ? "e-Chawadi, saved copy" : "e-Chawadi, live") : "not reached", r.status === "fetched" ? r.summary : r.reason);
   agentSay("bhoo", r.status === "fetched" ? `e-Chawadi: ${r.summary}. You confirm.` : "Couldn't check court cases. Use the RCCMS portal.", { hold: 7000 });
   touch(); render();
 }
@@ -637,9 +739,12 @@ function profileModal(first = false) {
 
 // ---------- events ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice],[data-problem],[data-sample]"); if (!t) return;
+  const t = e.target.closest("[data-kind],[data-samplepaper],[data-delpaper],[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice],[data-problem],[data-sample]"); if (!t) return;
   const c = C(); const a = t.dataset;
   if (a.go) { step = a.go; render(); scrollTo({ top: 0, behavior: "smooth" }); return; }
+  if (a.kind) { c.nextKind = a.kind; touch(); return render(); }
+  if (a.samplepaper != null) { const [k, f] = SAMPLE_PAPERS[+a.samplepaper]; c.nextKind = k; return addPhoto(f, true); }
+  if (a.delpaper != null) { c.photos.splice(+a.delpaper, 1); touch(); return render(); }
   if (a.open) { cur = a.open; const oc = C(); step = oc.signoff ? "result" : "start"; return render(); }
   if (a.sample) { cur = SAMPLES[a.sample].make().id; step = "result"; agentSay("daari", "Sample loaded. Walk back through each step."); return render(); }
   if (a.problem) { if (c.problem && c.problem !== a.problem) c.answers = {}; c.problem = a.problem; touch(); render(); agentSay(a.problem === "died" ? "kivi" : "daari", a.problem === "died" ? "We'll list the family together." : "I'll ask only what this needs.", { hold: 3500 }); return; }
@@ -708,3 +813,6 @@ health().then((h) => {
     : h.agents === "lyzr" ? "Connected: helpers run on Lyzr. Bhoomi and e-Chawadi are read live." : "Test mode: helpers run locally (no Lyzr key yet). Bhoomi and e-Chawadi are read live when reachable.";
   setTimeout(() => agentSay("bhoo", "Hi. Pick what the family came for. I read the land record."), 700);
 });
+
+document.addEventListener("change", (e) => { if (e.target.id !== "shot" || !e.target.files?.[0]) return;
+  const fr = new FileReader(); fr.onload = () => addPhoto(fr.result); fr.readAsDataURL(e.target.files[0]); });
