@@ -82,13 +82,13 @@ function cookieJar() {
 
 // Walks the portal for one query. `upto` stops after that step (e.g. "village") so a test can check the lists
 // without ever reaching an owner's record. Returns { ok, reached, chosen, lists, html?, reason? }.
-export async function walk(kind, query, { upto = null, fetchImpl = globalThis.fetch, timeoutMs = 20000, onResponse = () => {} } = {}) {
+export async function walk(kind, query, { upto = null, press = null, follow = null, fetchImpl = globalThis.fetch, timeoutMs = 20000, onResponse = () => {} } = {}) {
   const P = PORTALS[kind]; if (!P) return { ok: false, reason: `no portal ${kind}` };
   const jar = cookieJar(); const chosen = {}; const lists = {}; const codes = {};
-  const req = async (body) => {
+  const req = async (body, url = P.url) => {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeoutMs);
     try {
-      const res = await fetchImpl(P.url, body ? { method: "POST", signal: ctl.signal, headers: { "user-agent": UA, cookie: jar.header(), "content-type": "application/x-www-form-urlencoded; charset=utf-8" }, body: new URLSearchParams(body).toString() }
+      const res = await fetchImpl(url, body ? { method: "POST", signal: ctl.signal, headers: { "user-agent": UA, cookie: jar.header(), "content-type": "application/x-www-form-urlencoded; charset=utf-8" }, body: new URLSearchParams(body).toString() }
         : { method: "GET", signal: ctl.signal, headers: { "user-agent": UA, cookie: jar.header() } });
       jar.take(res); const text = await res.text(); onResponse(text);
       if (!res.ok) throw new Error(`portal answered HTTP ${res.status}`);
@@ -118,8 +118,12 @@ export async function walk(kind, query, { upto = null, fetchImpl = globalThis.fe
     if (!Object.keys(hidden).length) return fail(`the portal sent no form after ${step}`);
   }
   // All choices made: ask for the record itself.
-  const body = { ...hidden, ...values, __EVENTTARGET: "", __EVENTARGUMENT: "", [P.fetchButton]: "Fetch details" };
-  return { ok: true, reached: "record", chosen, codes, lists, html: await req(body) };
+  const [btn, label] = press || [P.fetchButton, "Fetch details"];
+  const body = { ...hidden, ...values, __EVENTTARGET: "", __EVENTARGUMENT: "", [btn]: label };
+  const out = { ok: true, reached: "record", chosen, codes, lists, html: await req(body) };
+  // A page the portal opens from the record in the same session (the RTC View, the MR link): fetched with its cookies.
+  if (follow) out.followed = await follow({ get: (u) => req(null, new URL(u, P.url).href), post: (u, b) => req(b, new URL(u, P.url).href), html: out.html, values });
+  return out;
 }
 
 // e-Chawadi uses Bhoomi's district / taluk / hobli / village codes (checked live 19 Dec 2026, Mandya and
@@ -225,4 +229,53 @@ export function rowsForSurvey(rows, survey) {
   const s = String(survey).trim(); if (!s) return [];
   const re = new RegExp(`(^|[^0-9])${s.replace(/[^0-9]/g, "")}([^0-9]|$)`);
   return rows.filter((r) => r.some((c) => re.test(c)));
+}
+
+// Service11, the mutation extract. Checked live 19 Dec 2026 (Basavapura, Talya, Holalkere; surveys 1, 6, 9, 15):
+// - The public page (/Service11/) loads with its Fetch button disabled, and nothing on it enables the button.
+// - The RTC result's "MR" link (Service2/MRRedirect.aspx) only auto-posts UserName=User to MR_MutationExtract.aspx;
+//   that page enables the survey box after the village, and Fetch after the survey number is posted (two posts).
+// - For every survey tried the "Mutation Details" panel came back empty, in a real browser as well as here.
+// So an empty panel is reported as "the portal showed no mutation rows", never as "no mutations": the RTC's own
+// View lists MR numbers (MR T5/2025-2026 for Basavapura 6) that this page did not show. Rows, when the portal
+// sends them, are kept as the portal's own table text with the page hashed by the caller; nothing is interpreted.
+export const SERVICE11 = Object.freeze({
+  url: "https://landrecords.karnataka.gov.in/Service11/MR_MutationExtract.aspx",
+  steps: [["district", "ctl00$MainContent$drpdist"], ["taluk", "ctl00$MainContent$drptaluk"], ["hobli", "ctl00$MainContent$drphobli"], ["village", "ctl00$MainContent$drpvillage"]],
+  survey: "ctl00$MainContent$txtSurvey", fetch: "ctl00$MainContent$btnFetch",
+});
+const isDisabled = (html, name) => { const m = String(html).match(new RegExp(`<input[^>]*name="${name.replace(/\$/g, "\\$")}"[^>]*>`, "i")); return !m || /disabled/i.test(m[0]); };
+export async function mutationExtract(query, { fetchImpl = globalThis.fetch, timeoutMs = 20000 } = {}) {
+  const jar = cookieJar(); const chosen = {}; const codes = {}; const values = {};
+  const post = async (body) => {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(SERVICE11.url, { method: "POST", signal: ctl.signal, headers: { "user-agent": UA, cookie: jar.header(), "content-type": "application/x-www-form-urlencoded; charset=utf-8" }, body: typeof body === "string" ? body : new URLSearchParams(body).toString() });
+      jar.take(res); const text = await res.text(); if (!res.ok) throw new Error(`portal answered HTTP ${res.status}`); return text;
+    } finally { clearTimeout(t); }
+  };
+  const fail = (reason, extra = {}) => ({ ok: false, reason, chosen, codes, ...extra });
+  let html = await post("UserName=User"); // what the RTC page's MR link sends
+  for (const [step, field] of SERVICE11.steps) {
+    const sel = optionsOf(html, field); if (!sel) return fail(`the mutation-extract page has no ${step} list (layout changed?)`);
+    const p = pick(sel.options, query[step]); if (p.error) return fail(`${step}: ${p.error}`, { choices: p.choices, reached: step });
+    values[field] = p.option.value; chosen[step] = p.option.text; codes[step] = p.option.value;
+    html = await post({ ...hiddenOf(html), ...values, __EVENTTARGET: field, __EVENTARGUMENT: "" });
+  }
+  const s = String(query.survey ?? "").trim(); if (!/^\d{1,4}$/.test(s)) return fail("survey number must be 1–4 digits (the part before any / or *)");
+  values[SERVICE11.survey] = s; chosen.survey = s;
+  if (isDisabled(html, SERVICE11.survey)) return fail("the portal kept the survey box disabled after the village");
+  const press = () => post({ ...hiddenOf(html), ...values, __EVENTTARGET: "", __EVENTARGUMENT: "", [SERVICE11.fetch]: "Fetch Details" });
+  html = await press(); // the first post carries the survey number and enables Fetch
+  if (isDisabled(html, SERVICE11.fetch)) return fail("the portal kept its Fetch button disabled after the survey number");
+  html = await press();
+  return { ok: true, chosen, codes, html, ...parseMutationExtract(html) };
+}
+// The "Mutation Details" panel: the rows of any table inside it, as the portal's own cell text.
+export function parseMutationExtract(html) {
+  const s = String(html).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, "");
+  const a = s.indexOf("lblMutation"); if (a < 0) return { panel: false, rows: [], error: null };
+  const b = s.indexOf("lblItem", a); const panel = s.slice(a, b > a ? b : a + 200000);
+  const error = decode((s.match(/id="ctl00_MainContent_lblerrormsg"[^>]*>([^<]*)/) || [, ""])[1]).trim() || null;
+  const rows = rowsOf(panel); return { panel: true, header: rows[0] || null, rows: rows.slice(1), error };
 }

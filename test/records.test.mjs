@@ -68,10 +68,30 @@ test("records: without the full place and a survey number nothing is sent", asyn
   }
   assert.equal(calls, 0);
 });
-test("records: the mutation extract says plainly that its walk isn't built, and sends nothing", async () => {
-  _resetForTests(); let calls = 0;
-  const r = await fetchRecord("c5", "mutation", PLACE, { fetchImpl: async () => { calls++; }, now: () => T });
-  assert.equal(r.status, "unknown"); assert.match(r.reason, /not built yet/); assert.equal(calls, 0);
+// A fake Service11: the survey box opens after the village, Fetch only after the survey number is posted.
+const S11PLACE = { district: "Chitradurga", taluk: "Holalkere", hobli: "Talya", village: "Basavapura", survey: "6" };
+const s11 = (rows) => { const posts = []; let phase = 0;
+  const sel = (n, o, c) => `<select name="ctl00$MainContent$${n}"><option value="0">Select</option>${o.map(([v, t]) => `<option ${v === c ? 'selected="selected" ' : ""}value="${v}">${t}</option>`).join("")}</select>`;
+  const pg = (b) => `<form><input type="hidden" name="__VIEWSTATE" value="v${posts.length}" />${sel("drpdist", [["13", "chitradurga"]], b.get("ctl00$MainContent$drpdist"))}${sel("drptaluk", [["4", "holalkere"]], b.get("ctl00$MainContent$drptaluk"))}${sel("drphobli", [["4", "TALYA"]], b.get("ctl00$MainContent$drphobli"))}${sel("drpvillage", [["3", "BASAVAPURA"]], b.get("ctl00$MainContent$drpvillage"))}`
+    + `<input name="ctl00$MainContent$txtSurvey" ${b.get("ctl00$MainContent$drpvillage") ? "" : 'disabled="disabled" '}/><input type="submit" name="ctl00$MainContent$btnFetch" ${phase >= 1 ? "" : 'disabled="disabled" '}/>`
+    + `<span id="ctl00_MainContent_lblMutation"> Mutation Details</span><div>${phase === 2 ? rows : ""}</div><span id="ctl00_MainContent_lblerrormsg"></span><span id="ctl00_MainContent_lblItem">Selected</span></form>`;
+  const fetchImpl = async (url, o) => { const b = new URLSearchParams(o.body); posts.push(Object.fromEntries(b));
+    if (b.get("ctl00$MainContent$btnFetch")) phase = phase === 0 ? 1 : 2;
+    return { ok: true, status: 200, headers: { getSetCookie: () => ["ASP.NET_SessionId=s11; path=/"] }, text: async () => pg(b) }; };
+  return { fetchImpl, posts }; };
+test("records: the mutation extract walks Service11 the way the RTC's MR link does, and posts the survey before Fetch", async () => {
+  _resetForTests();
+  const f = s11(`<table><tr><th>Sl No</th><th>MR No</th><th>Type</th></tr><tr><td>1</td><td>T5/2025-2026</td><td>Gift to Ayushman Arogya Mandir</td></tr></table>`);
+  const r = await fetchRecord("c5", "mutation", S11PLACE, { fetchImpl: f.fetchImpl, now: () => T });
+  assert.equal(r.status, "fetched"); assert.equal(r.rows, 1); assert.deepEqual(r.sample[0], ["1", "T5/2025-2026", "Gift to Ayushman Arogya Mandir"]);
+  assert.deepEqual(r.header, ["Sl No", "MR No", "Type"]); assert.equal(r.verifiedEndpoint, false); assert.match(r.sha256, /^[0-9a-f]{64}$/);
+  assert.equal(f.posts[0].UserName, "User", "the first post is the MR link's own");
+  assert.equal(f.posts.filter((p) => p["ctl00$MainContent$btnFetch"]).length, 2, "Fetch is pressed twice: once to post the survey, once to fetch");
+});
+test("records: an empty Mutation Details panel is UNKNOWN, never no mutations", async () => {
+  _resetForTests();
+  const r = await fetchRecord("c6", "mutation", S11PLACE, { fetchImpl: s11("").fetchImpl, now: () => T });
+  assert.equal(r.status, "unknown"); assert.match(r.reason, /no mutation rows/); assert.match(r.reason, /not proof of no mutations/);
 });
 
 test("store: append-only, hash-chained; an edit to a row is caught by verify()", () => {

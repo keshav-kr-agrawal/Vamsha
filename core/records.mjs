@@ -2,7 +2,7 @@
 //
 // Sources (no official API exists; these are the public pages and the endpoints e-Chawadi's own page calls):
 //   rtc            Bhoomi RTC                https://landrecords.karnataka.gov.in/Service2/   (walked: core/bhoomi.mjs)
-//   mutation       Bhoomi mutation extract   https://landrecords.karnataka.gov.in/Service11/  (walker not built yet)
+//   mutation       Bhoomi mutation extract   https://landrecords.karnataka.gov.in/Service11/  (via the RTC page's MR link, MR_MutationExtract.aspx)
 //   rccms          e-Chawadi court cases     .../echawadi/Home/GetActiveRCCMS                  (pending cases, per village)
 //   mutationStatus e-Chawadi mutation status .../echawadi/Home/GetActiveCasesofMutationStatus  (per village)
 //   epouti         e-Chawadi e-Pauti data    .../echawadi/Home/GetEpoutiData                   (pending, per village)
@@ -16,7 +16,7 @@
 // were checked live. A source is VERIFIED only after one real survey number has gone through it and a person has
 // compared the parse with the portal in their own browser.
 import { sha256 } from "./attest.mjs";
-import { walk, echawadi, parseEchawadi, parseRtc, rtcToOcr } from "./bhoomi.mjs";
+import { walk, echawadi, parseEchawadi, parseRtc, rtcToOcr, mutationExtract } from "./bhoomi.mjs";
 
 export const SOURCES = {
   rtc: { name: "Bhoomi RTC (Service2)", url: "https://landrecords.karnataka.gov.in/Service2/", answers: null },
@@ -74,7 +74,6 @@ export async function fetchRecord(caseId, kind, query = {}, { fetchImpl = global
   if (!src) return stamp({ status: "unknown", reason: `no such source: ${kind}` });
   const missing = [...PLACE, "survey"].filter((k) => !q[k]);
   if (missing.length) return stamp({ status: "unknown", reason: `${missing.join(", ")} missing; nothing was requested` });
-  if (kind === "mutation") return stamp({ status: "unknown", reason: "the Service11 mutation-extract walk is not built yet; fetch it in the browser" });
   const key = `${caseId}|${kind}`, t = now();
   if (last.has(key) && t - last.get(key) < MIN_GAP_MS) return stamp({ status: "unknown", reason: `already fetched for this case ${Math.round((t - last.get(key)) / 1000)} s ago; one request per case per source (no bulk crawling)` });
   last.set(key, t);
@@ -90,6 +89,14 @@ export async function fetchRecord(caseId, kind, query = {}, { fetchImpl = global
       const o = rtc.owners; const flags = [rtc.ongoingMutation && "a mutation is in progress", o.some((x) => x.courtStay) && "a court stay", o.some((x) => x.govRestriction) && "a government restriction", o.some((x) => x.alienated) && "alienated land"].filter(Boolean);
       const summary = `${o.length} owner row(s) (${o.filter((x) => /govt/i.test(x.category)).length} government); ${flags.length ? `shows ${flags.join(", ")}` : "no ongoing mutation, court stay or restriction shown"}; period ${rtc.period || "not shown"}`;
       return stamp({ status: "fetched", summary, chosen: r.chosen, codes: r.codes, rtc, ocr: rtcToOcr(rtc, { taluk: r.chosen.taluk, fetchedAt: new Date(now()) }), sha256: sha256(buf), bytes: buf.length, html: r.html, answers: src.answers });
+    }
+    if (kind === "mutation") {
+      const r = await mutationExtract(q, { fetchImpl, timeoutMs });
+      if (!r.ok) return stamp({ status: "unknown", reason: r.reason, choices: r.choices?.slice(0, 40) || null, chosen: r.chosen });
+      const buf = new TextEncoder().encode(r.html); const base = { sha256: sha256(buf), bytes: buf.length, chosen: r.chosen, codes: r.codes, html: r.html };
+      if (!r.panel) return stamp({ status: "unknown", reason: "the answer has no “Mutation Details” panel; the page may have changed", ...base });
+      if (!r.rows.length) return stamp({ status: "unknown", reason: `the portal showed no mutation rows for survey ${q.survey}${r.error ? ` (“${r.error}”)` : ""}. That is not proof of no mutations: the RTC's View lists MR numbers this page did not show (checked 19 Dec 2026). Read the MR numbers on the RTC View, or ask at the Nadakacheri`, ...base });
+      return stamp({ status: "fetched", summary: `${r.rows.length} mutation row(s) as the portal shows them`, header: r.header, rows: r.rows.length, sample: r.rows.slice(0, 20), ...base, answers: src.answers });
     }
     const codes = resolve ? await resolve(q) : await (async () => { const r = await walk("rtc", q, { fetchImpl, timeoutMs, upto: "village" }); if (!r.ok) throw Object.assign(new Error(r.reason), { choices: r.choices }); return r.codes; })();
     const res = await echawadi(kind, codes, { fetchImpl, timeoutMs });
