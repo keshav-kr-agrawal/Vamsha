@@ -65,13 +65,22 @@ async function cacheOf(cfg) {
   return _cache;
 }
 async function lyzrChat(cfg, job, sessionId, message, opts) {
-  const c = await cacheOf(cfg); const k = job + "|" + message;
+  const c = await cacheOf(cfg); const k = job + "|" + sessionId + "|" + message; // per case, so erasure can find it
   if (c[k] !== undefined) return c[k];
   if (cfg.used >= cfg.maxCalls) throw new Error(`Lyzr call cap reached (${cfg.maxCalls}); raise LYZR_MAX_CALLS`);
   cfg.used++; console.log(`[lyzr] live call ${cfg.used}/${cfg.maxCalls}: ${job}`);
   const text = await lyzrLive(cfg, job, sessionId, message, opts);
   if (cfg.cacheFile) { c[k] = text; try { const fs = await import("node:fs"); fs.writeFileSync(cfg.cacheFile, JSON.stringify(c, null, 1)); } catch {} }
   return text;
+}
+// Erasure (DPDP Act s.8(7)(b): processors erase too). Drops this case's cached replies here, and names the Lyzr
+// sessions that hold its chat history, which a person deletes in Agent Studio (no delete API is used here).
+export async function forgetCase(cfg, caseId) {
+  if (!cfg) return { cacheEntries: 0, lyzrSessions: [] };
+  const c = await cacheOf(cfg); let n = 0;
+  for (const k of Object.keys(c)) if (k.split("|")[1] === caseId) { delete c[k]; n++; }
+  if (n && cfg.cacheFile) { try { const fs = await import("node:fs"); fs.writeFileSync(cfg.cacheFile, JSON.stringify(c, null, 1)); } catch {} }
+  return { cacheEntries: n, lyzrSessions: Object.values(cfg.ids).map((id) => `${id}-${caseId}`) };
 }
 async function lyzrLive(cfg, job, sessionId, message, { timeoutMs = 30000 } = {}) {
   const id = cfg.ids[job]; if (!id) throw new Error(`no Lyzr agent id for ${job}`);

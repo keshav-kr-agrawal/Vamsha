@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 // Papers and the case log stay in the operator's browser; only OCR text is sent to Lyzr, and only when a key is set.
 // Run: node server.mjs   (PORT defaults to 8080)
 import http from "node:http"; import fs from "node:fs"; import path from "node:path";
-import { lyzrConfig, runAgent, AGENTS } from "./core/agents.mjs";
+import { lyzrConfig, runAgent, AGENTS, forgetCase } from "./core/agents.mjs";
 import { selfTest } from "./core/selftest.mjs";
 import { fetchRecord, SOURCES } from "./core/records.mjs";
 import { refuse } from "./core/case.mjs";
@@ -45,11 +45,19 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/api/cases/")) {
       if (!store) return json(res, 503, { error: "case store is off on this server" });
       const caseId = decodeURIComponent(p.split("/")[3] || "").slice(0, 60);
-      if (req.method === "GET") return json(res, 200, { caseId, events: store.log(caseId), verify: store.verify(caseId) });
+      // Erasure after the family withdraws consent (DPDP Act s.6(6), s.8(7)): the case key is deleted, the Lyzr
+      // reply cache for the case is dropped, and the Lyzr sessions to delete are named.
+      if (p.endsWith("/erase") && req.method === "POST") {
+        const b = await body(req); const have = store.log(caseId); const last = have.filter((e) => e.type === "dpdp" && e.action !== "erased").at(-1);
+        if (!store.erased(caseId) && last?.action !== "withdrawn") return json(res, 409, { error: "erase only after the family's withdrawal is recorded" });
+        const r = store.erase(caseId, { by: String(b.by || "").slice(0, 80) || null, reason: "consent withdrawn (DPDP Act s.6(6), s.8(7))" });
+        return json(res, r.ok ? 200 : 500, { ...r, ...(await forgetCase(lyzr, caseId)) });
+      }
+      if (req.method === "GET") return json(res, 200, { caseId, events: store.log(caseId), verify: store.verify(caseId), erased: store.erased(caseId) });
       if (req.method === "POST") {
         const b = await body(req); const have = store.log(caseId); const add = Array.isArray(b.events) ? b.events : [];
         const sim = [...have];
-        for (const e of add) { const why = ["field", "clear", "will_mark", "identity_review", "fact"].includes(e.type) ? refuse(sim, e, new Date(e.at || Date.now())) : null;
+        for (const e of add) { const why = ["field", "clear", "will_mark", "identity_review", "fact", "dpdp", "record", "paper", "consent", "nk"].includes(e.type) ? refuse(sim, e, new Date(e.at || Date.now())) : null;
           if (why) return json(res, 409, { error: why, at: sim.length }); sim.push(e); }
         return json(res, 200, store.append(caseId, add, b.from ?? null));
       }

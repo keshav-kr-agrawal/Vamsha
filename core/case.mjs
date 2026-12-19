@@ -18,6 +18,7 @@ import { triage } from "./triage.mjs";
 import { tenureHits } from "./deskchecks.mjs";
 import { certificateCheck } from "./filing.mjs";
 import { consentState } from "./esign.mjs";
+import { dpdpRefuse } from "./dpdp.mjs";
 
 export const TTL_HOURS = 72;
 export const WILL_ITEMS = {
@@ -37,11 +38,12 @@ export function addPaperEvent({ paperId, kind, title, role, file, ocr, signals =
 
 // ---------- reduce ----------
 export function reduce(log) {
-  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, records: [], nk: [], track: [], consents: [], makers: new Set(), people: new Set(), errors: [] };
+  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, records: [], nk: [], track: [], consents: [], dpdp: [], real: false, makers: new Set(), people: new Set(), errors: [] };
   for (const e of log) {
     if (e.by && !String(e.by).includes(":") && e.by !== "code") st.people.add(e.by);
     switch (e.type) {
-      case "open": st.id = e.caseId; st.opened = e.at; break;
+      case "open": st.id = e.caseId; st.opened = e.at; st.real = e.real === true; break;
+      case "dpdp": st.dpdp.push(e); break; // notice shown + consent given / withdrawn / case erased (core/dpdp.mjs)
       case "paper": {
         const fields = {};
         for (const s of e.suggestions) fields[s.key] = { ...s, src: "ocr", by: null, at: null };
@@ -93,6 +95,7 @@ export function reduce(log) {
 export function refuse(log, e, now = new Date()) {
   const st = reduce(log);
   if (!e.by || String(e.by).includes(":")) return "Only a named person can do this; agents and code cannot approve anything.";
+  const dp = dpdpRefuse(st, e); if (dp) return dp;
   if (["clear", "will_mark", "identity_review"].includes(e.type)) {
     if (e.type === "clear") {
       const f = flags(st, now).find((x) => x.id === e.flagId);

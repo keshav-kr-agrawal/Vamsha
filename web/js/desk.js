@@ -14,6 +14,7 @@ import { STAGES, trackState } from "../core/tracker.mjs";
 import { runManager } from "../core/manager.mjs";
 import { consentState, consentRequest, esignConfig, SANDBOX_LABEL } from "../core/esign.mjs";
 import { sha256 } from "../core/attest.mjs";
+import { NOTICE, noticeHash, dpdpState, dpdpRefuse } from "../core/dpdp.mjs";
 import { valuation, lenderData, lenderPdf } from "../core/lender.mjs";
 import { inr } from "../core/value.mjs";
 
@@ -202,6 +203,53 @@ function valuePanel(s) {
   </details>`;
 }
 
+// ---------- the family's consent to the café keeping their data (DPDP Act 2023 ss.5-6, 8(7)) ----------
+function dpdpPanel(s) {
+  const d = dpdpState(s);
+  if (!d.required) return `<p class="hint">${esc(d.label)}. A new case shows the family the consent notice before anything is taken.</p>`;
+  return `<div class="tf ${d.active ? "tf--g" : "tf--r"}"><b>Data consent: ${esc(d.label)}</b>
+    <span class="fd">${d.active ? `${esc(C.fmtIst(d.last.at))} · recorded by ${esc(d.last.by)} · notice ${esc(NOTICE.version)}, SHA-256 ${esc(d.last.noticeHash.slice(0, 12))}…` : "Papers, records and the family's details wait until they agree."}</span>
+    <span class="tqrow">${d.erased ? "" : `<button class="dbtn" data-dpdp="notice">${d.active ? "Show the notice again" : "Show the notice"}</button>`}
+    ${d.active ? `<button class="dbtn dbtn--red" data-dpdp="withdraw">They withdraw consent</button>` : ""}${d.withdrawn ? `<button class="dbtn dbtn--red" data-dpdp="erase">Erase this case</button>` : ""}</span></div>`;
+}
+function noticeDialog() {
+  const lang = localStorage.getItem("vamsha-notice-lang") || "kn";
+  $("#dlgBody").innerHTML = `<h2 style="font-size:1.6em;margin-bottom:.3em">Before we take anything: your data</h2>
+    <p class="hint">Read this to the family in the language they choose, or let them read it. ${esc(NOTICE.law)} · notice ${esc(NOTICE.version)}</p>
+    <span class="tqrow"><button class="dbtn ${lang === "kn" ? "dbtn--solid" : ""}" data-dpdp="lang-kn">ಕನ್ನಡ</button><button class="dbtn ${lang === "en" ? "dbtn--solid" : ""}" data-dpdp="lang-en">English</button></span>
+    <div ${lang === "kn" ? 'lang="kn" style="font-size:1.12em"' : ""}>${NOTICE[lang].map((l) => `<p style="margin:.45em 0">${esc(l)}</p>`).join("")}</div>
+    ${lang === "kn" && !NOTICE.knChecked ? `<p class="hint">Kannada draft: not yet checked by a Kannada speaker.</p>` : ""}
+    <label class="caps muted">Who is agreeing (name, relation to the person who died)</label><input class="inl" id="dpWho" placeholder="Gowramma, wife">
+    <label class="caps muted">If any heir is under 18: their names, and the parent or guardian agreeing for them</label>
+    <span class="tqrow"><input class="inl" id="dpMinors" placeholder="Kavya (14)"><input class="inl" id="dpGuardian" placeholder="Gowramma, mother"></span>
+    <span class="tqrow"><select class="inl" id="dpHow"><option value="read_aloud">I read it aloud to them</option><option value="read_by_them">They read it themselves</option></select>
+    <button class="dbtn dbtn--solid" data-dpdp="give">They agree</button><button class="dbtn" data-dpdp="refuse">They do not agree</button></span>`;
+  $("#dlg").showModal();
+}
+async function dpdpAct(what) {
+  if (what === "notice") return noticeDialog();
+  if (what === "lang-kn" || what === "lang-en") { localStorage.setItem("vamsha-notice-lang", what.slice(5)); return noticeDialog(); }
+  if (what === "refuse") { $("#dlg").close(); return toast("Nothing was taken. Tell them which papers a pauti khata needs: death certificate, family tree certificate, RTC; they can file themselves at the Nadakacheri."); }
+  if (what === "give") {
+    const ok = act({ type: "dpdp", action: "given", principal: $("#dpWho").value.trim(), lang: localStorage.getItem("vamsha-notice-lang") || "kn", method: $("#dpHow").value,
+      noticeVersion: NOTICE.version, noticeHash: noticeHash(), minorsFor: $("#dpMinors").value.trim() || null, guardian: $("#dpGuardian").value.trim() || null });
+    if (ok) { $("#dlg").close(); $("#addp").open = true; } return;
+  }
+  const d = dpdpState(st());
+  if (what === "withdraw") { if (!confirm(`Record that ${d.last.principal} withdraws consent? Nothing more will be taken.`)) return; act({ type: "dpdp", action: "withdrawn", principal: d.last.principal }); return; }
+  if (what === "erase") {
+    if (!confirm("Erase this case? The server deletes the case's key, so its papers and details can never be read again. This cannot be undone.")) return;
+    if (!act({ type: "dpdp", action: "erased", principal: d.last.principal })) return;
+    await sync(); let r = null;
+    try { r = await fetch(`api/cases/${encodeURIComponent(key)}/erase`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ by: who() }) }).then((x) => x.json()); } catch {}
+    await drop(key);
+    $("#dlgBody").innerHTML = `<h2 style="font-size:1.6em">Case erased</h2><p>This browser's copy is deleted.</p>
+      <p>${r?.ok ? `Server: the key for ${r.events} events is deleted; the hash chain still verifies (${r.chainStillVerifies ? "yes" : "NO"}). ${r.cacheEntries} cached AI replies dropped.` : `Server: not erased (${esc(r?.error || r?.reason || "server not reachable")}). Erase it there before closing the case.`}</p>
+      ${r?.lyzrSessions?.length ? `<p class="hint">Lyzr keeps chat history for this case. Delete these sessions in Agent Studio: ${r.lyzrSessions.map(esc).join(", ")}</p>` : ""}`;
+    $("#dlg").showModal(); await openCase(INDEX[0].key); $("#casePick").value = INDEX[0].key;
+  }
+}
+
 // ---------- consent from each heir (eSign sandbox, clearly labelled; in person + second operator) ----------
 function consentPanel(s) {
   const c = consentState(s, now()); if (!c.rows.length) return `<p class="hint">Consent opens once the heir checklist lists who must sign.</p>`;
@@ -261,6 +309,7 @@ function renderTriage(s, v) {
   setTimeout(() => { const ds = $("#triBox").querySelectorAll("details"); if (wasOpen.length === ds.length) ds.forEach((d, i) => { d.open = wasOpen[i]; }); });
   $("#triBox").innerHTML = `
   <div class="tcol">
+    ${dpdpPanel(s)}
     <div class="tverdict tverdict--${TONE[t.colour]}"><span class="caps">Triage</span><b>${esc(t.label)}</b><span class="hint">${esc(t.note)} ${t.unknowns ? `${t.unknowns} unknown${t.unknowns === 1 ? "" : "s"}: an unknown is never read as clear.` : ""}</span></div>
     <ol class="tfl">${t.findings.map(fRow).join("")}</ol>
     <details class="tsteps"><summary class="caps">The path through the decision tree</summary><ol>${t.steps.map((x) => `<li><b>${esc(x.q)}</b> ${esc(x.a)}${x.src ? ` <span class="muted">(${esc(x.src)})</span>` : ""}</li>`).join("")}</ol></details>
@@ -455,7 +504,8 @@ async function recordIdentity() {
 document.addEventListener("click", async (ev) => {
   const t = ev.target.closest("button, tr[data-row]"); if (!t) return;
   const d = t.dataset;
-  if (d.p) { sel = d.p; selField = null; render(); }
+  if (d.dpdp) await dpdpAct(d.dpdp);
+  else if (d.p) { sel = d.p; selField = null; render(); }
   else if (d.row && !ev.target.closest("button")) { selField = d.row; renderViewer(st()); }
   else if (d.a === "approve") act({ type: "field", paperId: sel, key: d.k, action: "approve" });
   else if (d.a === "type") { const f = st().papers[sel].fields[d.k]; const td = t.closest("tr").querySelector(".v");
@@ -503,9 +553,10 @@ document.addEventListener("click", async (ev) => {
   else if (t.id === "stBtn") selfTestDialog();
   else if (t.id === "dlgClose") $("#dlg").close();
 });
-$("#casePick").addEventListener("change", async (e) => { if (e.target.value === "__reset") { await drop(key); e.target.value = key; return openCase(key); } if (e.target.value === "__new") { key = "new-" + Date.now().toString(36); log = [{ type: "open", caseId: key, at: now().toISOString(), by: who() }]; sel = null; images.clear(); await save(); render(); $("#addp").open = true; return; } openCase(e.target.value); });
+$("#casePick").addEventListener("change", async (e) => { if (e.target.value === "__reset") { await drop(key); e.target.value = key; return openCase(key); } if (e.target.value === "__new") { key = "new-" + Date.now().toString(36); log = [{ type: "open", caseId: key, real: true, at: now().toISOString(), by: who() }]; sel = null; images.clear(); await save(); render(); noticeDialog(); return; } openCase(e.target.value); });
 $("#addFile").addEventListener("change", async (e) => {
   const f = e.target.files[0]; if (!f) return; const role = $("#addRole").value; const kind = $("#addKind").value;
+  const no = dpdpRefuse(st(), { type: "paper" }); if (no) { toast(no, true); e.target.value = ""; return; }
   if (role === "official" && !$("#addRef").value.trim()) { toast("Write the portal reference for the official copy.", true); e.target.value = ""; return; }
   const bytes = new Uint8Array(await f.arrayBuffer());
   const file = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
