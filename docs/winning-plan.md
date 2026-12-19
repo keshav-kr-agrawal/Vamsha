@@ -218,6 +218,7 @@ Code gates sit between every hop, so an agent can only make a case stricter. Eve
 |---|---|
 | Taps consent; types survey no. and village | Fetches the RTC, mutation history, court and pending flags, and stamps each with a time |
 | Does the OTP portals (EC, e-Janma) | Says which ones, parses the download |
+| Applies for the family tree certificate and other Nadakacheri certificates on the online Nadakacheri portal, with the family's OTP | Drafts the affidavit and tree, tracks the application, checks the issued certificate against the draft. The family does not visit the taluk office (confirm whether a café needs a Grama One-style operator login) |
 | Photographs papers | Cleans, reads twice, boxes every value, lists what it couldn't read |
 | Reads only the words the readers disagree on | Diffs every field against the official copy, lists every mismatch with the fix route |
 | Confirms the colour with the family | Decides the colour from rules, explains it in Kannada, refuses hopeless cases |
