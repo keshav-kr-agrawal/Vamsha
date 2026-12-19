@@ -7,7 +7,7 @@ import { localAgent } from "../core/agents.mjs";
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const uid = () => Math.random().toString(36).slice(2, 9);
-const LS = { worker: "vamsha.worker", cases: "vamsha.cases" };
+const LS = { worker: "vamsha.worker", cases: "vamsha.cases", onboarded: "vamsha.onboarded" };
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 
 let worker = load(LS.worker, null);
@@ -206,6 +206,7 @@ const relName = (m) => m.name || REL[m.rel]?.en || "—";
 
 function render() {
   $("#who").innerHTML = worker ? `${esc(worker.name)} · ${esc(worker.taluk)}${worker.hobli ? `, ${esc(worker.hobli)}` : ""}` : "Set your area";
+  if (!localStorage.getItem(LS.onboarded)) return onboarding();
   if (!worker) return profileModal(true);
   if (!cur) return home();
   caseView();
@@ -535,6 +536,54 @@ async function consentMsgs() {
 }
 function toast(t) { agentSay("daari", t, { hold: 4000 }); }
 
+// ---------- first run: the surveyor's sketch ----------
+// One plot, drawn in survey ink, changes with each screen: the owner's name; a line to the live portals;
+// the heirs' shares; the family's seal and the worker's signature. The lines draw themselves like a pen.
+const SCENES = [
+  { t: "A family's land, still in the old owner's name.", kn: "ಹಳೆಯ ಮಾಲೀಕರ ಹೆಸರಿನಲ್ಲೇ ಇರುವ ಜಮೀನು.", b: "You help them change it, one question at a time." },
+  { t: "The government record, read live.", kn: "ಸರ್ಕಾರಿ ದಾಖಲೆ, ನೇರವಾಗಿ.", b: "Type the survey number. Vamsha asks Bhoomi and e-Chawadi while the family watches." },
+  { t: "Who gets what, in plain words.", kn: "ಯಾರಿಗೆ ಎಷ್ಟು, ಸರಳವಾಗಿ.", b: "A will, or the law's equal shares. Vamsha lists what is missing before anyone files." },
+  { t: "The family agrees first. You sign.", kn: "ಮೊದಲು ಕುಟುಂಬದ ಒಪ್ಪಿಗೆ. ನಂತರ ನಿಮ್ಮ ಸಹಿ.", b: "Nothing is taken without their consent, and every result carries your name and the time." },
+];
+const PLOT = "M78 92 L186 70 L262 104 L248 214 L150 236 L70 198 Z";
+const SKETCH = `<svg class="sk" viewBox="0 0 400 320" role="img" aria-label="A survey sketch of one plot of land">
+  <g class="sk__grid">${Array.from({ length: 9 }, (_, i) => `<path d="M${20 + i * 45} 10V310"/>`).join("")}${Array.from({ length: 7 }, (_, i) => `<path d="M10 ${20 + i * 47}H390"/>`).join("")}</g>
+  <g class="sk__nb"><path d="M78 92 L60 30 L170 22 L186 70"/><path d="M262 104 L330 64 L360 150 L248 214"/><path d="M70 198 L40 280 L160 300 L150 236"/><path d="M248 214 L300 290 L160 300"/></g>
+  <path class="sk__plot" pathLength="1" d="${PLOT}"/>
+  <text class="sk__sy" x="100" y="124">Sy. 6</text>
+  <g class="sk__owner"><text x="100" y="152">Ramappa</text><path class="sk__strike" pathLength="1" d="M96 146 H178"/></g>
+  <g class="sk__live"><path class="sk__wire" d="M262 104 C300 84 316 60 336 44"/><path class="sk__wire" d="M262 104 C310 112 330 112 350 104"/>
+    <circle class="sk__pulse" r="4"><animateMotion dur="1.8s" repeatCount="indefinite" path="M262 104 C300 84 316 60 336 44"/></circle>
+    <circle class="sk__pulse" r="4"><animateMotion dur="2.2s" repeatCount="indefinite" begin=".6s" path="M262 104 C310 112 330 112 350 104"/></circle>
+    <g class="sk__stamp" transform="translate(336 44)"><circle r="17"/><text y="4">BH</text></g>
+    <g class="sk__stamp" transform="translate(354 104)"><circle r="17"/><text y="4">EC</text></g></g>
+  <g class="sk__split"><path pathLength="1" d="M130 81 L112 218"/><path pathLength="1" d="M200 76 L196 226"/>
+    <text x="85" y="200">1/3</text><text x="142" y="200">1/3</text><text x="208" y="200">1/3</text></g>
+  <g class="sk__seal" transform="translate(298 250)"><circle r="26"/><circle r="20"/><text y="7">ವ</text></g>
+  <path class="sk__sign" pathLength="1" d="M330 268 c10 -18 18 -4 12 6 s 14 -20 22 -8 s 8 10 18 -2 s 10 4 20 0"/>
+</svg>`;
+let scene = 0;
+function onboarding() {
+  if (!$(".onb")) $("#modal").innerHTML = `<div class="onb" role="dialog" aria-modal="true" aria-label="Welcome to Vamsha">
+    <div class="onb__art" data-scene="0">${SKETCH}</div>
+    <div class="onb__words"><div id="onbText"></div>
+      <div class="onb__foot"><div class="chain" aria-hidden="true">${SCENES.map(() => "<i></i>").join("")}</div>
+        <div class="onb__btns"><button class="link" data-act="onbSkip">Skip</button><button class="btn" data-act="onbBack" id="onbBack">Back</button><button class="btn btn--go" data-act="onbNext" id="onbNext"></button></div></div></div>
+  </div>`;
+  const s = SCENES[scene], last = scene === SCENES.length - 1;
+  $(".onb__art").dataset.scene = scene;
+  $("#onbText").innerHTML = `<div class="onb__in" key="${scene}"><h1>${s.t}</h1><p class="kn">${s.kn}</p><p class="lead">${s.b}</p></div>`;
+  $(".chain").style.setProperty("--p", scene / (SCENES.length - 1));
+  [...$(".chain").children].forEach((x, n) => x.classList.toggle("on", n <= scene));
+  $("#onbBack").hidden = !scene; $("#onbNext").textContent = last ? "Set up my desk" : "Next";
+  $("#onbNext").focus({ preventScroll: true });
+}
+function onbDone() { localStorage.setItem(LS.onboarded, "1"); scene = 0; $("#modal").innerHTML = ""; render(); }
+addEventListener("keydown", (e) => { if (!$(".onb")) return;
+  if (e.key === "ArrowRight") { if (scene < SCENES.length - 1) { scene++; onboarding(); } }
+  else if (e.key === "ArrowLeft") { if (scene) { scene--; onboarding(); } }
+  else if (e.key === "Escape") onbDone(); });
+
 function profileModal(first = false) {
   const w = worker || { name: "Meena", cafe: "JanAI Café, Holalkere", district: "Chitradurga", taluk: "Holalkere", hobli: "", village: "" };
   $("#modal").innerHTML = `<div class="modal"><form class="card" id="pf">
@@ -569,6 +618,10 @@ document.addEventListener("click", (e) => {
   switch (a.act) {
     case "home": cur = null; return render();
     case "profile": return profileModal();
+    case "onbNext": if (scene === SCENES.length - 1) return onbDone(); scene++; return onboarding();
+    case "onbBack": scene = Math.max(0, scene - 1); return onboarding();
+    case "onbSkip": return onbDone();
+    case "tour": scene = 0; $("#modal").innerHTML = ""; return onboarding();
     case "closeModal": $("#modal").innerHTML = ""; return;
     case "new": cur = newCase().id; step = "start"; return render();
     case "toDied": c.problem = "died"; c.land.ownerMatch = "yes"; if (!c.deceased.name) c.deceased.name = c.land.owners?.[c.land.ownerIndex]?.name || ""; touch(); step = "death"; return render();
