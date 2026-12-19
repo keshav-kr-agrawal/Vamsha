@@ -1,0 +1,223 @@
+{
+ "ran": "2026-12-19T09:11:24.917Z",
+ "note": "SYNTHETIC demo pages; CER = edit distance / true characters, NFC, whitespace collapsed",
+ "all": {
+  "pages": 23,
+  "chars": 6319,
+  "sarvamCER": 0.3,
+  "tesseractCER": 4
+ },
+ "oldDegradedPage": {
+  "sarvamCER": 2.9,
+  "tesseractCER": 32.5
+ },
+ "rows": [
+  {
+   "file": "clean-rtc.png",
+   "kind": "rtc",
+   "chars": 363,
+   "sarvamErr": 0,
+   "tesseractErr": 13,
+   "sarvamCER": 0,
+   "tesseractCER": 3.6
+  },
+  {
+   "file": "clean-official.png",
+   "kind": "official_rtc",
+   "chars": 422,
+   "sarvamErr": 0,
+   "tesseractErr": 14,
+   "sarvamCER": 0,
+   "tesseractCER": 3.3
+  },
+  {
+   "file": "clean-death.png",
+   "kind": "death",
+   "chars": 160,
+   "sarvamErr": 0,
+   "tesseractErr": 1,
+   "sarvamCER": 0,
+   "tesseractCER": 0.6
+  },
+  {
+   "file": "clean-tree.png",
+   "kind": "family_tree",
+   "chars": 157,
+   "sarvamErr": 0,
+   "tesseractErr": 0,
+   "sarvamCER": 0,
+   "tesseractCER": 0
+  },
+  {
+   "file": "clean-will.png",
+   "kind": "will",
+   "chars": 343,
+   "sarvamErr": 0,
+   "tesseractErr": 22,
+   "sarvamCER": 0,
+   "tesseractCER": 6.4
+  },
+  {
+   "file": "clean-refsig.png",
+   "kind": "ref_signature",
+   "chars": 147,
+   "sarvamErr": 0,
+   "tesseractErr": 6,
+   "sarvamCER": 0,
+   "tesseractCER": 4.1
+  },
+  {
+   "file": "fake-rtc.png",
+   "kind": "rtc",
+   "chars": 354,
+   "sarvamErr": 0,
+   "tesseractErr": 12,
+   "sarvamCER": 0,
+   "tesseractCER": 3.4
+  },
+  {
+   "file": "fake-official.png",
+   "kind": "official_rtc",
+   "chars": 422,
+   "sarvamErr": 0,
+   "tesseractErr": 14,
+   "sarvamCER": 0,
+   "tesseractCER": 3.3
+  },
+  {
+   "file": "fake-death.png",
+   "kind": "death",
+   "chars": 160,
+   "sarvamErr": 0,
+   "tesseractErr": 1,
+   "sarvamCER": 0,
+   "tesseractCER": 0.6
+  },
+  {
+   "file": "fake-tree.png",
+   "kind": "family_tree",
+   "chars": 157,
+   "sarvamErr": 0,
+   "tesseractErr": 0,
+   "sarvamCER": 0,
+   "tesseractCER": 0
+  },
+  {
+   "file": "old-old.png",
+   "kind": "old_record",
+   "chars": 206,
+   "sarvamErr": 6,
+   "tesseractErr": 67,
+   "sarvamCER": 2.9,
+   "tesseractCER": 32.5
+  },
+  {
+   "file": "old-official.png",
+   "kind": "official_rtc",
+   "chars": 422,
+   "sarvamErr": 0,
+   "tesseractErr": 14,
+   "sarvamCER": 0,
+   "tesseractCER": 3.3
+  },
+  {
+   "file": "sold-rtc.png",
+   "kind": "rtc",
+   "chars": 363,
+   "sarvamErr": 0,
+   "tesseractErr": 13,
+   "sarvamCER": 0,
+   "tesseractCER": 3.6
+  },
+  {
+   "file": "sold-official.png",
+   "kind": "official_rtc",
+   "chars": 422,
+   "sarvamErr": 0,
+   "tesseractErr": 14,
+   "sarvamCER": 0,
+   "tesseractCER": 3.3
+  },
+  {
+   "file": "sold-death.png",
+   "kind": "death",
+   "chars": 160,
+   "sarvamErr": 0,
+   "tesseractErr": 1,
+   "sarvamCER": 0,
+   "tesseractCER": 0.6
+  },
+  {
+   "file": "sold-tree.png",
+   "kind": "family_tree",
+   "chars": 157,
+   "sarvamErr": 0,
+   "tesseractErr": 0,
+   "sarvamCER": 0,
+   "tesseractCER": 0
+  },
+  {
+   "file": "sold-official2.png",
+   "kind": "official_rtc",
+   "chars": 419,
+   "sarvamErr": 0,
+   "tesseractErr": 6,
+   "sarvamCER": 0,
+   "tesseractCER": 1.4
+  },
+  {
+   "file": "will-rtc.png",
+   "kind": "rtc",
+   "chars": 363,
+   "sarvamErr": 0,
+   "tesseractErr": 13,
+   "sarvamCER": 0,
+   "tesseractCER": 3.6
+  },
+  {
+   "file": "will-official.png",
+   "kind": "official_rtc",
+   "chars": 422,
+   "sarvamErr": 0,
+   "tesseractErr": 14,
+   "sarvamCER": 0,
+   "tesseractCER": 3.3
+  },
+  {
+   "file": "will-death.png",
+   "kind": "death",
+   "chars": 160,
+   "sarvamErr": 0,
+   "tesseractErr": 1,
+   "sarvamCER": 0,
+   "tesseractCER": 0.6
+  },
+  {
+   "file": "will-tree.png",
+   "kind": "family_tree",
+   "chars": 157,
+   "sarvamErr": 0,
+   "tesseractErr": 0,
+   "sarvamCER": 0,
+   "tesseractCER": 0
+  },
+  {
+   "file": "will-will.png",
+   "kind": "will",
+   "chars": 236,
+   "sarvamErr": 12,
+   "tesseractErr": 22,
+   "sarvamCER": 5.1,
+   "tesseractCER": 9.3
+  },
+  {
+   "file": "will-refsig.png",
+   "kind": "ref_signature",
+   "chars": 147,
+   "sarvamErr": 0,
+   "tesseractErr": 6,
+   "sarvamCER": 0,
+   "tesseractCER": 4.1
+  }
+ ]
+}

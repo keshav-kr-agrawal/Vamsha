@@ -21,3 +21,16 @@ False "does not match" flags on genuine copies: **0** of 60.
 - These are synthetic, printed pages. Real phone photos, handwriting and real Hale Kannada records are harder; the gate is designed to fail safe (send to a person), and we report the share sent to a person rather than hide it.
 - The forgery result depends on the operator fetching the real official copy. Vamsha does not detect forgeries from pixels, and says so.
 - People were simulated as reading the printed value correctly. At a real desk, a person can also misread; that is why high-risk flags need a second person.
+
+
+## Readers: Sarvam Vision vs Tesseract (19 Dec 2026, `npm run bench:readers`)
+Character error rate against the exact text each SYNTHETIC demo page was drawn with (`bench/readers.json`).
+
+| Pages | Characters | Sarvam Vision (Document AI Parse) | Tesseract kan+eng (the desk's) |
+|---|---|---|---|
+| All 23 demo pages | 6,319 | **0.3%** | 4.0% |
+| The old, degraded page (older Kannada letters) | 206 | **2.9%** | 32.5% |
+
+Synthetic pages only: real family papers are step 5. The two readers make different mistakes (on the old page
+Sarvam read the survey number right and Tesseract misread it; Tesseract read "ಸಹಿ" right and Sarvam did not), which
+is why only words both readers agree on count as read.

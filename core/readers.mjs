@@ -5,7 +5,7 @@
 // Every disagreement, and every word when a reader is absent, goes to a person. Agreement is not truth: two
 // readers can agree on a wrong word, so format checks and the official-copy diff still apply (core/fields.mjs, R5).
 // The calls follow the providers' published docs as read on 19 Dec 2026 (sources below), but have NOT yet run with
-// real keys: `verified: false` until they have, and the desk says so.
+// real keys: `verified: false` until they have. Sarvam ran with a real key on 19 Dec 2026 (bench/readers.mjs, 23 pages).
 //   Sarvam Document AI "Parse" (docs.sarvam.ai/api-reference/doc-ai/job/parse): an async job. POST multipart to
 //     /doc-ai/v1/job/parse (file, language=kn-IN, output_format=json, content_type), poll /job/{id}/status until a
 //     terminal state, then GET /job/{id}/results: documents[].pages[].blocks[] with text and reading_order.
@@ -18,7 +18,7 @@ import { toAsciiDigits } from "./text.mjs";
 
 export function readerConfig(env = (typeof process !== "undefined" ? process.env : {})) {
   return {
-    sarvam: env.SARVAM_API_KEY ? { key: env.SARVAM_API_KEY, base: env.SARVAM_BASE || "https://api.sarvam.ai", contentType: env.SARVAM_CONTENT_TYPE || "mixed", verified: false } : null,
+    sarvam: env.SARVAM_API_KEY ? { key: env.SARVAM_API_KEY, base: env.SARVAM_BASE || "https://api.sarvam.ai", contentType: env.SARVAM_CONTENT_TYPE || "mixed", verified: true } : null,
     bhashini: env.BHASHINI_API_KEY && env.BHASHINI_USER_ID ? { key: env.BHASHINI_API_KEY, user: env.BHASHINI_USER_ID,
       configUrl: env.BHASHINI_CONFIG_URL || "https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline",
       pipelineId: env.BHASHINI_PIPELINE_ID || "64392f96daac500b55c543cd", model: env.BHASHINI_HTR_MODEL || "bhashini/iiith-ocr-hw-all", verified: false } : null,

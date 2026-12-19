@@ -19,7 +19,7 @@ test("readers: with reader B absent nothing is agreed and every line goes to a p
 });
 test("readers: no keys means no reader configured; a bad answer shape throws (the caller marks the reader absent)", async () => {
   assert.deepEqual(readerConfig({}), { sarvam: null, bhashini: null });
-  const cfg = readerConfig({ SARVAM_API_KEY: "x" }).sarvam; assert.equal(cfg.verified, false);
+  const cfg = readerConfig({ SARVAM_API_KEY: "x" }).sarvam; assert.equal(cfg.verified, true); assert.equal(readerConfig({ BHASHINI_API_KEY: "k", BHASHINI_USER_ID: "u" }).bhashini.verified, false);
   await assert.rejects(readWithSarvam(cfg, "AAA"), /PNG or JPEG/, "not an image: nothing is sent");
   await assert.rejects(readWithSarvam(cfg, PNG, { fetchImpl: async () => ({ ok: true, json: async () => ({ weird: 1 }) }) }), /shape not recognised/);
 });

@@ -49,6 +49,13 @@ Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · l
 1. Verify the live endpoints (one request each), then add the parse for the RTC page fields into an `official_rtc` paper.
 2. (Done 19 Dec: law sections read, local step 6.) 3. Provision the Lyzr agents. 4. Real-50 pages for the readers.
 
+## 19 Dec 2026, local step 4 (half done): Sarvam is live
+- Sarvam key in `.env`; the Document AI Parse adapter worked first time (submit, poll, results). `verified: true`.
+- `npm run bench:readers` (23 synthetic pages, replies cached in `bench/sarvam-cache/`): CER Sarvam 0.3% vs
+  Tesseract 4.0%; old degraded page 2.9% vs 32.5%. Written up in `docs/benchmark.md`.
+- `/api/read` now returns Sarvam as reader A. Reader B (Bhashini) still needs `BHASHINI_USER_ID` + `BHASHINI_API_KEY`.
+- Not yet: Sarvam on real pages (the MILE-IISc set isn't on this machine; step 5 papers).
+
 ## 19 Dec 2026, the four missing pieces (built, tested, run)
 `npm test` 113 pass · `npm run selftest` 22 pass.
 - **Service11 mutation extract** (`mutationExtract` in `core/bhoomi.mjs`). The public /Service11/ page keeps its
