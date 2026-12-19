@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vamsha in 2 minutes</title>
+<meta name="claude:search" content="A one-page, click-to-open flowchart of how a family gets inherited land into their own name with the Vamsha case desk, and why it beats competing hackathon entries. Each of nine steps opens into how it works, why it wins and its honest limits, then into the technology and evidence. Styled like a collapsible decision tree or outline.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3F7F2,#101a14);--card:light-dark(#fff,#18241c);--ink:light-dark(#13291D,#e6eee8);--mut:light-dark(#4a5a50,#a9b8ad);--line:light-dark(#c9d3cb,#2c3a30);--gold:#B8893A;--goldbg:light-dark(#FFF4D6,#2b2414);--goldink:light-dark(#5b3d10,#f0d9a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter",system-ui,Arial,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:22px 16px 60px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px}
+.lede{font-size:17px;color:var(--mut);margin:0 0 6px;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 18px}
+button{font:600 14px/1 inherit;padding:12px 16px;min-height:44px;border-radius:8px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.key{font-size:13px;color:var(--mut)}
+.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:12px;font-weight:700;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.now{background:#2E7D32;color:#fff}.fin{background:var(--line);color:var(--ink)}
+.end{background:#13291D;color:#fff;border-radius:28px;padding:14px 18px}
+.end b{font-size:18px}
+.flow{display:grid;gap:0}
+.arrow{text-align:center;color:var(--mut);font-size:18px;line-height:24px}
+details{border:2px solid var(--ink);border-radius:10px;background:var(--card)}
+details details{border:1.5px solid var(--line);border-radius:8px;margin-top:8px;background:transparent}
+details details details{border-style:dashed}
+summary{cursor:pointer;list-style:none;padding:12px 14px;display:grid;grid-template-columns:28px 1fr 20px;gap:10px;align-items:start}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-weight:700;font-size:20px;line-height:22px;color:var(--gold);text-align:center}
+details[open]>summary::after{content:"−"}
+.num{background:#13291D;color:#fff;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:13px;font-weight:700}
+:root[data-theme=dark] .num{background:#e6eee8;color:#13291D}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .num{background:#e6eee8;color:#13291D}}
+.st b{font-size:17px}
+.st .one{display:block;color:var(--mut);font-size:15px;margin-top:2px}
+.body{padding:0 14px 14px 52px}
+details details summary{grid-template-columns:1fr 20px;padding:9px 12px}
+details details .body{padding:0 12px 12px 12px}
+.win{background:var(--goldbg);border-color:var(--gold)!important}
+.win>summary b{color:var(--goldink)}
+.crit{display:inline-block;background:var(--gold);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700;margin:4px 4px 0 0}
+ul{margin:4px 0;padding-left:20px}li{margin:3px 0}
+.outs{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px}
+.o{border:none!important;color:#fff}.o>summary b{color:#fff}.o>summary::after{color:#fff}
+.g{background:#2E7D32!important}.a{background:#E0A100!important;color:#1d1d1d}.a>summary b,.a>summary::after{color:#1d1d1d}.r{background:#C23B22!important}.k{background:#222!important}
+.o .body{font-size:14.5px}
+small{color:var(--mut)}
+.endbox{background:#13291D;color:#fff;border-color:#13291D}.endbox>summary .one{color:#cfe0d4}.endbox>summary .num{background:#B8893A;color:#fff}.endbox>.body{color:#e6eee8}.endbox details:not(.win){border-color:#3d5a47}.endbox .win{color:var(--ink)}
+a{color:inherit}
+@media(max-width:600px){.body{padding-left:14px}}
+@media(prefers-reduced-motion:no-preference){details[open]>.body{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(-4px)}}}
+</style></head><body>
+<main>
+<h1>Vamsha in 2 minutes</h1>
+<p class="lede">How a family gets inherited land into their own name, and why we win at every step. Each box opens with <b>+</b> for more detail, and the boxes inside open again for the technology and the evidence.</p>
+<div class="bar">
+  <button id="open1" type="button">Open main steps</button>
+  <button id="all" type="button">Open everything</button>
+  <button id="none" type="button">Close all</button>
+  <span class="key"><span class="tag now">works</span> runs in the prototype today &nbsp; <span class="tag fin">to build</span> finale build</span>
+</div>
+<div class="flow" id="flow"></div>
+<p class="key" style="margin-top:18px">Sources and full detail: <code>docs/winning-plan.pdf</code> in the repo. Figures marked "confirm" come from search previews and must be opened in a browser before a slide uses them.</p>
+</main>
+<script>
+{
+const S = [
+ {start:1, t:"A family walks into a JanAI Café", one:"Father died. The land is still in his name, so they can't borrow against it, sell it or get schemes.",
+  win:{t:"A real, sourced problem", one:"About 49 lakh plots in Karnataka are still in a dead owner's name. The state's own drive has moved only about 12 lakh.", c:["Problem relevance"],
+   more:["49.06 lakh plots, found by Aadhaar-seeding the RTCs (Revenue Minister, Deccan Herald, confirm). The IIHS report for DoLR says about 48 lakh.","About 12 lakh moved to heirs so far (same interview, confirm).","Once a case is filed the office is quick: 17.5 days on average in 2024 (Sakala). The real gap is before filing."]},
+  how:["The family can't assemble papers from five offices, the papers disagree, old papers can't be read, the heirs don't all agree, and nobody is paid to finish the case.","The late fee for not reporting a death is only Rs 2 to Rs 10 (KLR Act s.128–129), so nothing pushes the family to start."],
+  tech:null},
+ {n:1, tag:"fin", t:"Consent, then the family speaks in Kannada", one:"Voice is turned into a draft family list. Voice is never used as proof.",
+  how:["One consent screen in Kannada: the purpose, who sees the papers, and deletion after 90 days. One tap, with the time recorded (DPDP Act 2023).","The family speaks; speech becomes text; the Lyzr Intake agent drafts who is in the family and what happened."],
+  tech:["Speech to text: Sarvam saaras (needs a key) or Bhashini ASR (government, needs a key).","Lyzr Intake agent, holding the case memory under the case id."],
+  win:{t:"Voice-first, as the organiser asks, but never trusted for identity", one:"Voice is for talking and explaining only. That's safer than treating a voice answer as proof.", c:["Problem relevance"],
+   more:["The organiser's conditions say solutions should be voice-first and vernacular.","A voice can be forced or faked, so identity comes from step 7 instead."]},
+  limit:"Speech recognition can mishear a name. The operator checks the draft family list against the papers."},
+ {n:2, tag:"fin", t:"Fetch the official record live", one:"Bhoomi RTC, the full mutation history, and court and pending-case flags, each stamped with a time.",
+  how:["The operator types the survey number and village.","Vamsha fetches the current RTC (landrecords.karnataka.gov.in/Service2) and the mutation extract (Service11).","It checks court cases and pending mutations on e-Chawadi (GetActiveRCCMS, GetActiveCasesofMutationStatus, GetEpoutiData).","The EC and guidance value (Kaveri) and the death record (e-Janma) need the operator's own login or OTP; the operator fetches and uploads them.","Each copy is saved with its time and a SHA-256 hash. If a portal is down, the result says \"unknown\", never \"clear\"."],
+  tech:["A server-side fetcher, one request per case, no bulk crawling.","The endpoints were read from Pauti Mitra's code and an open Bhoomi crawler.","Scaling past per-case fetches needs an MoU with the Revenue Department."],
+  win:{t:"Real government data, plus the history", one:"Pauti Mitra's lookup needs a private index that isn't in its repo, and the other teams simulate it. No one else shows the mutation history.", c:["Working prototype"],
+   more:["Pauti Mitra uses a 9-million-row survey index that isn't in its repo, and its public demo runs on made-up records.","BhoomiSetu, Khata Saathi and NilamTrace simulate the government record."]},
+  limit:"No official API exists, so this is a per-case fetch of public pages."},
+ {n:3, tag:"now", t:"Photograph the family's papers", one:"Old print, handwriting, Hale Kannada, torn pages: whatever the family actually has.",
+  how:["Each page is captured three times with a quality score, and the best frame is kept.","Clean-up (straighten, deskew, contrast) helps the person read; the original is always kept alongside."],
+  tech:["core/capture.mjs (built).","OpenCV.js for dewarping (to build)."],
+  win:{t:"Papers stay at the desk", one:"Reading runs in the browser, so papers never leave the operator's machine, and it keeps working when the internet drops.", c:["Architecture"],
+   more:["Two competitors send every page to a cloud service.","Offline working matters for the event's intermittent-connectivity condition."]},
+  limit:"Clean-up can't bring back ink that is gone."},
+ {n:4, tag:"now", t:"Two AI readers and one person", one:"One AI reads, a second checks it, and the person reads only where they disagree. Nothing is guessed.",
+  how:["Reader A reads the page. Reader B reads it independently and must point to the box it read.","Where they agree and the field format is valid, the value is suggested, boxed on the image.","Where they disagree, or the page is Hale Kannada or torn, the region goes to a person. The person's reading is marked \"human-read\" with their name and the time.","The operator approves, corrects or rejects every value."],
+  tech:["Printed pages: Tesseract kan in the browser (works today), plus Sarvam Vision (needs a key, Rs 0.50 a page).","Handwriting: Bhashini handwriting OCR (government, needs a key). Offline fallback: the IIT Bombay TrOCR word model.","Hale Kannada: a normaliser for old letters and a revenue glossary (core/script.mjs, core/glossary.mjs, built)."],
+  win:{t:"The only team reading real old papers, and measuring it", one:"On 10 real Kannada pages, our first reader gets 6.8% of characters wrong. That's why a second reader and a person check everything.", c:["Quality of AI"],
+   more:["Measured today on 10 real scanned pages from the MILE-IISc set: 6.83% character error, 29.44% word error (node bench/real-pages.mjs).","One page reported 89% confidence but had 9.4% error, which proves confidence alone can't be trusted.","No competitor reads handwriting or Hale Kannada, and none has measured accuracy on real papers in its repo."]},
+  limit:"Missing ink stays missing. The screen lists every word it couldn't read and points to a certified copy."},
+ {n:5, tag:"now", t:"Code checks every paper against the official record", one:"Names, survey number, extent, and every heir, daughters included.",
+  how:["The family's copy is compared field by field with the official copy from step 2. Any difference is a flag.","It also checks names across papers, the order of dates, that every heir on the family tree is listed, and that typed shares add up to exactly 1.","High-risk flags need a second, different operator to clear them."],
+  tech:["core/case.mjs: an append-only case log; flags are worked out from the log, never stored.","Results expire after 72 hours."],
+  win:{t:"Catches fakes and mismatches", one:"On synthetic forged copies, 30 of 30 were caught and no genuine copy was flagged. The checks are in code, so the AI can't skip them.", c:["Quality of AI","Innovation"],
+   more:["A generated fake can look perfect but still can't match the official record.","Khata Saathi compares two readers but has no second human; no one else expires a result."]},
+  limit:"The code flags problems; it never decides who owns the land."},
+ {decide:1, n:6, tag:"fin", t:"Can this family get the land?", one:"Written rules decide the colour, and the law is cited. No false hope.",
+  outs:[
+   {c:"g", t:"GREEN: file now", one:"Everything is in order.", cases:["C1 Owner died without a will, papers fine, all heirs agree","C9 A will that every heir accepts (shares copied from the will)","C13 Granted land: inheritance is allowed, but sale may need permission","C10 A loan on the RTC: the loan stays on the land and is flagged"]},
+   {c:"a", t:"AMBER: fixable", one:"The exact fix list: which paper, which office, how many days. Then check again.", cases:["C2 Death not registered or certificate lost: e-Janma search or delayed registration (RBD Act s.13)","C3 No family tree certificate: affidavit with 2 witnesses, e-KYC, at the Nadakacheri","C4 Names or numbers disagree: name affidavit or RTC correction","C5 Two deaths stacked: one mutation per death, in order","C6 An heir away or abroad: remote eSign or power of attorney","C11 The family wants the land divided: partition comes after the inheritance","C12 An extent mismatch: survey office route","C14 Only old or torn papers: certified copy route","C15 Minor heirs: guardian flag"]},
+   {c:"r", t:"RED: an officer or court decides", one:"We prepare the file and refer the family to free legal aid. We take no side.", cases:["C7 Pressure to drop a daughter (about 30% of stalled cases, minister's figure, confirm): a release needs a registered deed","C8 An heir objects: AC hearing under KLR s.136, then the DC, then a civil court","C9 A contested will: probate or civil court","C10 A court case on the RTC: the case waits on the court (TPA s.52)","C6 An heir missing 7+ years: court declaration first"]},
+   {c:"k", t:"NO PATH: told on day one", one:"The reason is explained in Kannada. No fee, no false hope.", cases:["C16 The deceased never owned the land (it's in another name, or it's government, gomala or forest land)","C17 The land was already sold by a registered deed (the EC shows it)"]}],
+  win:{t:"No false hope", one:"The only team that tells a family \"there is no lawful path\" on day one and charges nothing. Other teams move every case forward.", c:["Innovation","Problem relevance"],
+   more:["Every colour shows the rule behind it: HSA s.8 and s.15, KLR Act s.128 and s.136, TPA s.52.","The Lyzr Law-router agent explains the colour in Kannada but can't change it."]},
+  limit:"RED and NO PATH are referrals, not judgments. Only the officer or a court decides."},
+ {n:7, tag:"fin", t:"Every heir signs on their own phone", one:"Aadhaar eSign through a licensed provider. A daughter can't be left out.",
+  how:["Each heir gets an SMS link and signs their consent with Aadhaar eSign on their own phone.","The family tree can't be completed without every daughter. If one gives up her share, that needs a registered release deed, not a signature on a form.","A second operator reviews any recorded statement and any risky flag.","The Lyzr Consent coordinator tracks who has signed, reminds the rest, and explains in Kannada."],
+  tech:["Aadhaar eSign through a licensed eSign Service Provider (CCA eSign API v3.3), with Vamsha as the Application Service Provider. Needs a contract and a sandbox account.","Vamsha can't run Aadhaar authentication itself: UIDAI allows that only for approved AUAs and KUAs."],
+  win:{t:"Real signatures, daughters protected", one:"About 30% of stuck cases are daughters denied their share. Other teams show an OTP on screen, or nothing.", c:["Problem relevance"],
+   more:["Khata Saathi shows the OTP on screen, and NilamTrace hard-codes 1234.","An eSign is a valid electronic signature under the IT Act."]},
+  limit:"This doesn't replace the state's own Aadhaar check, which happens in step 8."},
+ {n:8, tag:"fin", t:"Operator files in the government's e-Pauti channel", one:"The village accountant does the official Aadhaar check, and the officer decides.",
+  how:["Vamsha pre-fills Form-1 and an affidavit draft, ready for the notary, with the papers list, fee and days.","The operator files the case and saves the acknowledgement number.","The village accountant visits and takes each heir's Aadhaar e-KYC on the e-Pauti website. That is the state's own check."],
+  tech:["Filing templates and the case plan come from the Lyzr Planner agent, with code checks."],
+  win:{t:"Works with the government, not around it", one:"The file arrives complete and checked, so the visit isn't wasted. Every result expires in 72 hours and needs two people to sign. No other team has this.", c:["Innovation","Problem relevance"],
+   more:["The state's drive has moved about 12 of 49 lakh. A correct file at the first visit makes the drive faster."]},
+  limit:"The office may ask for more papers. The plan says \"typically\", never \"required by law\"."},
+ {n:9, tag:"fin", t:"A Lyzr agent tracks the case every day", one:"If it's rejected, the reason becomes a fix plan and the operator files again.",
+  how:["The Tracker checks the mutation status on e-Chawadi every day.","During the notice period it waits. If someone objects, the case goes RED and a hearing file is prepared.","If the case is rejected, the Tracker reads the reason, the Planner writes the fix, and the operator refiles."],
+  tech:["A Lyzr Manager agent with 9 sub-agents: Intake, Records, Reader-B, Skeptic, Law-router, Planner, Consent coordinator, Tracker, Lender-file writer.","There are code checks between every step. Anything touching money, a legal commitment or personal data waits for the operator's tap."],
+  win:{t:"Lyzr runs the whole case", one:"One manager and 9 agents, with code checks between them. Elsewhere Lyzr only picks an FAQ answer, or isn't used at all.", c:["Architecture"],
+   more:["Pauti Mitra's Lyzr agent only picks 1 of 23 prepared answers; BhoomiSetu's is optional.","Khata Saathi, NelaMitra and NilamTrace don't use Lyzr."]},
+  limit:"It waits on the office, and says so."},
+ {end:1, t:"The land is in the heirs' names", one:"A lender-ready file and a cautious value range. The family can now borrow, sell and claim schemes.",
+  how:["Vamsha fetches the new RTC and checks it against the old one, which proves the heirs are now named.","Value range: the guidance value as the floor, plus registered sales from the EC, a conformal interval that leans low, and the sample size shown.","The lender file covers what the bank asks for, what was checked, by whom, and as of when. It expires in 72 hours, and a QR code verifies it."],
+  tech:["MAPIE conformal prediction for the range; the guidance value comes from Kaveri."],
+  win:{t:"A business that grows, and creates jobs", one:"The operator charges per case and the lender pays per verified file. A new state is a configuration change. Each café gets 2 jobs: an operator and a checker.", c:["Market","Business model","Scalability","Job creation"],
+   more:["A new state needs a field map, statute rules and portal adapters. The checks and agents stay the same.","Prices are untested: 3 operator calls are planned before the finale."]},
+  limit:"A range, never a price. The bank decides on the loan."}
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const list = a => a && a.length ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+const sub = (title, inner, cls = "") => `<details class="${cls}" data-l="2"><summary><span><b>${esc(title)}</b></span></summary><div class="body">${inner}</div></details>`;
+const winBox = w => `<details class="win" data-l="2"><summary><span><b>Why we win: ${esc(w.t)}</b><span class="one" style="display:block;font-size:14.5px">${esc(w.one)}</span>${w.c.map(c => `<span class="crit">${esc(c)}</span>`).join("")}</span></summary><div class="body">${list(w.more)}</div></details>`;
+const out = o => `<details class="o ${o.c}" data-l="2"><summary><span><b>${esc(o.t)}</b><span style="display:block;font-size:14.5px">${esc(o.one)}</span></span></summary><div class="body"><b>Cases:</b>${list(o.cases)}</div></details>`;
+const html = S.map(s => {
+  const inner = [
+    s.outs ? `<div class="outs">${s.outs.map(out).join("")}</div>` : "",
+    s.win ? winBox(s.win) : "",
+    s.how ? sub("How it works", list(s.how)) : "",
+    s.tech ? sub("Technology and code", list(s.tech)) : "",
+    s.limit ? sub("Honest limit", `<p style="margin:4px 0">${esc(s.limit)}</p>`) : ""
+  ].join("");
+  const lead = s.n ? `<span class="num">${s.n}</span>` : `<span class="num">◆</span>`;
+  const tag = s.tag ? `<span class="tag ${s.tag}">${s.tag === "now" ? "works" : "to build"}</span>` : "";
+  return `<details data-l="1"${s.start || s.end ? ' class="endbox"' : ""}><summary>${lead}<span class="st"><b>${esc(s.t)}</b>${tag}<span class="one">${esc(s.one)}</span></span></summary><div class="body">${inner}</div></details>`;
+}).join(`<div class="arrow" aria-hidden="true">▼</div>`);
+const flow = document.getElementById("flow");
+flow.innerHTML = html;
+const all = () => [...flow.querySelectorAll("details")];
+document.getElementById("open1").addEventListener("click", () => all().forEach(d => d.open = d.dataset.l === "1"));
+document.getElementById("all").addEventListener("click", () => all().forEach(d => d.open = true));
+document.getElementById("none").addEventListener("click", () => all().forEach(d => d.open = false));
+}
+</script>
+</body></html>
