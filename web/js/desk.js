@@ -23,7 +23,21 @@ const st = () => C.reduce(log);
 
 // ---------- storage (IndexedDB, this browser only) ----------
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open("vamsha-desk", 1); r.onupgradeneeded = () => r.result.createObjectStore("cases"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-async function save() { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").put(log, key); }
+async function save() { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").put(log, key); sync(); }
+// The durable store on the server (SQLite, hash-chained). The browser copy stays the working copy; the server
+// re-checks every event against the same rules. If the server or its store is off, the desk says so and carries on.
+const synced = new Map(); let storeNote = "", syncing = Promise.resolve();
+function sync() { syncing = syncing.then(syncNow, syncNow); return syncing; }
+async function syncNow() {
+  const a = await health(); if (!a || !a.store) { storeNote = "Case store: off (browser copy only)."; return; }
+  try {
+    if (!synced.has(key)) { const r = await fetch(`api/cases/${encodeURIComponent(key)}`, { cache: "no-store" }).then((x) => x.json()); synced.set(key, r.events.length); }
+    const from = synced.get(key); if (from >= log.length) return;
+    const r = await fetch(`api/cases/${encodeURIComponent(key)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from, events: log.slice(from) }) });
+    const j = await r.json(); if (j.ok) { synced.set(key, j.seq); storeNote = `Case store: ${j.seq} events saved on the server, head ${j.head.slice(0, 12)}…`; } else storeNote = `Case store: not saved (${j.error || j.reason}).`;
+  } catch (e) { storeNote = "Case store: server not reachable; browser copy only."; }
+  const el = $("#storeNote"); if (el) el.textContent = storeNote;
+}
 async function load(k) { const db = await idb(); return new Promise((res) => { const r = db.transaction("cases").objectStore("cases").get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); }
 async function drop(k) { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").delete(k); }
 
@@ -102,6 +116,28 @@ function render() {
   renderPapers(s); renderViewer(s); renderFields(s); renderFlags(s, v); renderId(s); renderAudit(); renderTriage(s, v);
 }
 
+// ---------- live public records (one request per case per source; failure reads UNKNOWN) ----------
+const SRC = [["rtc", "Bhoomi RTC"], ["mutation", "Mutation extract"], ["rccms", "e-Chawadi court cases"], ["mutationStatus", "e-Chawadi mutation status"], ["epouti", "e-Chawadi e-Pauti"]];
+function recordsPanel(s) {
+  const off = C.officials(s).slice(-1)[0]; const v = (k) => (off && C.val(off, k)) || "";
+  return `<details class="panel"><summary><h3 style="display:inline">Official records: live fetch (${s.records.length})</h3></summary>
+    <p class="hint">The server makes one request per case per source, stamps the copy with its time and SHA-256, and reads UNKNOWN on any failure. A fetched record is evidence: you read it, then answer the question above. Endpoint parameters are not yet verified against the live portals.</p>
+    <span class="tqrow"><input class="inl" id="rqVillage" placeholder="Village" value="${esc(v("village"))}"><input class="inl" id="rqSurvey" placeholder="Survey no." value="${esc(v("survey"))}" style="width:7em"></span>
+    <span class="tqrow"><input class="inl" id="rqTaluk" placeholder="Taluk" value="${esc(v("taluk"))}"><input class="inl" id="rqDistrict" placeholder="District code"><input class="inl" id="rqHobli" placeholder="Hobli code" style="width:7em"></span>
+    <span class="tqrow">${SRC.map(([k, t]) => `<button class="dbtn" data-rec="${k}">${esc(t)}</button>`).join("")}</span>
+    <ol class="tqs">${s.records.slice().reverse().map((r) => `<li class="tq ${r.status === "fetched" ? "" : "tq--unk"}"><b>${esc(r.source)}: ${r.status === "fetched" ? "fetched" : "UNKNOWN"}</b>
+      <span class="hint">${esc(r.status === "fetched" ? r.summary : r.reason)}</span><span class="caps muted">${esc(C.fmtIst(r.fetchedAt))} · asked by ${esc(r.by)}${r.sha256 ? ` · SHA-256 ${esc(r.sha256.slice(0, 16))}…` : ""}${r.verifiedEndpoint ? "" : " · endpoint unverified"}</span></li>`).join("")}</ol>
+  </details>`;
+}
+async function fetchRec(kind) {
+  const query = { village: $("#rqVillage").value, survey: $("#rqSurvey").value, taluk: $("#rqTaluk").value, district: $("#rqDistrict").value, hobli: $("#rqHobli").value };
+  const src = SRC.find((x) => x[0] === kind)[1]; let r;
+  if (!(await health())) r = { kind, source: src, status: "unknown", reason: "no server: this page is the static build, which cannot reach the portals", fetchedAt: now().toISOString(), query };
+  else { toast(`Asking ${src}…`); try { r = await fetch(`api/records/${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ caseId: key, query }) }).then((x) => x.json()); }
+    catch { r = { kind, source: src, status: "unknown", reason: "the desk could not reach its own server", fetchedAt: now().toISOString(), query }; } }
+  act({ type: "record", ...r, at: now().toISOString() });
+}
+
 // ---------- triage, heirs, questions, record checks ----------
 const TONE = { GREEN: "g", AMBER: "a", RED: "r", "NO PATH": "k" };
 const lawChip = (l) => `<span class="lawc" title="${esc(l.says)}">${esc(citeText(l.id))}</span>`;
@@ -135,7 +171,9 @@ function renderTriage(s, v) {
   <div class="tcol">
     <details class="panel" open><summary><h3 style="display:inline">Questions the triage needs (${qs.filter((Q) => !s.facts[Q.key]).length} unknown)</h3></summary>
       <p class="hint">A person records each answer, with where it came from. Agents can't. Ask daughters directly.</p><ol class="tqs">${qs.map(q).join("")}</ol></details>
+    ${recordsPanel(s)}
     <details class="panel"><summary><h3 style="display:inline">Record checks and reading aids</h3></summary>
+      <p class="hint" id="storeNote">${esc(storeNote)}</p>
       <p class="hint"><b>Case SHA-256</b> <code class="hash">${esc(d.attest.caseHash)}</code> over ${d.attest.events} log events. ${esc(d.attest.disclaimer)}</p>
       <p class="hint"><b>Parcel ledger</b>: ${d.ledger.entries.length} official fetch(es), chain ${d.ledger.check.ok ? "intact" : `broken at ${d.ledger.check.brokenAt}`}. ${esc(d.ledger.note)}</p>
       ${d.ledger.entries.map((e) => `<p class="hint">#${e.seq} ${esc(e.kind)} · ${esc(e.assertedBy)} · ${esc(e.docRef)} · <code class="hash">${esc(e.hash.slice(0, 16))}…</code></p>`).join("")}
@@ -304,6 +342,7 @@ document.addEventListener("click", async (ev) => {
   else if (d.w) act({ type: "will_mark", item: d.w, mark: d.m, note: document.querySelector(`[data-wn="${d.w}"]`).value.trim() });
   else if (d.rv) act({ type: "identity_review", personId: d.rv, mark: d.m, note: document.querySelector(`[data-in="${CSS.escape(d.rv)}"]`).value.trim() || (d.m === "match" ? "" : "see clip") }) ;
   else if (t.id === "idRec") recordIdentity();
+  else if (d.rec) fetchRec(d.rec);
   else if (d.fact) { const el = document.querySelector(`[data-fq="${d.fact}"]`); const Q = QUESTIONS.find((x) => x.key === d.fact);
     if (!el.value) return toast("Pick an answer. If you don't know, leave it: it stays unknown.", true);
     act({ type: "fact", key: d.fact, value: el.value, source: Q?.source || "operator" }); }

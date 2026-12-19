@@ -35,7 +35,7 @@ export function addPaperEvent({ paperId, kind, title, role, file, ocr, signals =
 
 // ---------- reduce ----------
 export function reduce(log) {
-  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, makers: new Set(), people: new Set(), errors: [] };
+  const st = { id: null, papers: {}, order: [], agents: [], will: {}, identities: {}, clears: {}, facts: {}, records: [], makers: new Set(), people: new Set(), errors: [] };
   for (const e of log) {
     if (e.by && !String(e.by).includes(":") && e.by !== "code") st.people.add(e.by);
     switch (e.type) {
@@ -76,6 +76,8 @@ export function reduce(log) {
       case "clear": st.clears[e.flagId] = e; break;
       // A fact the operator recorded from what the family said or from a record they looked at (EC, e-Chawadi).
       // Only a named person can record one (refuse() below); an agent's answer never becomes a fact.
+      // A public record fetched for this case (core/records.mjs), stamped with time and SHA-256. Evidence only.
+      case "record": st.records.push(e); break;
       case "fact": st.facts[e.key] = { value: e.value, source: e.source || null, by: e.by, at: e.at }; break;
     }
   }
