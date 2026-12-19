@@ -15,6 +15,7 @@ import { runManager } from "../core/manager.mjs";
 import { consentState, consentRequest, esignConfig, SANDBOX_LABEL } from "../core/esign.mjs";
 import { sha256 } from "../core/attest.mjs";
 import { NOTICE, noticeHash, dpdpState, dpdpRefuse } from "../core/dpdp.mjs";
+import { toGrey, findPage, warp, estimateSkew } from "../core/dewarp.mjs";
 import { valuation, lenderData, lenderPdf } from "../core/lender.mjs";
 import { inr } from "../core/value.mjs";
 
@@ -78,12 +79,32 @@ async function agentEvent(job, paperId, input) {
 }
 
 // ---------- adding a paper ----------
-async function addPaper({ paperId, kind, title, role, file, ref, bytes, signals = true }) {
+// Straighten a photographed page before reading it (core/dewarp.mjs): corners → perspective, then text tilt.
+// Returns null when nothing needed doing; the original photo is always kept on the paper.
+async function straighten(dataUrl) {
+  const img = await loadImg(dataUrl); const k = Math.min(1, 3000 / Math.max(img.naturalWidth, img.naturalHeight));
+  let c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  let x = c.getContext("2d"); x.drawImage(img, 0, 0, c.width, c.height);
+  let px = x.getImageData(0, 0, c.width, c.height); const did = [];
+  const page = findPage(toGrey(px.data, c.width, c.height), c.width, c.height);
+  if (page?.ok) { const out = warp(px.data, c.width, c.height, page.quad); if (out) { c = document.createElement("canvas"); c.width = out.w; c.height = out.h; x = c.getContext("2d"); px = new ImageData(out.rgba, out.w, out.h); x.putImageData(px, 0, 0); did.push("page corners found, perspective undone"); } }
+  const sk = estimateSkew(toGrey(px.data, c.width, c.height), c.width, c.height);
+  if (sk.confident && Math.abs(sk.angle) >= 0.5) {
+    const r = (-sk.angle * Math.PI) / 180, W = c.width, H = c.height; const R = document.createElement("canvas");
+    R.width = Math.round(Math.abs(W * Math.cos(r)) + Math.abs(H * Math.sin(r))); R.height = Math.round(Math.abs(W * Math.sin(r)) + Math.abs(H * Math.cos(r)));
+    const y = R.getContext("2d"); y.fillStyle = "#fff"; y.fillRect(0, 0, R.width, R.height); y.translate(R.width / 2, R.height / 2); y.rotate(r); y.drawImage(c, -W / 2, -H / 2); c = R;
+    did.push(`text turned ${-sk.angle}° level`);
+  }
+  if (!did.length) return { file: null, note: page?.why ? `not straightened: ${page.why}` : "already straight" };
+  return { file: c.toDataURL("image/jpeg", 0.92), note: did.join("; ") };
+}
+
+async function addPaper({ paperId, kind, title, role, file, ref, bytes, signals = true, original = null, clean = null }) {
   progress(`Reading “${title}” with Tesseract (Kannada + English), in this browser…`);
   const img = await loadImg(file); images.set(paperId, img);
   const o = await ocr(img, { w: img.naturalWidth, h: img.naturalHeight });
   const sig = signals && bytes && role === "family" ? imageSignals(bytes) : [];
-  log.push(C.addPaperEvent({ paperId, kind, title, role, file, ocr: o, signals: sig, by: who(), at: now().toISOString(), ref }));
+  log.push(C.addPaperEvent({ paperId, kind, title, role, file, ocr: o, signals: sig, by: who(), at: now().toISOString(), ref, original, clean }));
   const p = st().papers[paperId];
   if (p.gate.readable && SPECS[kind]?.length) {
     progress(`Second reading by the reader agent…`);
@@ -384,9 +405,13 @@ function renderViewer(s) {
   if (!p) { box.innerHTML = `<p class="progress" style="padding:1em" id="prog"></p>`; $("#vTitle").textContent = ""; $("#vCap").textContent = ""; return; }
   $("#vTitle").textContent = p.title; box.innerHTML = "";
   const img = images.get(sel);
-  if (img) { const el = view === "enh" ? enhanced(img) : img.cloneNode(); box.appendChild(el); box.insertAdjacentHTML("beforeend", boxesSvg(p)); }
+  if (view === "raw" && !p.original) view = "orig";
+  if (view === "raw") { const raw = new Image(); raw.src = p.original; box.appendChild(raw); }
+  else if (img) { const el = view === "enh" ? enhanced(img) : img.cloneNode(); box.appendChild(el); box.insertAdjacentHTML("beforeend", boxesSvg(p)); }
   $("#vOrig").setAttribute("aria-pressed", view === "orig"); $("#vEnh").setAttribute("aria-pressed", view === "enh");
-  $("#vCap").textContent = view === "enh" ? "Enhanced view: grey, contrast stretched, 2× size. A reading aid for you; the original is the record." : `Violet: suggested, waiting for a person. Dashed red: a person must read this. Green: approved by a person. ${p.ocr.source ? `Read from ${p.ocr.source}; there is no image, so check each field against the portal.` : `Tesseract mean confidence ${p.ocr.meanConf}%.`}`;
+  $("#vRaw").hidden = !p.original; $("#vRaw").setAttribute("aria-pressed", view === "raw");
+  if (view === "raw") { $("#vCap").textContent = `The photo as taken, kept as the record. Vamsha read a straightened copy (${p.clean}).`; return; }
+  $("#vCap").textContent = view === "enh" ? "Enhanced view: grey, contrast stretched, 2× size. A reading aid for you; the original is the record." : `${p.original ? `Straightened before reading (${p.clean}); “Photo as taken” shows the original. ` : ""}Violet: suggested, waiting for a person. Dashed red: a person must read this. Green: approved by a person. ${p.ocr.source ? `Read from ${p.ocr.source}; there is no image, so check each field against the portal.` : `Tesseract mean confidence ${p.ocr.meanConf}%.`}`;
 }
 
 function renderFields(s) {
@@ -543,7 +568,7 @@ document.addEventListener("click", async (ev) => {
   else if (d.fact) { const el = document.querySelector(`[data-fq="${d.fact}"]`); const Q = QUESTIONS.find((x) => x.key === d.fact);
     if (!el.value) return toast("Pick an answer. If you don't know, leave it: it stays unknown.", true);
     act({ type: "fact", key: d.fact, value: el.value, source: Q?.source || "operator" }); }
-  else if (t.id === "vOrig" || t.id === "vEnh") { view = t.id === "vEnh" ? "enh" : "orig"; renderViewer(st()); }
+  else if (t.id === "vOrig" || t.id === "vEnh" || t.id === "vRaw") { view = t.id === "vEnh" ? "enh" : t.id === "vRaw" ? "raw" : "orig"; renderViewer(st()); }
   else if (t.id === "later") { hoursLater = hoursLater ? 0 : C.TTL_HOURS + 1; render(); }
   else if (t.id === "recheck" && !busy) { busy = true; const c = INDEX.find((x) => x.key === key); await addPaper({ paperId: c.later.id, kind: c.later.kind, title: c.later.title + " (re-check)", role: "official", file: c.later.file, ref: "Bhoomi RTC (simulated), re-check", signals: false }); busy = false; sel = c.later.id; progress(""); render(); }
   else if (t.id === "explain") { const open = C.flags(st(), now()).filter((f) => !f.cleared); $("#explainOut").innerHTML = `<p class="progress">Asking the explainer…</p>`;
@@ -561,7 +586,11 @@ $("#addFile").addEventListener("change", async (e) => {
   const bytes = new Uint8Array(await f.arrayBuffer());
   const file = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
   const id = "u" + Date.now().toString(36);
-  await addPaper({ paperId: id, kind: role === "official" ? "official_rtc" : kind, title: (role === "official" ? KINDS.official_rtc : KINDS[kind]) + ` (${f.name.slice(0, 30)})`, role, file, ref: $("#addRef").value.trim() || null, bytes });
+  // A photo of a family paper is straightened before it is read; an official copy is read as the portal gave it.
+  let st8 = null; if (role !== "official" && /^data:image\/(jpe?g|png|webp)/.test(file)) { progress("Straightening the photo (page corners, then text tilt)…"); try { st8 = await straighten(file); } catch (err) { st8 = { file: null, note: `not straightened (${err.message})` }; } }
+  await addPaper({ paperId: id, kind: role === "official" ? "official_rtc" : kind, title: (role === "official" ? KINDS.official_rtc : KINDS[kind]) + ` (${f.name.slice(0, 30)})`, role, file: st8?.file || file, ref: $("#addRef").value.trim() || null, bytes,
+    original: st8?.file ? file : null, clean: st8?.note || null });
+  if (st8) toast(`Photo: ${st8.note}.`);
   sel = id; progress(""); render(); e.target.value = "";
 });
 $("#who").addEventListener("change", render);

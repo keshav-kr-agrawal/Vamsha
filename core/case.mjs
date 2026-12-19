@@ -31,9 +31,10 @@ const NONE = /^(none|nil|ಇಲ್ಲ|-)$/i;
 
 // ---------- events ----------
 // Every event: { type, at (ISO), by (person name, or "agent:<name>" / "code") , ... }
-export function addPaperEvent({ paperId, kind, title, role, file, ocr, signals = [], by, at, ref = null }) {
+export function addPaperEvent({ paperId, kind, title, role, file, ocr, signals = [], by, at, ref = null, original = null, clean = null }) {
   const gate = pageGate(ocr);
-  return { type: "paper", paperId, kind, title, role, file, ocr, gate, suggestions: suggestFields(kind, ocr, gate), signals, ref, by, at };
+  // original: the photo as taken, when the desk straightened it before reading (clean says what was done).
+  return { type: "paper", paperId, kind, title, role, file, ocr, gate, suggestions: suggestFields(kind, ocr, gate), signals, ref, by, at, ...(original ? { original, clean } : {}) };
 }
 
 // ---------- reduce ----------
@@ -47,7 +48,7 @@ export function reduce(log) {
       case "paper": {
         const fields = {};
         for (const s of e.suggestions) fields[s.key] = { ...s, src: "ocr", by: null, at: null };
-        st.papers[e.paperId] = { id: e.paperId, kind: e.kind, title: e.title, role: e.role, file: e.file, ocr: e.ocr, gate: e.gate, fields, signals: e.signals, ref: e.ref, at: e.at, by: e.by };
+        st.papers[e.paperId] = { id: e.paperId, kind: e.kind, title: e.title, role: e.role, file: e.file, ocr: e.ocr, gate: e.gate, fields, signals: e.signals, ref: e.ref, at: e.at, by: e.by, original: e.original || null, clean: e.clean || null };
         st.order.push(e.paperId); break;
       }
       case "field": {
