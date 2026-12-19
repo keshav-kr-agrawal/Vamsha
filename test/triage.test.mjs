@@ -102,3 +102,9 @@ test("facts: an agent cannot record a fact; a person must", () => {
   assert.match(refuse(log, { type: "fact", key: "ec", value: "no_transfer", by: "agent:records" }, NOW), /named person/);
   assert.equal(refuse(log, { type: "fact", key: "ec", value: "no_transfer", by: "Meena" }, NOW), null);
 });
+test("triage: a will whose checks are simply not done yet is not RED (it waits for a person)", () => {
+  const c = CASES.find((x) => x.key === "clean");
+  const r = runScenario(c, OCR); const log = r.log.filter((e) => e.type !== "will_mark");
+  const t = triage(reduce(log), NOW); assert.notEqual(t.colour, "RED");
+  assert.ok(!t.findings.some((f) => f.rule === "T-A4-defect"));
+});

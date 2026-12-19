@@ -15,6 +15,7 @@ import { suggestFields, REQUIRED } from "./fields.mjs";
 import { pageGate } from "./ocr.mjs";
 import { nameKey, sameName, parseExtent, parseDate, fmtExtent } from "./text.mjs";
 import { triage } from "./triage.mjs";
+import { tenureHits } from "./deskchecks.mjs";
 
 export const TTL_HOURS = 72;
 export const WILL_ITEMS = {
@@ -137,6 +138,10 @@ export function flags(st, now = new Date()) {
     if (p.role === "family") for (const s of p.signals || [])
       add(`signal:${p.id}:${s.code}`, "normal", `${p.title}: ${s.title}`, s.detail, { clearable: true, fix: "Note where this image came from. This is a hint only; the official-copy comparison is what decides.", cites: [{ paper: p.id }] });
   }
+
+  // Tenure words on any page (PTCL, Inam, Gomala, B-kharab, phodi, non-alienation): a person confirms at the office.
+  for (const t of tenureHits(st)) add(`tenure:${t.paper}:${t.flag}`, t.flag === "GOMALA" || t.flag === "KHARAB_B" ? "high" : "normal", `${t.title}: ${t.flag.replace(/_/g, " ").toLowerCase()} on the page`,
+    `${t.effect} Seen on line ${t.evidence.line}: “${t.evidence.text}”.`, { clearable: true, fix: `${t.needs}. Confirm the current restriction at the office and note it.`, cites: [{ paper: t.paper }] });
 
   // An inheritance case needs these papers at minimum; a missing one cannot be cleared away.
   for (const [k, t] of [["death", "Death certificate of the owner"], ["family_tree", "Family tree (vamshavruksha) certificate"]])

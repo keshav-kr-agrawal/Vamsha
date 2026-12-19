@@ -18,7 +18,9 @@ import { lawRef } from "./law.mjs";
 export const COLOURS = ["GREEN", "AMBER", "RED", "NO PATH"];
 const worse = (a, b) => (COLOURS.indexOf(a) >= COLOURS.indexOf(b) ? a : b);
 const NONE = /^(none|nil|ಇಲ್ಲ|-)$/i;
-const HARD_WILL = /^(will:witnesses|will:[a-z]+:problem|x:will-date|x:will-owner|x:will-survey|x:bequest-total)$/;
+// Will flags that no one can clear (two witnesses missing, a failed check, wrong date, owner or survey, bequests that
+// don't add up). "Will check not done" is not one of them: it goes away when a person marks it.
+const HARD_WILL = /^(will:|x:will-|x:bequest-total$)/;
 
 export function triage(st, now = new Date(), fl = null) {
   fl = fl || caseFlags(st, now);
@@ -81,7 +83,7 @@ export function triage(st, now = new Date(), fl = null) {
   // Q4 Is there a will?
   const willSaid = fact(st, "will"), accepted = fact(st, "willAccepted");
   if (will) {
-    const hard = open.filter((f) => HARD_WILL.test(f.id));
+    const hard = open.filter((f) => f.hard && HARD_WILL.test(f.id));
     if (hard.length) { step("Is there a will?", "yes, with a defect", hard.map((f) => f.title).join("; "));
       add("RED", "T-A4-defect", "The will has a defect the desk cannot weigh", hard.map((f) => f.title).join(". ") + ".", ["ISA-63", "HSA-30"], "Probate or a civil court decides; DLSA free legal aid. Vamsha does not judge a will.", { code: "C9" }); }
     else if (accepted === "contested") { step("Is there a will?", "yes, contested", fmtSrc(st, "willAccepted"));
