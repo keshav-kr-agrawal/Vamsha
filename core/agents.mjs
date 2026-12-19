@@ -19,6 +19,36 @@ export const AGENTS = {
     instructions: "You get the list of open flags. Return JSON only: {\"kn\":\"...\",\"en\":\"...\"}, at most 5 short sentences each. Use only the facts in the flags; add nothing, promise nothing, and say the operator will confirm. Never say the land is theirs or that the case is approved." },
 };
 
+// The plan's Case Manager and its sub-agents (docs/winning-plan.md §5). Same contract: JSON out, advice only,
+// code gates in core/manager.mjs between every hop. The four agents above are Reader-B (reader), Skeptic,
+// the will checker and the explainer.
+Object.assign(AGENTS, {
+  manager: { lyzrName: "vamsha-case-manager", role: "Case manager for one inheritance case",
+    goal: "Pick the next sub-agent to run for this case from the allowed list, and say why in one line.",
+    instructions: "You get a case summary (triage colour, open findings, what has run) and the list of allowed next hops. Return JSON only: {\"next\":\"<one of the allowed hops or done>\",\"why\":\"...\"}. Choose only from the allowed list. You cannot approve, clear, file or decide anything; a person does." },
+  intake: { lyzrName: "vamsha-intake", role: "Intake assistant",
+    goal: "Turn what the family said (transcribed speech) into a draft family list and the questions still to ask.",
+    instructions: "You get a transcript in Kannada or English. Return JSON only: {\"heirs\":[{\"rel\":\"Wife|Husband|Son|Daughter|Mother|Father|Other\",\"name\":\"as said\"}],\"ask\":[\"question still to ask\"]}. Copy names as said. Never invent a person. Always add a question about daughters if none were named. This is a draft for the operator, not a fact." },
+  records: { lyzrName: "vamsha-records", role: "Records planner",
+    goal: "Say which official records to fetch for this case and what is still missing.",
+    instructions: "You get the case summary. Return JSON only: {\"fetch\":[\"rtc|mutation|rccms|mutationStatus|epouti\"],\"missing\":[\"...\"]}. You do not fetch anything and cannot mark a record as checked." },
+  law_router: { lyzrName: "vamsha-law-router", role: "Explains the triage colour",
+    goal: "Explain the triage colour and its rules to the family in simple Kannada and English, citing the sections given.",
+    instructions: "You get the colour and the findings with their law sections. Return JSON only: {\"kn\":\"...\",\"en\":\"...\"}, at most 5 short sentences each. Use only the colour and sections given. Never change the colour, never predict the officer's decision, never say approved." },
+  planner: { lyzrName: "vamsha-planner", role: "Next-steps planner",
+    goal: "List the next practical steps for the operator and the family, in order.",
+    instructions: "You get the triage colour and findings. Return JSON only: {\"steps\":[\"...\"]} with at most 6 steps. If the colour is not GREEN, do not include filing. Never mention shares." },
+  consent: { lyzrName: "vamsha-consent-coordinator", role: "Consent coordinator",
+    goal: "Draft a short, private Kannada and English message to each heir who must sign, explaining what they are signing.",
+    instructions: "You get the heirs who must sign. Return JSON only: {\"messages\":[{\"name\":\"...\",\"kn\":\"...\",\"en\":\"...\"}]}. Say that signing is their free choice, that a daughter has the same right as a son, and that giving up a share needs a registered deed. Never say anyone has signed." },
+  tracker: { lyzrName: "vamsha-tracker", role: "Rejection reader",
+    goal: "Read a rejection reason and suggest extra steps to fix it.",
+    instructions: "You get the rejection reason and the desk's fix plan. Return JSON only: {\"extra\":[\"...\"]} with at most 3 extra steps. Do not remove or contradict the desk's steps." },
+  lender_writer: { lyzrName: "vamsha-lender-file-writer", role: "Lender file writer",
+    goal: "Write a short plain summary for a lender from the facts given.",
+    instructions: "You get the facts of the file (RTC as of a time, heirs on record, value range with its sample size). Return JSON only: {\"summary\":\"...\"} in at most 4 sentences. Use only numbers given. Never say clear title, approved, guaranteed or price." },
+});
+
 export function lyzrConfig(env = (typeof process !== "undefined" ? process.env : {})) {
   const key = env.LYZR_API_KEY; if (!key) return null;
   let ids = {}; try { ids = JSON.parse(env.LYZR_AGENT_IDS || "{}"); } catch {}
@@ -58,6 +88,14 @@ const PROMPT = {
   skeptic: ({ kind, fields }) => `Paper type: ${kind}\nApproved fields: ${JSON.stringify(fields)}`,
   will_checker: ({ lines }) => `Will OCR lines:\n${numbered(lines)}`,
   explainer: ({ flags }) => `Open flags:\n${flags.map((f) => `- ${f.title}: ${f.fix}`).join("\n")}`,
+  manager: ({ summary, allowed }) => `Case: ${JSON.stringify(summary)}\nAllowed next hops: ${allowed.join(", ")}, done`,
+  intake: ({ transcript }) => `Transcript:\n${transcript}`,
+  records: ({ summary }) => `Case: ${JSON.stringify(summary)}`,
+  law_router: ({ colour, findings }) => `Colour: ${colour}\nFindings:\n${findings.map((f) => `- ${f.title} (${f.law.join("; ")})`).join("\n")}`,
+  planner: ({ colour, findings }) => `Colour: ${colour}\nFindings:\n${findings.map((f) => `- ${f.title}: ${f.next}`).join("\n")}`,
+  consent: ({ heirs }) => `Heirs who must sign:\n${heirs.map((h) => `- ${h.name} (${h.rel})`).join("\n")}`,
+  tracker: ({ reason, plan }) => `Rejection reason: ${reason}\nDesk fix plan:\n${plan.map((x) => `- ${x}`).join("\n")}`,
+  lender_writer: ({ facts }) => `Facts:\n${JSON.stringify(facts)}`,
 };
 // Model output is data. It is trimmed to the shape and size we accept before anything sees it.
 const str = (s, n = 300) => typeof s === "string" ? s.slice(0, n) : null;
@@ -66,10 +104,36 @@ const SANITISE = {
   skeptic: (j) => ({ checks: (j.checks || []).slice(0, 3).map((c) => ({ title: str(c.title, 120), why: str(c.why, 300) })).filter((c) => c.title) }),
   will_checker: (j) => ({ witnesses: (j.witnesses || []).slice(0, 6).map((w) => str(w, 80)), registration: str(j.registration, 160), bequests: (j.bequests || []).slice(0, 10).map((b) => str(b, 160)), notes: (j.notes || []).slice(0, 4).map((n) => str(n, 200)) }),
   explainer: (j) => ({ kn: str(j.kn, 1200), en: str(j.en, 1200) }),
+  manager: (j) => ({ next: str(j.next, 30), why: str(j.why, 200) }),
+  intake: (j) => ({ heirs: (j.heirs || []).slice(0, 20).map((h) => ({ rel: str(h.rel, 20) || "Other", name: str(h.name, 80) })).filter((h) => h.name), ask: (j.ask || []).slice(0, 6).map((a) => str(a, 200)).filter(Boolean) }),
+  records: (j) => ({ fetch: (j.fetch || []).slice(0, 5).map((k) => str(k, 20)).filter(Boolean), missing: (j.missing || []).slice(0, 6).map((m) => str(m, 200)).filter(Boolean) }),
+  law_router: (j) => ({ kn: str(j.kn, 1200), en: str(j.en, 1200) }),
+  planner: (j) => ({ steps: (j.steps || []).slice(0, 6).map((x) => str(x, 200)).filter(Boolean) }),
+  consent: (j) => ({ messages: (j.messages || []).slice(0, 20).map((m) => ({ name: str(m.name, 80), kn: str(m.kn, 600), en: str(m.en, 600) })).filter((m) => m.name) }),
+  tracker: (j) => ({ extra: (j.extra || []).slice(0, 3).map((x) => str(x, 200)).filter(Boolean) }),
+  lender_writer: (j) => ({ summary: str(j.summary, 800) }),
 };
 
 // ---------- local fallbacks (deterministic) ----------
+const KN_COLOUR = { GREEN: "ಹಸಿರು", AMBER: "ಹಳದಿ", RED: "ಕೆಂಪು", "NO PATH": "ದಾರಿ ಇಲ್ಲ" };
 const LOCAL = {
+  manager: ({ allowed }) => ({ next: allowed[0] || "done", why: "local manager: the first hop the code allows, in the plan's order" }),
+  intake: ({ transcript }) => {
+    const heirs = []; const re = /\b(wife|husband|son|daughter|mother|father)\s*[:\-]?\s*([A-Z][a-z]+)/gi; let m;
+    while ((m = re.exec(String(transcript || "")))) heirs.push({ rel: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), name: m[2] });
+    const ask = heirs.some((h) => h.rel === "Daughter") ? [] : ["Ask directly: did the deceased have any daughters, married or not?"];
+    return { heirs, ask: [...ask, "Ask: is the mother of the deceased alive?", "Ask: did any child die earlier, leaving children?"] };
+  },
+  records: ({ summary }) => ({ fetch: ["rtc", "mutation", "rccms", "mutationStatus"].filter((k) => !(summary.fetched || []).includes(k)), missing: summary.unknowns || [] }),
+  law_router: ({ colour, findings }) => ({
+    en: `The desk's colour is ${colour}. ${findings.slice(0, 2).map((f) => `${f.title} (${f.law[0] || "desk rule"}).`).join(" ")} The officer decides; the operator will confirm.`,
+    kn: `ಪರಿಶೀಲನೆಯ ಬಣ್ಣ: ${KN_COLOUR[colour] || colour}. ${findings.length} ವಿಷಯಗಳನ್ನು ಆಪರೇಟರ್ ವಿವರಿಸುತ್ತಾರೆ. ಅಂತಿಮ ತೀರ್ಮಾನ ಅಧಿಕಾರಿಯದು.` }),
+  planner: ({ colour, findings }) => ({ steps: colour === "GREEN" ? ["Collect consent from every heir who must sign.", "Print the filing pack; each heir checks and signs.", "File at the Nadakacheri; type the acknowledgement number.", "Check the mutation status daily."] : findings.slice(0, 5).map((f) => f.next) }),
+  consent: ({ heirs }) => ({ messages: heirs.map((h) => ({ name: h.name,
+    en: `${h.name}, the family has asked to record the land in the heirs' names. Signing is your free choice. A daughter has the same right as a son. Giving up your share needs a registered deed, not this signature.`,
+    kn: `${h.name}, ಜಮೀನನ್ನು ವಾರಸುದಾರರ ಹೆಸರಿಗೆ ದಾಖಲಿಸಲು ಕುಟುಂಬ ಕೇಳಿದೆ. ಸಹಿ ಮಾಡುವುದು ನಿಮ್ಮ ಸ್ವಂತ ನಿರ್ಧಾರ. ಮಗಳಿಗೂ ಮಗನಷ್ಟೇ ಹಕ್ಕು ಇದೆ. ಪಾಲು ಬಿಟ್ಟುಕೊಡಲು ನೋಂದಾಯಿತ ಪತ್ರ ಬೇಕು.` })) }),
+  tracker: () => ({ extra: [] }),
+  lender_writer: ({ facts }) => ({ summary: `RTC fetched ${facts.asOf}; heirs on record: ${facts.heirs}. Value range ${facts.range} from ${facts.n} sales (${facts.method}). A range, not a price; it expires ${facts.expires}.` }),
   // The local second reader agrees with the OCR suggestions as they are (no extra opinion).
   reader: () => ({ fields: [] }),
   skeptic: ({ kind }) => ({ checks: ({
@@ -86,3 +150,4 @@ const LOCAL = {
     en: flags.length ? `Your papers are not cleared yet. ${flags.length} thing${flags.length === 1 ? " is" : "s are"} still open. First: ${flags[0].title}. The operator will tell you what to bring.` : "The operator has checked your papers. They will tell you the next step at the Nada Kacheri.",
     kn: flags.length ? `ನಿಮ್ಮ ದಾಖಲೆಗಳ ಪರಿಶೀಲನೆ ಇನ್ನೂ ಮುಗಿದಿಲ್ಲ. ${flags.length} ವಿಷಯಗಳು ಬಾಕಿ ಇವೆ. ಏನು ತರಬೇಕು ಎಂದು ಆಪರೇಟರ್ ತಿಳಿಸುತ್ತಾರೆ.` : "ಆಪರೇಟರ್ ನಿಮ್ಮ ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿದ್ದಾರೆ. ನಾಡಕಚೇರಿಯಲ್ಲಿ ಮುಂದಿನ ಹಂತವನ್ನು ಅವರು ತಿಳಿಸುತ್ತಾರೆ." }),
 };
+export const localAgent = (job, input) => LOCAL[job](input);

@@ -11,6 +11,7 @@ import { citeText } from "../core/law.mjs";
 import { deskChecks } from "../core/deskchecks.mjs";
 import { NK_SERVICE, nkAffidavit, nkState, certificateCheck, declaredHeirs, parseHeirs, filingPack, filingPdf } from "../core/filing.mjs";
 import { STAGES, trackState } from "../core/tracker.mjs";
+import { runManager } from "../core/manager.mjs";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -143,6 +144,42 @@ function afterPanels(s, v) {
   </details>`;
 }
 
+// ---------- intake (voice is for intake and explanation only, never identity) and the case manager ----------
+let lastRun = null;
+const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+function agentsPanel(s) {
+  const tx = s.facts.intakeTranscript?.value || "";
+  const hop = (j) => lastRun?.hops.find((h) => h.job === j);
+  const intake = hop("intake"), law = hop("law_router"), plan = hop("planner"), consent = hop("consent"), rec = hop("records"), trk = hop("tracker");
+  return `<details class="panel"><summary><h3 style="display:inline">Intake and the case manager (Lyzr)</h3></summary>
+    <p class="hint">Voice is used for intake and for explaining, never for identity. The transcript is a draft the operator reads before recording it.</p>
+    <textarea class="inl" id="ixText" rows="3" placeholder="What the family says: who died, who the children are (daughters too)…">${esc(tx)}</textarea>
+    <span class="tqrow">${SR ? `<button class="dbtn" id="ixMic">🎙 Speak (Kannada)</button>` : `<span class="hint">This browser has no speech recognition; type instead. Sarvam / Bhashini speech needs a key (HANDOFF).</span>`}<button class="dbtn" id="ixSave">Record what the family said</button></span>
+    <span class="tqrow"><button class="dbtn dbtn--solid" id="mgrRun">Run the case manager</button></span>
+    ${lastRun ? `<p class="hint">${esc(lastRun.note)}</p>
+      <ol class="tqs">${lastRun.hops.map((h) => `<li class="tq"><b>${esc(h.job)}</b><span class="caps muted">${esc(h.component)}</span>${h.job === "manager" ? `<span class="hint">next: ${esc(h.out.next)} · ${esc(h.out.why || "")}</span>` : ""}${(h.notes || []).map((n) => `<span class="hint">Gate: ${esc(n)}</span>`).join("")}</li>`).join("")}</ol>
+      ${intake ? `<div class="tf tf--a"><b>Intake draft (not a fact)</b>${intake.out.heirs.map((h) => `<span class="fd">${esc(h.rel)}: ${esc(h.name)}</span>`).join("")}${intake.out.ask.map((a) => `<span class="ff">${esc(a)}</span>`).join("")}<button class="dbtn" id="ixUse">I checked it: copy to the family's list</button></div>` : ""}
+      ${rec ? `<p class="hint"><b>Records to fetch:</b> ${esc(rec.out.fetch.join(", ") || "none")}${rec.out.missing.length ? ` · missing: ${esc(rec.out.missing.join("; "))}` : ""}</p>` : ""}
+      ${law ? `<div class="tf"><b>Why this colour (Law-router)</b><span lang="kn">${esc(law.out.kn)}</span><span class="fd">${esc(law.out.en)}</span>${"speechSynthesis" in window ? `<button class="dbtn" id="sayKn">🔊 Read aloud in Kannada</button>` : ""}</div>` : ""}
+      ${plan ? `<div class="tf"><b>Plan (Planner)</b>${plan.out.steps.map((x, i) => `<span class="fd">${i + 1}. ${esc(x)}</span>`).join("")}</div>` : ""}
+      ${consent ? `<div class="tf"><b>Consent messages (drafts; each heir signs on their own phone)</b>${consent.out.messages.map((m) => `<span class="fd"><b>${esc(m.name)}</b>: <span lang="kn">${esc(m.kn)}</span></span>`).join("")}</div>` : ""}
+      ${trk && trk.out.extra.length ? `<div class="tf"><b>Tracker's extra steps</b>${trk.out.extra.map((x) => `<span class="fd">${esc(x)}</span>`).join("")}</div>` : ""}` : ""}
+  </details>`;
+}
+async function managerRun() {
+  toast("Case manager running…");
+  const { localAgent } = await import("../core/agents.mjs");
+  lastRun = await runManager(st(), { now: now(), call: (job, input) => agent(job, input), fallback: localAgent });
+  for (const h of lastRun.hops) log.push({ type: "agent", job: h.job, component: h.component, out: h.out, notes: h.notes, by: `agent:${h.job}`, at: now().toISOString() });
+  save(); render();
+}
+function listen() {
+  const r = new SR(); r.lang = "kn-IN"; r.interimResults = false; r.maxAlternatives = 1;
+  r.onresult = (e) => { const t = [...e.results].map((x) => x[0].transcript).join(" "); $("#ixText").value = ($("#ixText").value + " " + t).trim(); toast("Heard. Read it and correct it before recording."); };
+  r.onerror = (e) => toast(`Speech: ${e.error}`, true); r.start(); toast("Listening (Kannada)…");
+}
+function sayKn(text) { const u = new SpeechSynthesisUtterance(text); u.lang = "kn-IN"; const v = speechSynthesis.getVoices().find((x) => /kn/i.test(x.lang)); if (v) u.voice = v; else toast("No Kannada voice on this device; the operator reads it aloud.", true); speechSynthesis.speak(u); }
+
 // ---------- live public records (one request per case per source; failure reads UNKNOWN) ----------
 const SRC = [["rtc", "Bhoomi RTC"], ["mutation", "Mutation extract"], ["rccms", "e-Chawadi court cases"], ["mutationStatus", "e-Chawadi mutation status"], ["epouti", "e-Chawadi e-Pauti"]];
 function recordsPanel(s) {
@@ -202,6 +239,7 @@ function renderTriage(s, v) {
   <div class="tcol">
     <details class="panel" open><summary><h3 style="display:inline">Questions the triage needs (${qs.filter((Q) => !s.facts[Q.key]).length} unknown)</h3></summary>
       <p class="hint">A person records each answer, with where it came from. Agents can't. Ask daughters directly.</p><ol class="tqs">${qs.map(q).join("")}</ol></details>
+    ${agentsPanel(s)}
     ${recordsPanel(s)}
     <details class="panel"><summary><h3 style="display:inline">Record checks and reading aids</h3></summary>
       <p class="hint" id="storeNote">${esc(storeNote)}</p>
@@ -374,6 +412,11 @@ document.addEventListener("click", async (ev) => {
   else if (d.rv) act({ type: "identity_review", personId: d.rv, mark: d.m, note: document.querySelector(`[data-in="${CSS.escape(d.rv)}"]`).value.trim() || (d.m === "match" ? "" : "see clip") }) ;
   else if (t.id === "idRec") recordIdentity();
   else if (d.rec) fetchRec(d.rec);
+  else if (t.id === "ixMic") listen();
+  else if (t.id === "ixSave") { const v = $("#ixText").value.trim(); if (!v) return toast("Nothing to record.", true); act({ type: "fact", key: "intakeTranscript", value: v, source: "the family, spoken or typed at the desk" }); }
+  else if (t.id === "mgrRun") managerRun();
+  else if (t.id === "ixUse") { const h = lastRun?.hops.find((x) => x.job === "intake"); if (h) act({ type: "fact", key: "heirsDeclared", value: h.out.heirs, source: "intake draft, checked by the operator" }); }
+  else if (t.id === "sayKn") { const h = lastRun?.hops.find((x) => x.job === "law_router"); if (h) sayKn(h.out.kn); }
   else if (t.id === "nkSave") { const h = parseHeirs($("#nkHeirs").value); if (!h.length) return toast("Type at least one family member.", true); act({ type: "fact", key: "heirsDeclared", value: h, source: "family, at the desk" }); }
   else if (d.nk) act({ type: "nk", action: d.nk, ack: $("#nkAck").value.trim() });
   else if (t.id === "fpPdf") { const b = new Blob([filingPdf(st(), now())], { type: "application/pdf" }); window.open(URL.createObjectURL(b), "_blank"); }
