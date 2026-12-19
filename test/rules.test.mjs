@@ -47,6 +47,7 @@ test("R3: a mismatch with the official record cannot be cleared by anyone", () =
 });
 test("R4: there is no share calculation anywhere in the code", () => {
   for (const d of ["core", "web/js"]) for (const f of fs.readdirSync(path.join(root, d))) {
+    if (fs.statSync(path.join(root, d, f)).isDirectory()) continue; // core/vendor holds third-party code (QR encoder)
     const src = fs.readFileSync(path.join(root, d, f), "utf8");
     // fraction.mjs is exact arithmetic; ledger.mjs and chain.mjs use it only to compare shares as written on deeds.
     if (f === "fraction.mjs") continue;

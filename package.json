@@ -2,7 +2,7 @@
   "name": "vamsha",
   "version": "2.0.0",
   "private": true,
-  "description": "Vamsha: the JanAI Caf\u00e9 operator's desk for inheritance land papers. It reads what it can, flags what it can't, checks every paper against the official record, and nothing moves without two people.",
+  "description": "Vamsha: the JanAI Café operator's desk for inheritance land papers. It reads what it can, flags what it can't, checks every paper against the official record, and nothing moves without two people.",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -17,5 +17,8 @@
   },
   "dependencies": {
     "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0"
   }
 }

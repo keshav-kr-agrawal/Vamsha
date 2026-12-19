@@ -7,6 +7,7 @@ import { SOURCES } from "./records.mjs";
 import { trackState } from "./tracker.mjs";
 import { fact } from "./facts.mjs";
 import { citeText } from "./law.mjs";
+import { lenderData } from "./lender.mjs";
 
 export const HOPS = ["intake", "records", "law_router", "planner", "consent", "tracker", "lender_writer"];
 const COLOUR_WORDS = /\b(GREEN|AMBER|RED|NO PATH)\b/g;
@@ -27,7 +28,7 @@ export function allowedHops(st, now = new Date(), ran = []) {
   if (!ran.includes("planner")) out.push("planner");
   if (t.colour === "GREEN" && t.heirs.rows.some((r) => r.mustSign) && !ran.includes("consent")) out.push("consent");
   if (tr.stage === "rejected" && !ran.includes("tracker")) out.push("tracker");
-  if (tr.stage === "rtc_updated" && st.valuation && !ran.includes("lender_writer")) out.push("lender_writer");
+  if (tr.stage === "rtc_updated" && lenderData(st, now).data.value?.ok && !ran.includes("lender_writer")) out.push("lender_writer");
   return out;
 }
 
@@ -40,7 +41,7 @@ export function hopInput(job, st, now = new Date()) {
     case "planner": return { colour: t.colour, findings: t.findings.slice(0, 8).map((f) => ({ title: f.title, next: f.next })) };
     case "consent": return { heirs: t.heirs.rows.filter((r) => r.mustSign).map((r) => ({ name: r.name, rel: r.rel })) };
     case "tracker": { const tr = trackState(st, now); return { reason: tr.events.slice(-1)[0]?.reason || "", plan: tr.plan?.steps || [] }; }
-    case "lender_writer": return { facts: st.valuation?.lenderFacts || {} };
+    case "lender_writer": return { facts: lenderData(st, now).lenderFacts };
     default: return {};
   }
 }

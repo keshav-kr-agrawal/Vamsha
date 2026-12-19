@@ -14,6 +14,8 @@ import { STAGES, trackState } from "../core/tracker.mjs";
 import { runManager } from "../core/manager.mjs";
 import { consentState, consentRequest, esignConfig, SANDBOX_LABEL } from "../core/esign.mjs";
 import { sha256 } from "../core/attest.mjs";
+import { valuation, lenderData, lenderPdf } from "../core/lender.mjs";
+import { inr } from "../core/value.mjs";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -144,7 +146,8 @@ function afterPanels(s, v) {
     ${tr.events.map((e) => `<p class="hint">${esc(C.fmtIst(e.at))} · ${esc(e.stage)}${e.ack ? ` · ${esc(e.ack)}` : ""}${e.reason ? ` · “${esc(e.reason)}”` : ""} · ${esc(e.by)}</p>`).join("")}
     <p class="hint"><b>Next:</b> ${esc(tr.next)}</p>
     ${tr.plan ? `<div class="tf tf--a"><b>Fix plan: ${esc(tr.plan.what)}</b>${tr.plan.steps.map((x) => `<span class="fd">· ${esc(x)}</span>`).join("")}${tr.plan.law ? `<span class="lawc">${esc(tr.plan.law)}</span>` : ""}</div>` : ""}
-  </details>`;
+  </details>
+  ${valuePanel(s)}`;
 }
 
 // ---------- intake (voice is for intake and explanation only, never identity) and the case manager ----------
@@ -182,6 +185,22 @@ function listen() {
   r.onerror = (e) => toast(`Speech: ${e.error}`, true); r.start(); toast("Listening (Kannada)…");
 }
 function sayKn(text) { const u = new SpeechSynthesisUtterance(text); u.lang = "kn-IN"; const v = speechSynthesis.getVoices().find((x) => /kn/i.test(x.lang)); if (v) u.voice = v; else toast("No Kannada voice on this device; the operator reads it aloud.", true); speechSynthesis.speak(u); }
+
+// ---------- after the mutation: value range and lender file ----------
+function valuePanel(s) {
+  const v = s.facts.valuation?.value || {}; const r = valuation(s, now()); const L = lenderData(s, now());
+  const lw = lastRun?.hops.find((h) => h.job === "lender_writer");
+  return `<details class="panel"><summary><h3 style="display:inline">Value range and lender file (${L.ready ? "ready" : "not a lender file"})</h3></summary>
+    <p class="hint">Type the guidance value from Kaveri and the comparable sales from the EC. The range is never a price; it leans low, shows its sample size and expires in 72 hours. No figures are filled in for you.</p>
+    <span class="tqrow"><input class="inl" id="vGuide" type="number" min="0" placeholder="Guidance value, Rs per acre" value="${esc(v.guidancePerAcre ?? "")}"><input class="inl" id="vSrc" placeholder="Source (Kaveri, date)" value="${esc(v.guidanceSource ?? "")}"></span>
+    <textarea class="inl" id="vSales" rows="4" placeholder="One EC sale per line: dd/mm/yyyy, extent a-gg, consideration Rs">${esc((v.sales || []).map((x) => `${x.date}, ${x.extent}, ${x.consideration}`).join("\n"))}</textarea>
+    <span class="tqrow"><button class="dbtn" id="vSave">Record the inputs</button><button class="dbtn dbtn--solid" id="lenderPdf">Lender file (PDF with QR)</button></span>
+    ${r ? (r.ok ? `<p class="tf tf--g"><b>Low end ${esc(inr(r.low))} · range ${esc(inr(r.low))} to ${esc(inr(r.high))}</b><span class="fd">${esc(r.method)}. Sample size ${r.n}${r.dropped ? ` (${r.dropped} row(s) unusable)` : ""}. Guidance floor ${esc(inr(r.floor))}${r.flooredAtGuidance ? " (the low end sits on the floor)" : ""}. Expires ${esc(C.fmtIst(r.expires))}.</span><span class="ff">${esc(r.label)}</span></p>`
+      : `<p class="tf tf--a"><b>No range.</b> ${esc(r.reason || "")}${r.floor ? ` Guidance floor ${esc(inr(r.floor))}.` : ""}</p>`) : ""}
+    <p class="hint"><b>Lender file:</b> ${L.ready ? "ready" : `NOT A LENDER FILE: ${esc(L.why.join("; "))}`}. QR holds the case id and SHA-256 ${esc(L.hash.slice(0, 16))}…</p>
+    ${lw ? `<p class="hint"><b>Lender-file writer (gated):</b> ${esc(lw.out.summary)}</p>` : ""}
+  </details>`;
+}
 
 // ---------- consent from each heir (eSign sandbox, clearly labelled; in person + second operator) ----------
 function consentPanel(s) {
@@ -456,6 +475,9 @@ document.addEventListener("click", async (ev) => {
   else if (t.id === "mgrRun") managerRun();
   else if (t.id === "twoRead") twoReaders();
   else if (d.cs) consentAct(d.cs, d.h);
+  else if (t.id === "vSave") { const sales = $("#vSales").value.split("\n").map((l) => l.split(",").map((x) => x.trim())).filter((a) => a.length >= 3 && a[0]).map(([date, extent, ...c]) => ({ date, extent, consideration: c.join("") }));
+    act({ type: "fact", key: "valuation", value: { guidancePerAcre: +$("#vGuide").value || null, guidanceSource: $("#vSrc").value.trim() || null, sales }, source: "Kaveri guidance value and EC, typed by the operator" }); }
+  else if (t.id === "lenderPdf") { const lw = lastRun?.hops.find((h) => h.job === "lender_writer"); const b = new Blob([lenderPdf(st(), now(), lw?.out.summary || null)], { type: "application/pdf" }); window.open(URL.createObjectURL(b), "_blank"); }
   else if (t.id === "ixUse") { const h = lastRun?.hops.find((x) => x.job === "intake"); if (h) act({ type: "fact", key: "heirsDeclared", value: h.out.heirs, source: "intake draft, checked by the operator" }); }
   else if (t.id === "sayKn") { const h = lastRun?.hops.find((x) => x.job === "law_router"); if (h) sayKn(h.out.kn); }
   else if (t.id === "nkSave") { const h = parseHeirs($("#nkHeirs").value); if (!h.length) return toast("Type at least one family member.", true); act({ type: "fact", key: "heirsDeclared", value: h, source: "family, at the desk" }); }
