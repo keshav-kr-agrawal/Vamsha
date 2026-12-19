@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vamsha: full product and pitch</title>
+<meta name="claude:search" content="A structured brief and spoken pitch for the finished Vamsha land-inheritance case desk: every competitor's headline feature matched and bettered, the government sources it pulls, its own unique features and moat, the agent architecture, the business model, and a timed pitch script with demo cues and hard questions. Styled as a clean briefing document with collapsible sections.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3F7F2,#101a14);--card:light-dark(#fff,#18241c);--ink:light-dark(#13291D,#e6eee8);--mut:light-dark(#4a5a50,#a9b8ad);--line:light-dark(#c9d3cb,#2c3a30);--gold:#B8893A;--goldbg:light-dark(#FFF4D6,#2b2414);--red:#C23B22}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,Arial,sans-serif;overflow-x:clip}
+main{max-width:1040px;margin:0 auto;padding:22px 16px 60px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:24px;margin:0}
+.lede{font-size:17px;color:var(--mut);max-width:72ch;margin:0 0 10px}
+.note{background:var(--goldbg);border-left:4px solid var(--gold);padding:10px 14px;border-radius:6px;font-size:15px;margin:10px 0 18px}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px}
+.scroll a{flex:none;text-decoration:none;color:var(--ink);border:1.5px solid var(--line);border-radius:20px;padding:8px 14px;font-size:14px;font-weight:600;background:var(--card)}
+details.sec{background:var(--card);border:2px solid var(--ink);border-radius:10px;margin:0 0 12px}
+details.sec>summary{cursor:pointer;list-style:none;padding:14px 16px;display:flex;gap:12px;align-items:baseline;justify-content:space-between}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:"+";color:var(--gold);font-weight:700;font-size:22px}
+details.sec[open]>summary::after{content:"−"}
+.sum{color:var(--mut);font-size:14.5px;display:block;font-weight:400;margin-top:2px}
+.in{padding:0 16px 16px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{border-bottom:1px solid var(--line);padding:8px 8px;text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:700}
+td b{color:var(--ink)}
+.us{background:var(--goldbg)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0;background:var(--line)}
+.p-live{background:#2E7D32;color:#fff}.p-otp{background:#E0A100;color:#1d1d1d}.p-mou{background:var(--red);color:#fff}
+ol,ul{margin:6px 0;padding-left:22px}li{margin:5px 0}
+.usp{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.u{border:1.5px solid var(--gold);background:var(--goldbg);border-radius:8px;padding:10px 12px}
+.u b{display:block;font-size:16px;margin-bottom:2px}
+.beat{border-left:4px solid var(--ink);padding:6px 0 6px 14px;margin:12px 0}
+.beat .t{font-weight:700;font-size:13px;color:var(--gold)}
+.do{font-size:14px;color:var(--mut);font-style:italic;margin:2px 0 4px}
+.say{font-size:16.5px}
+.ph{background:#ffe8a3;color:#3a2a00;border-radius:4px;padding:0 4px;font-weight:700}
+.stack td::before{font-weight:700}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+summary:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body><main>
+<h1>Vamsha: the full product, and how we pitch it</h1>
+<p class="lede">This page describes Vamsha after the whole plan is built. First, every main point as a short bullet. Then the pitch. Each section opens with a tap.</p>
+<div class="note"><b>Two rules for using this.</b> (1) Before a feature is shown on stage, it must be built and working. The other session is building it now, in this order. (2) Values in <span class="ph">yellow</span> are filled in only from our own benchmark runs. Never say a number that hasn't been measured. (3) Lakshmamma is an example family. On stage, use a real family who has agreed, or say "for example".</div>
+<div class="scroll"><a href="#a">1 · Problem</a><a href="#b">2 · Competitors' best, done better</a><a href="#c">3 · Government sources</a><a href="#d">4 · Our own USPs</a><a href="#e">5 · Moat</a><a href="#f">6 · Agents</a><a href="#g">7 · Business</a><a href="#h">8 · The pitch</a><a href="#i">9 · Hard questions</a></div>
+
+<details class="sec" id="a" open><summary><span><h2>1 · The problem, in five facts</h2><span class="sum">Who suffers, how many, and where it really gets stuck</span></span></summary><div class="in"><ul>
+<li><b>About 49 lakh plots</b> in Karnataka are still in a dead owner's name (Revenue Department, from seeding Aadhaar into the RTCs).</li>
+<li>The state's own drive has moved <b>about 12 lakh</b> so far.</li>
+<li>About <b>3 in 10</b> stuck cases stall because a daughter is denied her share (Revenue Minister).</li>
+<li><b>The office isn't the bottleneck.</b> Once a case is filed, a mutation took 17.5 days on average in 2024 (Sakala). Cases die <b>before</b> filing: wrong papers, unreadable papers, fake papers, names that don't match, heirs away or objecting.</li>
+<li>Until it's fixed, the family <b>can't borrow</b> against the land, <b>can't sell it fairly</b>, and <b>can't claim schemes</b>.</li>
+</ul></div></details>
+
+<details class="sec" id="b"><summary><span><h2>2 · Every competitor's best feature, and our better version</h2><span class="sum">12 features taken from the code of 6 competitors, each matched and improved</span></span></summary><div class="in">
+<table class="stack"><thead><tr><th>Their USP</th><th>Who has it</th><th>Their limit (from their code)</th><th>Vamsha's version</th></tr></thead><tbody>
+<tr><td><b>Live Bhoomi owner lookup</b></td><td>Pauti Mitra</td><td>Needs a private 9M-row survey index that isn't in the repo; the demo runs on made-up records</td><td class="us">Walks the portal's own dropdowns live, so no private index. Fetches the RTC <b>and</b> the full mutation history. Every copy is time-stamped and hashed.</td></tr>
+<tr><td><b>Court-case and pending-mutation check</b></td><td>Pauti Mitra</td><td>Checks only at intake</td><td class="us">Same e-Chawadi checks, re-run before every hand-off. A failed check says "unknown", never "clear".</td></tr>
+<tr><td><b>Kannada voice in and out</b></td><td>Pauti Mitra, BhoomiSetu, GharSetu</td><td>Measured on their own text-to-speech audio, not real speakers</td><td class="us">Sarvam with a Bhashini fallback, measured on real recorded speakers. Used for intake and explanation only, never for identity.</td></tr>
+<tr><td><b>Heir and share engine</b></td><td>Pauti Mitra, Khata Saathi</td><td>Computes shares itself; wills, ancestral land and other personal laws are out of scope</td><td class="us">A heir checklist from HSA s.8 and s.15 and the Christian rules. Default shares are labelled "what the law gives if there is no will, not a ruling". A will, partition deed or decree overrides them. Shares must sum to exactly 1.</td></tr>
+<tr><td><b>WhatsApp for the family</b></td><td>Pauti Mitra, GharSetu</td><td>Runs on Meta's test number</td><td class="us">The WhatsApp Business API sends each heir a status update and their own consent link, in Kannada.</td></tr>
+<tr><td><b>Tracking after filing</b></td><td>Pauti Mitra</td><td>Reports status only</td><td class="us">A daily status check. A rejection reason becomes a fix plan automatically, and the operator refiles.</td></tr>
+<tr><td><b>Valuation range with confidence</b></td><td>BhoomiSetu, Khata Saathi</td><td>Illustrative numbers on synthetic families</td><td class="us">The guidance value (Kaveri) is the legal floor. Real registered sales from the EC are the comparables. A conformal interval that leans low, with the sample size shown.</td></tr>
+<tr><td><b>Lender file / "Land Trust Report"</b></td><td>BhoomiSetu, Khata Saathi</td><td>A static report</td><td class="us">Signed, with a QR code that opens a verify page. It lists who checked what and when, and it <b>expires after 72 hours</b>.</td></tr>
+<tr><td><b>Two readers, disagreement to a person</b></td><td>Khata Saathi</td><td>Tested on 24 synthetic photos; Hindi print only</td><td class="us">Two readers (Sarvam Vision + Bhashini handwriting) plus an offline browser reader. Handwriting and Hale Kannada are included. Measured on <b>Real-50</b>, our consented set of real land papers.</td></tr>
+<tr><td><b>Routine vs dispute triage</b></td><td>Khata Saathi, NelaMitra</td><td>Two buckets</td><td class="us">Four colours with the law cited: GREEN, AMBER (with a fix list), RED (with legal aid), and <b>NO PATH</b> (told on day one, no fee).</td></tr>
+<tr><td><b>Signed credential + photo-reuse fraud check</b></td><td>GharSetu</td><td>Problem 1.1 (housing), not land</td><td class="us">A signed case file, plus a check that flags any photo reused across two cases.</td></tr>
+<tr><td><b>Portal-ready upload pack</b></td><td>NilamTrace</td><td>Tamil Nadu e-Sevai only</td><td class="us">A filing pack (Form-1, affidavit draft, papers) sized and named for Karnataka's upload screens.</td></tr>
+</tbody></table></div></details>
+
+<details class="sec" id="c"><summary><span><h2>3 · Government sources we pull from</h2><span class="sum">Where every fact comes from, and how we reach it</span></span></summary><div class="in">
+<p><span class="pill p-live">live fetch</span> the server fetches it per case &nbsp; <span class="pill p-otp">operator OTP</span> the café worker's or family's own login &nbsp; <span class="pill p-mou">MoU</span> only with a department agreement</p>
+<table class="stack"><thead><tr><th>Source</th><th>What we take</th><th>Access</th></tr></thead><tbody>
+<tr><td><b>Bhoomi RTC</b> (landrecords.karnataka.gov.in/Service2)</td><td>Current owners, extent, khata, loans, court-case columns</td><td><span class="pill p-live">live fetch</span></td></tr>
+<tr><td><b>Bhoomi mutation extract</b> (Service11)</td><td>Mutation history: who it came from, and when</td><td><span class="pill p-live">live fetch</span></td></tr>
+<tr><td><b>e-Chawadi</b> (rdservices.karnataka.gov.in/echawadi)</td><td>Pending revenue-court cases, pending mutations, e-Pauti status</td><td><span class="pill p-live">live fetch</span></td></tr>
+<tr><td><b>Online Nadakacheri</b></td><td>The family tree certificate (vamshavruksha), applied for from the desk</td><td><span class="pill p-otp">operator OTP</span></td></tr>
+<tr><td><b>Kaveri Online Services</b></td><td>Encumbrance certificate (registered sales and charges) and the guidance value</td><td><span class="pill p-otp">operator OTP</span></td></tr>
+<tr><td><b>e-Janma</b></td><td>The death certificate</td><td><span class="pill p-otp">operator OTP</span></td></tr>
+<tr><td><b>e-Courts</b></td><td>Civil suits on the survey number</td><td><span class="pill p-live">live fetch</span></td></tr>
+<tr><td><b>Bhu Suraksha</b></td><td>Scanned originals of old handwritten records</td><td><span class="pill p-otp">certified copy</span></td></tr>
+<tr><td><b>Aadhaar eSign</b> (licensed eSign provider, CCA)</td><td>Each heir's signed consent</td><td><span class="pill p-live">API</span></td></tr>
+<tr><td><b>e-Pauti</b> (state)</td><td>The state's own heir e-KYC, done by the village accountant</td><td><span class="pill p-mou">hand-off</span></td></tr>
+<tr><td><b>Bulk Bhoomi access, Kutumba</b></td><td>Fetching at scale; family records</td><td><span class="pill p-mou">MoU</span></td></tr>
+</tbody></table></div></details>
+
+<details class="sec" id="d"><summary><span><h2>4 · Our own USPs: what no competitor has</h2><span class="sum">The reasons we win, each in one line</span></span></summary><div class="in"><div class="usp">
+<div class="u"><b>1. No false hope</b>The only system that tells a family "no lawful path" on day one, cites the law, and charges nothing.</div>
+<div class="u"><b>2. Reads the papers families really have</b>Handwriting, Hale Kannada and torn pages, with two readers and a person. It's the only reader measured on real land papers (Real-50).</div>
+<div class="u"><b>3. A copy is never proof</b>Every paper is compared with the official record. A perfect AI-made fake still fails.</div>
+<div class="u"><b>4. Truth has a timestamp</b>Every result says "true as of" a time and expires after 72 hours. Re-checking shows exactly what changed.</div>
+<div class="u"><b>5. Two people for every risk</b>The person who approved the fields can't clear a risky flag. A second person must.</div>
+<div class="u"><b>6. AI can only make a case stricter</b>Agents can remove a value or add a flag, never clear anything. This is enforced in code, not just in a prompt.</div>
+<div class="u"><b>7. Daughters can't be dropped</b>The family tree isn't complete without every daughter. Giving up a share needs a registered deed.</div>
+<div class="u"><b>8. Nadakacheri from the café</b>The café worker applies for the family tree certificate from the desk, with no trip to the taluk office and no middleman.</div>
+<div class="u"><b>9. Built into the state's own channel</b>Files go into e-Pauti complete and pre-checked, so the village accountant's visit isn't wasted.</div>
+<div class="u"><b>10. Works offline</b>Papers are read in the browser and never leave the café's machine.</div>
+</div></div></details>
+
+<details class="sec" id="e"><summary><span><h2>5 · The moat: why this is hard to copy</h2><span class="sum">Four things that get stronger with every case</span></span></summary><div class="in"><ol>
+<li><b>Real-50 → Real-5,000.</b> A consented, double-typed set of real Karnataka land papers. Nobody has one, and every café adds to it.</li>
+<li><b>An audit trail lenders and courts can rely on.</b> An append-only event log of who read, approved, checked and signed what, and when. Anyone can call a vision API; nobody else has this record.</li>
+<li><b>A revenue-language layer.</b> A glossary of old revenue terms, a normaliser for old letters, and field maps per record format. It's slow to build and only grows with real papers.</li>
+<li><b>State packs.</b> A new state is a configuration change (fields, laws, portals), not a rebuild. The safety rules stay the same in every state.</li>
+</ol></div></details>
+
+<details class="sec" id="f"><summary><span><h2>6 · How the agents work (Lyzr)</h2><span class="sum">One manager and nine specialists, with code checks between them</span></span></summary><div class="in"><ul>
+<li><b>Case Manager (Lyzr):</b> holds the case memory, plans the next step, re-plans when something fails.</li>
+<li><b>Intake:</b> turns Kannada speech into a draft family list.</li>
+<li><b>Records:</b> decides which government records this case needs, fetches them and parses them.</li>
+<li><b>Reader-B:</b> a second, independent reader that must point to where it read each value.</li>
+<li><b>Skeptic:</b> lists what could be wrong. It can only add checks.</li>
+<li><b>Law-router:</b> explains the triage colour in Kannada from the statutes. It can't change the colour.</li>
+<li><b>Planner:</b> office, form, papers, fee, days, and the pre-filled filing pack.</li>
+<li><b>Consent coordinator:</b> sends each heir an eSign link, reminds them, explains.</li>
+<li><b>Tracker:</b> daily status check; turns a rejection into a fix plan.</li>
+<li><b>Lender-file writer:</b> the value range and the signed file.</li>
+<li><b>Between every step:</b> deterministic code checks. Anything involving money, a legal commitment or personal data waits for the operator's tap.</li>
+</ul></div></details>
+
+<details class="sec" id="g"><summary><span><h2>7 · Business, scale, jobs</h2><span class="sum">Who pays, why, and what it creates</span></span></summary><div class="in"><ul>
+<li><b>The JanAI Café operator pays per case:</b> a checked case protects them from fraud and from wasted trips.</li>
+<li><b>The lender pays per verified file:</b> it turns a rejected applicant into a loan the bank can make.</li>
+<li><b>The state pays per completed case:</b> it speeds up its own drive (12 of 49 lakh done so far).</li>
+<li><b>The family pays little or nothing,</b> and pays nothing at all for a NO PATH case.</li>
+<li><b>Jobs:</b> two per café (an operator and a checker), plus a "land case assistant" training track.</li>
+<li><b>Scale:</b> one state pack at a time. Fetching at scale needs an MoU with the Revenue Department.</li>
+</ul></div></details>
+
+<details class="sec" id="h" open><summary><span><h2>8 · The pitch (about 7 minutes)</h2><span class="sum">What to say, and what to show on the laptop and phone</span></span></summary><div class="in">
+
+<div class="beat"><div class="t">0:00 · The hook</div><div class="do">Laptop: the Vamsha desk, empty. Phone in hand.</div><div class="say">"This is Lakshmamma's father's land: 2 acres in Tumakuru. He died eight years ago, and the record still has his name. She can't take a crop loan. Her brother says the land is his. She's been to the taluk office four times. In Karnataka, about 49 lakh plots are like hers. Let me show you what happens when she walks into a JanAI Café today."</div></div>
+
+<div class="beat"><div class="t">0:30 · Live record, in seconds</div><div class="do">Type the survey number and village. Within seconds, the RTC, the mutation history and the court and pending flags appear, each with a timestamp.</div><div class="say">"That's the government's own record, fetched live. The current RTC, the full mutation history, and court and pending-mutation flags from e-Chawadi, each stamped with a time and a hash. No private database. If the portal is down, it says 'unknown', never 'clear'."</div></div>
+
+<div class="beat"><div class="t">1:10 · She speaks Kannada; the system listens</div><div class="do">Phone: Lakshmamma speaks in Kannada. A draft family tree appears on the desk.</div><div class="say">"She tells her story in Kannada, and the family tree builds itself. Look: it has flagged that her sister in Bengaluru is missing. Voice is how she talks to the desk. It's never how she proves who she is."</div></div>
+
+<div class="beat"><div class="t">1:45 · The papers nobody else can read</div><div class="do">Photograph a 1970s handwritten mutation order. Two readers' results appear, with the words they disagree on highlighted.</div><div class="say">"This is a real handwritten mutation order from the 1970s. Two independent readers, one of them Bhashini's government handwriting model, read it. Where they agree, the value is boxed on the image. Where they disagree, only those words go to the operator. On Real-50, our consented set of real land papers, <span class="ph">X% of fields</span> come through with no wrong value reaching the file. No other team has measured a single real land paper."</div></div>
+
+<div class="beat"><div class="t">2:30 · The fake that looks perfect</div><div class="do">Upload an AI-generated "RTC". A red flag: owner and extent don't match the official record. It can't be cleared.</div><div class="say">"Her brother brought this RTC. It's perfect, and it was made with an image generator. We don't guess from pixels. We compare it with the record we just fetched. The owner and extent don't match, so this flag can't be cleared by anyone, human or AI."</div></div>
+
+<div class="beat"><div class="t">3:00 · The truth on day one</div><div class="do">The triage panel turns RED: "Dispute: an heir objects. AC under KLR s.136. Free legal aid (DLSA)." Then switch to a second family's case: NO PATH.</div><div class="say">"Here's what nobody else does: it tells the truth. Lakshmamma's case is RED. Her brother objects, so this goes to the Assistant Commissioner, and the desk prepares her hearing file and connects her to free legal aid. Now another family: their grandfather never owned this land. NO PATH. We tell them on day one, with the law, and charge nothing. No false hope, and no middleman taking money for a case that can't win."</div></div>
+
+<div class="beat"><div class="t">3:45 · Every heir signs, daughters included</div><div class="do">Phone: the sister in Bengaluru gets an SMS link and signs with Aadhaar eSign. The desk ticks her off.</div><div class="say">"For a GREEN case, every heir signs on their own phone with Aadhaar eSign. Her sister in Bengaluru just did. The tree can't be completed without every daughter. And we don't pretend to be the government: the official e-KYC still happens in e-Pauti, with the village accountant. We make sure his visit isn't wasted."</div></div>
+
+<div class="beat"><div class="t">4:20 · The certificate without a middleman</div><div class="do">The desk shows the family tree certificate application filed on the Nadakacheri portal, with its acknowledgement number.</div><div class="say">"The family tree certificate is the paper that stalls most cases. The café worker files it on the Nadakacheri portal from the desk. No trip to the taluk office, no third party."</div></div>
+
+<div class="beat"><div class="t">4:50 · Two people, and an expiry</div><div class="do">The operator tries to clear the will flag and is refused. The checker clears it with a written reason. The status reads "true as of 16:12 · expires in 72 h".</div><div class="say">"The person who approved the fields can't clear a risky flag. A second person must, with a written reason. And every result has a timestamp: true as of 4:12 pm today, stale in 72 hours, because land can be sold tomorrow."</div></div>
+
+<div class="beat"><div class="t">5:20 · Filed, tracked, recovered</div><div class="do">Filing pack generated. The tracker timeline shows a rejection, the reason, the fix plan, and the refiling.</div><div class="say">"The filing pack is pre-filled. A Lyzr tracker checks the status every day. When an office rejects a case, it reads the reason and turns it into a fix plan. That's the agentic loop the statement asks for: plan, act, remember, recover, and ask a human before anything that matters."</div></div>
+
+<div class="beat"><div class="t">5:50 · From land to loan</div><div class="do">The new RTC shows the heirs' names. The value range card and the lender file with its QR code appear; scan the QR with the phone.</div><div class="say">"New RTC, heirs' names on it, and we compare it with the old one to prove it. Then the value: guidance value as the floor, real registered sales from the EC, a range that leans low, with the sample size. And a lender file the bank can verify by scanning this code. Lakshmamma can now borrow."</div></div>
+
+<div class="beat"><div class="t">6:20 · Why we win (counting on fingers)</div><div class="say">"Every other team has one or two of these. We have their best features, done better: live records, Kannada voice, heir rules, tracking, valuation, a lender file. And five things only we have: no false hope, real old papers read and measured, a copy is never proof, two people for every risk, and AI that can only make a case stricter. Our moat is the data: every case adds to the only real land-paper benchmark in Karnataka, and to an audit trail that lenders and courts can rely on."</div></div>
+
+<div class="beat"><div class="t">6:50 · Close</div><div class="say">"The state's drive has done 12 lakh. There are 49 lakh. Vamsha doesn't decide who owns the land. It makes sure that when an officer decides, the papers were read, checked, signed by every heir, and true as of today. Thank you."</div></div>
+</div></details>
+
+<details class="sec" id="i"><summary><span><h2>9 · Hard questions from a technical jury</h2><span class="sum">Short answers to give with confidence</span></span></summary><div class="in">
+<table class="stack"><thead><tr><th>They ask</th><th>You answer</th></tr></thead><tbody>
+<tr><td>"Is the government record really live?"</td><td>"Yes, fetched per case from public Bhoomi and e-Chawadi pages, stamped with a time and a hash. There's no official API, so scale needs an MoU, and we say so."</td></tr>
+<tr><td>"How accurate is it on real papers?"</td><td>"On Real-50: <span class="ph">field accuracy per reader</span> and <span class="ph">0 wrong values that reached the file without a person</span>. The script is in the repo; run it yourself."</td></tr>
+<tr><td>"Isn't Lyzr just a wrapper here?"</td><td>"No. The Lyzr manager runs the case. Take it out and nothing plans, tracks or recovers. Code checks sit between every step, so the agents can only make a case stricter."</td></tr>
+<tr><td>"Why not let the AI decide shares?"</td><td>"A will, a partition deed or a decree overrides the default shares. We show the law's default, labelled 'not a ruling', and file only what the legal instrument says."</td></tr>
+<tr><td>"Aadhaar?"</td><td>"Heirs sign with Aadhaar eSign through a licensed provider. Authentication stays with the state's e-Pauti, because UIDAI only allows approved agencies."</td></tr>
+<tr><td>"What if the portal is down?"</td><td>"The case shows 'unknown' and waits. That's the correct failure."</td></tr>
+<tr><td>"Valuation is a guess."</td><td>"It's a range: the state's guidance value as the floor, real EC sales, a conformal interval that leans low, and the sample size shown. A range, never a price."</td></tr>
+<tr><td>"Who pays?"</td><td>"The café per case, the lender per verified file, the state per completed case. A NO PATH family pays nothing."</td></tr>
+</tbody></table></div></details>
+
+</main></body></html>
