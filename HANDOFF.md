@@ -58,8 +58,11 @@ Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · l
 - The desk's "Use as the official RTC" turns a live RTC into an `official_rtc` paper (portal text, not OCR; a person
   still approves each field; a Kannada owner name goes to a person to type).
 - The fetched RTC page goes to `local-records/` (git-ignored), never to the case log.
-- Not done: Service11 mutation-extract walker (returns UNKNOWN, says so). `VERIFIED` stays false until Ishaan has
-  compared the live result with the portal in his own browser.
+- **Bhoomi RTC verified by a person** (19 Dec 2026): Ishaan opened Basavapura Sy. No. 6 on Bhoomi in his own browser;
+  every field the desk parsed matched, and the RTC's own total extent 197.02.00.00 matched the desk's sum.
+  `VERIFIED` is now per source: `rtc: true`, the three e-Chawadi lookups still `false` (checked by Claude against the
+  portal's own page, not yet by a person), Service11 `false` (not built).
+- Not done: Service11 mutation-extract walker (returns UNKNOWN, says so); a person comparing e-Chawadi.
 
 ## 19 Dec 2026, local step 2: Lyzr live on Ishaan's machine
 - Keys load from a git-ignored `.env` (`server.mjs` calls `process.loadEnvFile`), so `npm start` needs no shell variables.

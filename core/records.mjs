@@ -13,8 +13,8 @@
 // records a triage fact on its own; the operator does, after reading it (rule R2).
 //
 // 19 Dec 2026, from Ishaan's machine: the Bhoomi dropdown walk (district → village) and e-Chawadi's location codes
-// were checked live. `VERIFIED` stays false until one real survey number has gone through every source and a
-// person has compared the parse with the portal in a browser.
+// were checked live. A source is VERIFIED only after one real survey number has gone through it and a person has
+// compared the parse with the portal in their own browser.
 import { sha256 } from "./attest.mjs";
 import { walk, echawadi, parseEchawadi, parseRtc, rtcToOcr } from "./bhoomi.mjs";
 
@@ -25,7 +25,12 @@ export const SOURCES = {
   mutationStatus: { name: "e-Chawadi mutation status", url: "https://rdservices.karnataka.gov.in/echawadi/Home/GetActiveCasesofMutationStatus", answers: null },
   epouti: { name: "e-Chawadi e-Pauti data (pending)", url: "https://rdservices.karnataka.gov.in/echawadi/Home/GetEpoutiData", answers: null },
 };
-export const VERIFIED = false; // set true only after a person has run one real request per source and checked the parse
+// Per source: true only after a person has compared one real fetch with the portal in their own browser.
+//   rtc: 19 Dec 2026, Ishaan compared Basavapura Sy. No. 6 (Holalkere) on Bhoomi: Land ID, ongoing mutation, PYKI,
+//        all 5 owner rows (name, extent, category, restriction, stay, alienated) and the period matched; the RTC's
+//        own total extent 197.02.00.00 matched the sum the desk computes.
+//   e-Chawadi: answers checked against the portal's own page responses by Claude, not yet by a person.
+export const VERIFIED = { rtc: true, mutation: false, rccms: false, mutationStatus: false, epouti: false };
 export const MIN_GAP_MS = 10 * 60e3; // one request per case per source per 10 minutes
 
 const last = new Map(); // `${caseId}|${kind}` -> ms of the last request (in-process politeness guard)
@@ -65,7 +70,7 @@ export function parse(kind, text, contentType = "", survey = "", opts = {}) {
 // the village, which is also how a person finds them). Server-side only.
 export async function fetchRecord(caseId, kind, query = {}, { fetchImpl = globalThis.fetch, now = () => Date.now(), timeoutMs = 20000, resolve = null } = {}) {
   const src = SOURCES[kind]; const q = cleanQuery(query);
-  const stamp = (o) => ({ kind, source: src?.name || kind, url: src?.url || null, query: q, fetchedAt: new Date(now()).toISOString(), verifiedEndpoint: VERIFIED, ...o });
+  const stamp = (o) => ({ kind, source: src?.name || kind, url: src?.url || null, query: q, fetchedAt: new Date(now()).toISOString(), verifiedEndpoint: VERIFIED[kind] === true, ...o });
   if (!src) return stamp({ status: "unknown", reason: `no such source: ${kind}` });
   const missing = [...PLACE, "survey"].filter((k) => !q[k]);
   if (missing.length) return stamp({ status: "unknown", reason: `${missing.join(", ")} missing; nothing was requested` });

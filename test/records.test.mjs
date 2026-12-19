@@ -2,7 +2,7 @@
 // source; every copy carries its time and SHA-256. The store is append-only and hash-chained.
 import test from "node:test"; import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
-import { fetchRecord, parse, _resetForTests, MIN_GAP_MS } from "../core/records.mjs";
+import { fetchRecord, parse, _resetForTests, MIN_GAP_MS, VERIFIED } from "../core/records.mjs";
 import { sha256 } from "../core/attest.mjs";
 import { openStore } from "../core/store.mjs";
 
@@ -44,6 +44,9 @@ test("records: e-Chawadi's village value is looked up as LGD_village with one Lo
   const r = await fetchRecord("c6", "mutationStatus", PLACE, { fetchImpl, now: () => T, resolve: async () => ({ district: "13", taluk: "4", hobli: "4", village: "3" }) });
   assert.deepEqual(calls[0], ["LoadVillage", { pDistCode: "13", pTalukCode: "4", pHobliCode: "4" }]);
   assert.equal(calls[1][1].paramObj.Village, "605757_3"); assert.equal(r.status, "fetched"); assert.equal(r.rows, 0); assert.match(r.summary, /No Records Found/);
+});
+test("records: only a source a person has checked in their own browser is marked verified", () => {
+  assert.deepEqual(VERIFIED, { rtc: true, mutation: false, rccms: false, mutationStatus: false, epouti: false });
 });
 test("records: zero rows is reported as zero rows, not as 'no court case'; an unrecognised page is UNKNOWN", () => {
   const p = parse("rccms", "[]", "application/json"); assert.ok(p.ok); assert.match(p.summary, /0 rows.*before reading this as none/);
