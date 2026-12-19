@@ -1,25 +1,44 @@
 # HANDOFF (keep current)
 
-## 19 Dec 2026, branch `build/implementation-plan` (building the winning plan)
-Run: `npm start` → http://localhost:8080/app · `npm test` (66 pass) · `npm run selftest` (22 pass).
+## 19 Dec 2026, branch `build/implementation-plan` (the winning plan, built in its order)
+**Run:** `npm install` · `npm start` → http://localhost:8080/app · `npm test` (88 pass) · `npm run selftest` (22 pass) · `npm run build` → `dist/`.
+The new desk panels sit in a band above the old three columns: triage (left), heir checklist + Nadakacheri + filing/consent/tracking + value/lender (middle), questions + intake/manager + live records + record checks (right).
 
-**Done today (in build order):**
-| Item | Where | State |
+### Done
+| Item | Where | State and honest limit |
 |---|---|---|
-| Triage GREEN / AMBER / RED / NO PATH, each finding with rule id, case code (C1–C18) and law section | `core/triage.mjs`, `core/law.mjs`, `test/triage.test.mjs` | Real. Follows plan §6.4–6.5. Any unanswered question or missing record is UNKNOWN → AMBER, never GREEN. `status()` now needs triage GREEN for CLEARED (stricter only). |
-| Triage questions a person answers (EC, e-Chawadi, will, heirs, daughters asked directly) | `core/facts.mjs`, `fact` events | Real. Agents cannot record facts. |
-| Heir checklist (HSA s.8 / s.15, daughters included) vs the family tree certificate and the family's own count | `core/heirs.mjs` | Real. Default shares only for a Hindu man's intestate case, shown as the s.10 rule, labelled "what the law gives if there is no will, not a ruling", `filed: false`. Never in the filing pack. |
-| Kept modules as desk flags | `core/deskchecks.mjs` | Tenure words → clearable flags; glossary hits, hash-chained ledger of official fetches, 30-year chain (UNKNOWN without EC rows), case SHA-256 → "Record checks" panel. |
-| Live fetch layer: Bhoomi Service2/Service11, e-Chawadi GetActiveRCCMS / GetActiveCasesofMutationStatus / GetEpoutiData | `core/records.mjs`, `/api/records/:kind` (server + Vercel) | Built and tested with injected responses. One request per case per source per 10 min; time + SHA-256 on every copy; any failure reads UNKNOWN; "0 rows" is never read as "no case". **Not verified live:** this build environment's network blocks the portals (proxy 403/503). Request parameters for e-Chawadi are a guess until someone runs one real request per source and sets `VERIFIED = true`. Competitor repos (pauti-mitra, bhoomimonitor) were **not** read: this session's GitHub access is scoped to this repo. |
-| Durable case store | `core/store.mjs`, `/api/cases/:id` | node:sqlite, append-only (UPDATE/DELETE blocked by triggers), hash-chained, server re-checks every event against the desk rules. Desk syncs in the background; file `vamsha.db` (gitignored). Vercel has no durable disk: there the store is off and the desk says so. |
-| Nadakacheri step (café worker applies for the family tree certificate) | `core/filing.mjs`, desk panel | Family's heir list → affidavit draft → application number and status → issued certificate checked against the list (high flag on a difference). Portal login model for cafés: **confirm**. |
-| Filing pack (application draft in the shape of the KLR s.128 report, heirs' declaration, papers list) | `core/filing.mjs` (`filingPdf`) | Draft only, "confirm the current form". NOT FOR FILING unless triage is GREEN. No shares. |
-| Tracker with rejection recovery | `core/tracker.mjs` | Filing refused unless the case is cleared and an ack no. is typed. Rejection reason → fix plan by keyword; unknown reason → a person. Sakala 40 working days from S-SAKALA. |
+| Triage GREEN / AMBER / RED / NO PATH; each finding has a rule id, case code (C1–C18) and law section | `core/triage.mjs`, `core/law.mjs` | Real; follows plan §6.4–6.5. Every unanswered question or missing record is UNKNOWN → AMBER. `status()` needs triage GREEN for CLEARED (stricter only). |
+| Triage questions (EC, e-Chawadi, will, heirs, daughters asked directly) | `core/facts.mjs` | A person records each answer with its source; agents can't. |
+| Heir checklist (HSA s.8 / s.15) vs the family tree certificate | `core/heirs.mjs` | Real. Default shares only for a Hindu man's intestate case, as the s.10 rule, labelled "not a ruling", `filed: false`, never in any filing output. Other personal laws → AMBER, a person lists heirs. |
+| Kept modules wired as desk flags | `core/deskchecks.mjs` | Tenure → clearable flags; glossary, ledger of official fetches, 30-year chain (UNKNOWN without EC rows), case SHA-256 → "Record checks" panel. |
+| Live fetch layer (Service2, Service11, e-Chawadi ×3) | `core/records.mjs`, `/api/records/:kind` | One request per case per source per 10 min, time + SHA-256, any failure → UNKNOWN, "0 rows" never read as "no case". **Unverified live** (network here blocks the portals); `VERIFIED = false` until a person runs one real request per source. Competitor repos were not read (GitHub scope is this repo only). |
+| Durable case store | `core/store.mjs`, `/api/cases/:id` | node:sqlite, append-only (triggers), hash-chained, server re-checks every event. Off on Vercel (no disk); the desk says so. |
+| Nadakacheri step | `core/filing.mjs` | Family's own heir list → affidavit draft → application no./status → issued certificate checked against the list (high flag on a difference). Café login model on the portal: **confirm**. |
+| Filing pack | `core/filing.mjs` | Application draft (shape of the KLR s.128 report), heirs' declaration, papers, office, Sakala days. Draft, "confirm the form". NOT FOR FILING unless GREEN. No shares. |
+| Consent per heir | `core/esign.mjs` | **eSign is a SANDBOX, labelled everywhere; a sandbox signature never counts.** In person counts after a second operator reviews it. Filing refused until every heir who must sign is counted. A decline → RED. |
+| Tracker + rejection recovery | `core/tracker.mjs` | Status changes recorded by a person; reason → fix plan by keyword; unknown reason → a person. |
+| Lyzr Case Manager + 8 sub-agents, code gates between hops | `core/agents.mjs`, `core/manager.mjs` | Gates: no invented heirs, no other colour or promised outcome, no filing steps unless GREEN, no shares, no "already signed", no numbers outside the lender file. Failing hop → labelled local fallback, run continues. **Runs locally here** (Lyzr returned 403 from this session). |
+| Two readers + word agreement | `core/readers.mjs`, `/api/read` | Agreement code real and tested. Sarvam / Bhashini calls are adapters with **unverified** endpoints; without keys Tesseract stands in for reader A and reader B is "absent" (nothing agreed, all to a person). |
+| Kannada voice | desk intake panel | Browser speech recognition (kn-IN) only fills a text box a person reads and records; read-aloud uses the device's Kannada voice if it has one. Never identity. Sarvam/Bhashini speech not wired (needs keys). |
+| Value range + lender PDF with QR | `core/value.mjs`, `core/lender.mjs` | Guidance floor + EC sales + leave-one-out conformal (80%), leans low, sample size shown, no range under 4 sales, 72 h expiry. Every input typed by the operator; **no figures shipped**. QR = case id + SHA-256 (decoded in tests with jsQR). NOT A LENDER FILE until the new RTC. |
 
-**Law sources:** new sections in `core/law.mjs` marked `confirm: true` (HSA s.15/s.30, KLR s.136, Registration Act s.17, RBD Act s.13, BSA s.111, HMGA s.8, personal law) are listed in `docs/sources.md` but were **not re-read** (indiacode.nic.in and prsindia.org are blocked here). The desk shows "(confirm)" next to each. A person must open each link and remove the flag.
+### Simulated or unverified (also labelled on screen)
+Papers and official copies in the demo cases (synthetic) · eSign (sandbox) · live portal parameters (unverified) · Sarvam/Bhashini endpoints (unverified) · law sections marked "(confirm)" in `core/law.mjs` and `docs/sources.md` (HSA s.15/s.30, KLR s.136, Registration Act s.17, RBD Act s.13, BSA s.111, HMGA s.8, personal law): not re-read, because indiacode.nic.in and prsindia.org are blocked here.
 
-**Hosts this environment needs for the live layer:** landrecords.karnataka.gov.in, rdservices.karnataka.gov.in (and indiacode.nic.in, prsindia.org to verify law text).
+### Keys and access needed
+| Need | Unlocks | How |
+|---|---|---|
+| Network: landrecords.karnataka.gov.in, rdservices.karnataka.gov.in | Live RTC / mutation / e-Chawadi fetch | Allow the hosts in the environment; run one request per source, check the parse, set `VERIFIED = true` in `core/records.mjs`. |
+| Network: indiacode.nic.in, prsindia.org | Re-read the "(confirm)" sections | Open each link in `docs/sources.md`, then drop `confirm: true`. |
+| `LYZR_API_KEY` (+ agent ids) | The manager and 8 new sub-agents on Lyzr | `LYZR_API_KEY=… LYZR_ONLY=manager,intake,records,law_router,planner,consent,tracker,lender_writer node scripts/lyzr-provision.mjs`, then merge the printed ids with the four existing ids below into `LYZR_AGENT_IDS`. |
+| `SARVAM_API_KEY` (+ `SARVAM_VISION_URL` if different) | Reader A | Server env. Check the endpoint and answer shape in `core/readers.mjs`. |
+| `BHASHINI_API_KEY`, `BHASHINI_USER_ID` (+ `BHASHINI_URL`, `BHASHINI_HTR_MODEL`) | Reader B (handwriting) | Server env; check the payload. |
+| `ESIGN_ASP_ID`, `ESIGN_URL` + ESP contract | Real Aadhaar eSign | Not built beyond the adapter switch; the ESP integration (CCA eSign API) is the next piece. |
+| `VAMSHA_DB` (optional) | Where the SQLite file lives | Defaults to `./vamsha.db`. |
 
+### Next
+1. Verify the live endpoints (one request each), then add the parse for the RTC page fields into an `official_rtc` paper.
+2. Re-read the "(confirm)" law sections. 3. Provision the Lyzr agents. 4. Real-50 pages for the readers.
 
 ## 19 Dec 2026 update (session ccr-8f365785-uk559s)
 - **The plan to win:** `docs/winning-plan.md` / `.pdf`. It covers the problem with data, what software can and can't solve, the competitor matrix from their code, the 9-step pipeline, flowcharts, the GREEN/AMBER/RED/BLACK decision tree, cases C1–C18, the 9 criteria to 9/10, and the keys needed.
