@@ -264,13 +264,14 @@ export function verdict(c) {
 
   out.sort((a, b) => L[a.level] - L[b.level]);
   const level = out.length ? out[0].level : "ok";
+  const left = out.filter((x) => x.title !== "Test RTC in use").length || out.length; // the practice notice is not work
   const headline = {
     stop: "Stop: this can't go ahead as asked",
     red: "Needs an officer or the court first",
-    amber: `${out.length} ${out.length === 1 ? "thing" : "things"} left to do`,
+    amber: `${left} ${left === 1 ? "thing" : "things"} left to do`,
     ok: PROBLEMS[route]?.ok || "Ready",
   }[level];
-  const kn = { stop: "ನಿಲ್ಲಿಸಿ: ಹೀಗೆ ಮುಂದುವರಿಯಲು ಆಗದು", red: "ಮೊದಲು ನ್ಯಾಯಾಲಯ / ಅಧಿಕಾರಿ ಬೇಕು", amber: `ಇನ್ನೂ ${out.length} ಕೆಲಸ ಬಾಕಿ ಇದೆ`, ok: "ಎಲ್ಲ ಸರಿ, ಮುಂದಿನ ಹಂತಕ್ಕೆ ಸಿದ್ಧ" }[level];
+  const kn = { stop: "ನಿಲ್ಲಿಸಿ: ಹೀಗೆ ಮುಂದುವರಿಯಲು ಆಗದು", red: "ಮೊದಲು ನ್ಯಾಯಾಲಯ ಅಥವಾ ಅಧಿಕಾರಿ ಬೇಕು", amber: `ಇನ್ನೂ ${left} ಕೆಲಸ ಬಾಕಿ ಇದೆ`, ok: "ಎಲ್ಲ ಸರಿ, ಮುಂದಿನ ಹಂತಕ್ಕೆ ಸಿದ್ಧ" }[level];
   return { level, headline, kn, items: out };
 }
 
@@ -323,7 +324,9 @@ export function journey(c, v = verdict(c)) {
 // The one thing to do next. Worst first: a block, then what this desk can finish, the family's part, the office, the
 // signature (always a person's), then the road after filing.
 export function nextAction(c, v = verdict(c), now = Date.now()) {
-  const at = (...ks) => v.items.filter((x) => ks.includes(x.at));
+  // On a practice record the real work comes first; "this is a practice record" is the next step only when nothing else is.
+  const rest = v.items.filter((x) => x.title !== "Test RTC in use"), list = rest.length ? rest : v.items;
+  const at = (...ks) => list.filter((x) => ks.includes(x.at));
   const one = (kind, x, n = 1) => ({ kind, n, en: x.title, kn: x.kn || x.title, todo: x.todo, todoKn: x.todoKn || x.todo, go: x.where, q: x.q });
   if (!c.problem || !c.consent) return one("desk", v.items.find((x) => x.where === "start"));
   const so = c.signoff, fresh = so && now <= so.expires;
@@ -331,7 +334,7 @@ export function nextAction(c, v = verdict(c), now = Date.now()) {
     : { ...one("blocked", v.items[0]), sign: true };
   const desk = at("desk"); if (desk.length) return one("desk", desk[0], desk.length);
   const fam = at("family"); if (fam.length) return one("family", fam[0], fam.length);
-  if (v.items.length) return { ...one("office", v.items[0], v.items.length), place: PLACES[v.items[0].at] };
+  if (list.length) return { ...one("office", list[0], list.length), place: PLACES[list[0].at] };
   const filed = Object.keys(c.track || {}).some((k) => (JOURNEYS[c.problem] || []).some(([j, x]) => j === k && x.tick) && c.track[k]);
   if (!fresh && !filed) return so ? { kind: "stale", en: "72 hours have passed: fetch the RTC again", kn: "72 ಗಂಟೆ ಕಳೆದಿದೆ: ಪಹಣಿ ಮತ್ತೆ ತನ್ನಿ", go: "land", q: "find" } : { kind: "sign", en: "Read it once more and sign", kn: "ಮತ್ತೊಮ್ಮೆ ಓದಿ ಸಹಿ ಮಾಡಿ" };
   const s = journey(c, v).find((x) => x.state === "now");

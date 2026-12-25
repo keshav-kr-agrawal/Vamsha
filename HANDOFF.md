@@ -4,8 +4,12 @@
 ## 25 Dec 2026, café desk rebuilt for the café worker (branch `claude/peaceful-pascal-npjuz9`)
 The desk at /cafe now fits its reader (a café worker in a taluk, Kannada first, cheap phone or shared laptop, a grieving family
 across the table), and the workflow is visible from the first question to the new RTC. /app is unchanged.
-- **Look:** Kannada leads, English is the small second line, and one tap makes English lead. One stylesheet, `web/css/cafe.css`
-  (replaces `wizard.css` and `ka.css`). The mascots, speech bubbles and four intro screens are gone; first run asks language, name and place.
+- **Look (second pass, same day):** the land record (pahani) lies on a turmeric table and fills in as the family talks; the line being
+  asked about is lit; heirs hang from the owner's name and turn from grey to black once they agree and their Aadhaar is seen; a signature
+  lands as a violet stamp. It always says "our note, not a government copy". Red is only for "stop". On a phone the record opens from the top.
+  Kannada leads, English is the small second line, one tap swaps them. One stylesheet, `web/css/cafe.css`. No mascots or speech bubbles.
+- **Home:** eight pictures of why a family comes; tapping one starts the case. Practice mode starts with a made-up worker (Meena);
+  real mode asks for the worker's name and place first.
 - **Order of work:** Listen (problem, land), The family (who died, will, family), Papers and agreement, What to do. One question is
   open at a time; answered ones fold and can be changed; any can be left for later. No step opens before the family says yes to the notice.
 - **Result page:** the answer, ONE next action, what is left grouped by where it gets done, the signature, print, then the road from
@@ -17,12 +21,14 @@ across the table), and the workflow is visible from the first question to the ne
   nothing did that; "Delete this case" is in the steps list instead (it removes the case from this browser).
 - **For the stage:** F and Shift+F work only in practice mode: open `/cafe?demo=1` (the website's "Open the desk" links do) or tick
   it on the home page; `?demo=0` turns it off. A case filled this way prints "SAMPLE FAMILY".
-- **Website:** "Open the desk" opens /cafe; "Reviewer's view" opens /app.
+- **Practice notice:** "this is a practice record" stays on the list but is no longer counted as work or shown as the next step while real work is left.
+- **Website:** a new front page (`web/index.html`, `web/css/home.css`) in the desk's own look, Kannada first. The scroll story moved,
+  with a readable header, to `/story.html` and is linked at the bottom. To put it back as the front page, swap the two files.
 - **NOT CHECKED: the Kannada.** It is a draft and needs a Kannada speaker before a real family sees it. Findings: `core/wizard-kn.mjs`
   (set `KN_CHECKED = true` after). Questions and buttons: `web/js/wizard.js`. Roads and route questions: `core/wizard.mjs`.
 - **Still open:** Form-1 and the family statement print mostly in English. An unregistered will, a government restriction or a
   pending mutation keeps Form-1 a draft with no way to clear it on this desk. The helpers' own notes come back in English.
-- **Tested:** `npm test` (120), `npm run selftest` (22), build, and a browser walk: the inheritance case at phone and laptop size, the other seven problems at phone size.
+- **Tested:** `npm test` (121), `npm run selftest` (22), build, and a browser walk: the inheritance case at phone and laptop size, the other seven problems at phone size.
   **Not tested here:** live Bhoomi and e-Chawadi, live Sarvam and Lyzr from this desk, a real phone, a real printer, read-aloud.
 
 

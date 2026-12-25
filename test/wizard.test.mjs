@@ -64,3 +64,11 @@ test("why shares are not listed is also said in Kannada", () => {
   for (const x of [{ law: "other" }, {}, { law: "hindu" }, { law: "hindu", sex: "male", landType: "ancestral" }, { law: "hindu", sex: "male" }, { law: "hindu", sex: "female" }]) assert.match(knShares(shares(x).refer), /[\u0C80-\u0CFF]/);
   for (const sex of ["male", "female"]) assert.match(knShares(shares({ law: "hindu", sex, members: [heir()] }).basis), /[\u0C80-\u0CFF]/);
 });
+
+test("the practice notice stays on the list but is not counted, or shown first, while real work is left", () => {
+  const practice = { ...land, source: "test" };
+  const only = verdict(died({ land: practice })); assert.equal(only.level, "amber"); assert.equal(only.headline, "1 thing left to do");
+  const c = died({ land: practice, papers: { tree: "no" } }), v = verdict(c);
+  assert.ok(v.items.some((x) => x.title === "Test RTC in use")); assert.equal(v.headline, `${v.items.length - 1} ${v.items.length === 2 ? "thing" : "things"} left to do`);
+  assert.equal(nextAction(c).kind, "office"); assert.notEqual(nextAction(died({ land: practice })).kind, "sign");
+});

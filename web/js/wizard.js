@@ -40,7 +40,7 @@ const GOV = {
 
 // ---------- hand-drawn icons (one stroke family) ----------
 const I = {
-  plus: '<path d="M12 5v14M5 12h14"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', go: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
   died: '<path d="M12 3c2 3 3 4.6 3 6.6a3 3 0 0 1-6 0C9 7.6 10 6 12 3z"/><path d="M6 21h12M9 21c0-3 1.2-5 3-5s3 2 3 5"/>',
   sold: '<path d="M4 9h13l-3-3M20 15H7l3 3"/>',
   gift: '<rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7h18v3H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0"/>',
@@ -60,6 +60,25 @@ const I = {
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', stop: '<circle cx="12" cy="12" r="9"/><path d="M7 7l10 10"/>',
 };
 const ic = (k, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+
+// ---------- pictures an elder can point at: the eight reasons people come (flat shapes, one light, 96 x 72) ----------
+const PG = { page: (x = 26, y = 8) => `<path d="M${x} ${y}h34l10 10v46H${x}z" fill="#fff" stroke="#1f1a10" stroke-width="2"/><path d="M${x + 34} ${y}v10h10" fill="#e9e2cc" stroke="#1f1a10" stroke-width="2" stroke-linejoin="round"/>`,
+  lines: (x, y, n, w = 28) => `<path d="${Array.from({ length: n }, (_, i) => `M${x} ${y + i * 8}h${i === n - 1 ? w * .6 : w}`).join("")}" stroke="#b9ae90" stroke-width="2.4" stroke-linecap="round" fill="none"/>`,
+  plot: `<path d="M8 50L34 24h54L70 62H22z" fill="#5b9a4a"/><path d="M8 50l14 12h48v6H22L8 56z" fill="#7a4b2a"/><path d="M19 46h58M27 38h54M34 31h52M15 54h58" stroke="#3f7a34" stroke-width="2" fill="none"/>`,
+  man: (x, y, c) => `<path d="M${x - 13} ${y + 29}c0-11 5-17 13-17s13 6 13 17z" fill="${c}"/><circle cx="${x}" cy="${y + 4}" r="7.5" fill="#8a5a3a"/><path d="M${x - 9} ${y + 1}c0-8 5-10 9-10s9 2 9 10c-5-3-13-3-18 0z" fill="#fff" stroke="#1f1a10" stroke-width="1.6"/>` };
+const PIC = {
+  died: `<rect x="24" y="3" width="48" height="58" fill="#7a4b2a"/><rect x="29" y="8" width="38" height="48" fill="#dfe9e4"/>${PG.man(48, 26, "#fff")}<path d="M35 55c0-11 5-17 13-17s13 6 13 17" fill="none" stroke="#1f1a10" stroke-width="1.6"/>
+    <path d="M24 6c2 30 12 44 24 44S70 36 72 6" fill="none" stroke="#e8761e" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.1 7.2"/><path d="M24 6c2 30 12 44 24 44S70 36 72 6" fill="none" stroke="#ffd23d" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 7.2"/>
+    <path d="M78 62h14c0 5-3 7-7 7s-7-2-7-7z" fill="#9c5a2e"/><path d="M85 49c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z" fill="#ffb21c"/>`,
+  sold: `${PG.page(16, 5)}${PG.lines(23, 24, 3)}<circle cx="29" cy="52" r="7" fill="none" stroke="#5b3fa0" stroke-width="2.2"/><circle cx="69" cy="48" r="17" fill="#f7c51e" stroke="#1f1a10" stroke-width="2"/><path d="M62 40h14M62 46h14M62 40h5c8 0 8 11 0 11h-4l10 8" stroke="#1f1a10" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`,
+  gift: `${PG.plot}<path d="M43 24h11L48 68H36zM17 43l62-1-3 7-65 1z" fill="#f7c51e"/><path d="M50 24c-14-1-18-8-15-13s13 1 15 13zM50 24c14-1 18-8 15-13s-13 1-15 13z" fill="#f7c51e" stroke="#1f1a10" stroke-width="2" stroke-linejoin="round"/>`,
+  partition: `${PG.plot}<path d="M61 24h27L70 62H46z" fill="#a8c65a"/><path d="M61 24L46 62v6" stroke="#fff" stroke-width="4" fill="none"/><path d="M57 14h8v14h-8zM42 52h9v16h-9z" fill="#e9e2cc" stroke="#1f1a10" stroke-width="2" stroke-linejoin="round"/>`,
+  correction: `${PG.page(18, 5)}${PG.lines(25, 24, 4)}<path d="M24 41l31-2" stroke="#c0281f" stroke-width="3" stroke-linecap="round"/><path d="M52 52L78 20l9 7-26 32-11 4z" fill="#f7c51e" stroke="#1f1a10" stroke-width="2" stroke-linejoin="round"/><path d="M50 63l2-11 9 7z" fill="#1f1a10"/>`,
+  stuck: `<path d="M10 22h50v44H10z" fill="#c99a63"/><path d="M14 16h50v44H14z" fill="#fff" stroke="#1f1a10" stroke-width="2"/>${PG.lines(21, 26, 3, 30)}<path d="M10 50h56M38 14v52" stroke="#c0281f" stroke-width="2.6"/><circle cx="70" cy="48" r="17" fill="#fff" stroke="#1f1a10" stroke-width="2.4"/><path d="M70 37v11l8 5" stroke="#1f1a10" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  check: `${PG.page(18, 5)}${PG.lines(25, 24, 4)}<path d="M72 56l14 13" stroke="#1f1a10" stroke-width="7" stroke-linecap="round"/><circle cx="60" cy="43" r="17" fill="#d9ecf2" fill-opacity=".9" stroke="#1f1a10" stroke-width="3"/><path d="M52 43l6 6 11-12" stroke="#2f7a3c" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  dispute: `<path d="M4 70l10-16h68l10 16z" fill="#5b9a4a"/><path d="M12 63h72" stroke="#3f7a34" stroke-width="2"/>${PG.man(22, 22, "#2b6f86")}${PG.man(74, 22, "#c9702a")}<path d="M42 66V44c0-8 12-8 12 0v22z" fill="#e9e2cc" stroke="#1f1a10" stroke-width="2"/><path d="M48 14v14M48 34v.5" stroke="#c0281f" stroke-width="5" stroke-linecap="round"/>`,
+};
+const picture = (k) => `<svg class="pic" viewBox="${k === "died" ? "18 -2 78 74" : "0 0 96 72"}" aria-hidden="true">${PIC[k] || PIC.check}</svg>`;
 
 // ---------- two languages ----------
 // The café worker reads Kannada first; English follows in small letters. One button swaps which leads.
@@ -93,7 +112,7 @@ const WHO = { bhoo: ["Land checker", "ಜಮೀನು ಪರಿಶೀಲಕ"], s
 const actsPanel = (c) => (c.activity || []).length ? `<details class="acts" id="acts" ${actsOpen ? "open" : ""}><summary>${S("What the helpers did", "ಸಹಾಯಕರು ಮಾಡಿದ ಕೆಲಸ")} (${c.activity.length})</summary>
   ${c.activity.slice(0, 12).map((a) => `<div class="act"><b>${WHO[a.who] ? pair(WHO[a.who], S) : esc(a.who)}</b><span>${esc(a.what)}${a.found ? `<small>${esc(a.found)}</small>` : ""}</span><em class="${/live|Lyzr/.test(a.how) ? "on" : ""}">${esc(a.how)}</em></div>`).join("")}</details>` : `<div id="acts"></div>`;
 let actsOpen = false;
-document.addEventListener("toggle", (e) => { if (e.target.id === "acts") actsOpen = e.target.open; if (e.target.classList?.contains("rail")) railOpen = e.target.open && !wide.matches; }, true);
+document.addEventListener("toggle", (e) => { if (e.target.id === "acts") actsOpen = e.target.open; if (e.target.classList?.contains("rail")) railOpen = e.target.open && !wide.matches; if (e.target.classList?.contains("slip")) slipOpen = e.target.open && !wide.matches; }, true);
 const JOBTXT = { intake: "Turned the family's words into a list", planner: "Planned the next steps", explainer: "Wrote a note for the family", consent: "Wrote a note for each heir", reader: "Found the fields on the paper", skeptic: "Listed what to check before trusting the paper" };
 async function agent(job, input, who, says) {
   agentSay(who, says, { working: true });
@@ -180,7 +199,8 @@ const pick = (path, opts, cls = "") => { const v = getPath(C(), path); return `<
 const field = (path, en, kn, { type = "text", ph = "" } = {}) => `<label class="f"><span class="fl">${T(en, kn)}</span><input type="${type}" ${type === "tel" ? 'inputmode="numeric"' : ""} data-f="${path}" value="${esc(getPath(C(), path) ?? "")}" placeholder="${esc(ph)}"></label>`;
 const govCard = (key, en, kn, path, ph = "") => { const g = GOV[key]; return `<div class="gov"><div class="gov__t"><b>${T(g.name, g.kn)}</b><p>${S(en, kn)}</p>${path ? `<input type="text" data-f="${path}" value="${esc(getPath(C(), path) ?? "")}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">` : ""}</div><a class="btn btn--sm" href="${g.url}" target="_blank" rel="noopener">${ic("out", 18)} ${S("Open site", "ತೆರೆಯಿರಿ")}</a></div>`; };
 const note = (kind, title, body = "") => `<div class="note note--${kind}"><b>${pair(title)}</b>${body ? `<div>${pair(body, S)}</div>` : ""}</div>`;
-const relEn = (m) => REL[m.rel]?.en.split(" (")[0] || "", relKn = (m) => REL[m.rel]?.kn || "";
+const wife = (m) => m.rel === "spouse" ? { male: ["Wife", "ಹೆಂಡತಿ"], female: ["Husband", "ಗಂಡ"] }[C()?.deceased?.sex] : null;
+const relEn = (m) => wife(m)?.[0] || REL[m.rel]?.en.split(" (")[0] || "", relKn = (m) => wife(m)?.[1] || REL[m.rel]?.kn || "";
 const relName = (m) => m.name || relEn(m) || "—";
 const shareT = (x) => x.with === 1 ? S(`1 of ${x.of} equal shares`, `${x.of} ಸಮಪಾಲಿನಲ್ಲಿ 1`) : S(`1 of ${x.of}, shared by ${x.with}`, `${x.of} ರಲ್ಲಿ 1, ${x.with} ಜನರಿಗೆ ಸೇರಿ`);
 
@@ -197,14 +217,14 @@ function enter(k, q = null) { const c = C(); step = k; edit = q; if (!c) return;
   for (const x of QS[k]?.(c) || []) { const id = `${k}.${x.id}`; if (x.ok && x.done) (c.okd ??= {})[id] = true; if (c.left?.[id]) delete c.left[id]; } }
 function questions(c, k) {
   const list = QS[k](c); const open = openQ(c, k, list); const v = verdict(c);
-  return { open, html: `<ol class="qs">${list.map((x, n) => {
-    if (x === open) return `<li class="q q--open" id="openq"><div class="q__top"><h2 tabindex="-1">${T(x.en, x.kn)}</h2>${say(x.say || x.kn)}</div>
-      ${x.help ? `<p class="help">${pair(x.help, S)}</p>` : ""}${x.body}
-      <div class="q__foot">${x.ok ? `<button class="btn btn--go" data-okq="${x.id}">${S("Continue", "ಮುಂದುವರಿಸಿ")}</button>` : ""}${x.must || isDone(c, k, x) ? "" : `<button class="link" data-leave="${x.id}">${S("Leave for later", "ನಂತರ ಕೇಳುತ್ತೇನೆ")}</button>`}</div></li>`;
-    const d = isDone(c, k, x), l = isLeft(c, k, x);
+  const folded = list.filter((x) => x !== open && (isDone(c, k, x) || isLeft(c, k, x))).map((x) => { const d = isDone(c, k, x);
     const due = d && v.items.some((i) => i.where === k && i.q === x.id); // answered, but the answer leaves work to do
-    return d || l ? `<li class="q ${d && !due ? "q--done" : "q--left"}"><button data-edit="${x.id}"><span class="q__m">${ic(d && !due ? "ok" : "warn", 16)}</span><span class="q__s"><small>${S(x.short?.[0] || x.en, x.short?.[1] || x.kn)}</small><b>${d ? pair(x.sum, S) : S("Left for later", "ನಂತರಕ್ಕೆ")}</b></span><span class="q__c">${S("Change", "ಬದಲಿಸಿ")}</span></button></li>`
-      : `<li class="q q--later"><span class="q__m">${n + 1}</span><span>${S(x.short?.[0] || x.en, x.short?.[1] || x.kn)}</span></li>`; }).join("")}</ol>` };
+    return `<li class="q ${d && !due ? "q--done" : "q--left"}"><button data-edit="${x.id}"><span class="q__m">${ic(d && !due ? "ok" : "warn", 16)}</span><span class="q__s"><small>${S(x.short?.[0] || x.en, x.short?.[1] || x.kn)}</small><b>${d ? pair(x.sum, S) : S("Left for later", "ನಂತರಕ್ಕೆ")}</b></span><span class="q__c">${S("Change", "ಬದಲಿಸಿ")}</span></button></li>`; }).join("");
+  const ask = (x) => `<section class="ask1" id="openq">${list.length > 1 ? `<p class="ask1__n">${S(`Question ${list.indexOf(x) + 1} of ${list.length}`, `ಪ್ರಶ್ನೆ ${list.indexOf(x) + 1} / ${list.length}`)}</p>` : ""}
+      <div class="q__top"><h1 class="q__h" tabindex="-1">${T(x.en, x.kn)}</h1>${say(x.say || x.kn)}</div>
+      ${x.help ? `<p class="help">${pair(x.help, S)}</p>` : ""}${x.body}
+      <div class="q__foot">${x.ok ? `<button class="btn btn--go" data-okq="${x.id}">${S("Continue", "ಮುಂದುವರಿಸಿ")}</button>` : ""}${x.must || isDone(c, k, x) ? "" : `<button class="link" data-leave="${x.id}">${S("Leave for later", "ನಂತರ ಕೇಳುತ್ತೇನೆ")}</button>`}</div></section>`;
+  return { open, html: `${open ? ask(open) : ""}${folded ? `<ol class="qs">${folded}</ol>` : ""}` };
 }
 const sumOf = (opts, v) => { const o = opts.find((x) => String(x[0]) === String(v)); return o ? [o[1], o[2]] : ""; };
 // A tap-to-answer question: closes by itself.
@@ -220,7 +240,7 @@ const QS = {
     const P = PROBLEMS[c.problem]; const A = c.applicant;
     return [
       { id: "problem", must: true, en: "Why have they come?", kn: "ಯಾಕೆ ಬಂದಿದ್ದಾರೆ?", say: "ನೀವು ಯಾಕೆ ಬಂದಿದ್ದೀರಿ?", done: !!P, sum: P && [P.en, P.kn],
-        body: `<div class="tiles">${Object.entries(PROBLEMS).map(([k, x]) => `<button class="tile ${c.problem === k ? "on" : ""}" data-problem="${k}"><span class="tile__ic">${ic(x.icon, 26)}</span>${T(x.en, x.kn)}</button>`).join("")}</div>` },
+        body: `${reasons(c.problem)}` },
       { id: "consent", must: true, en: "Read this to them. Do they agree?", kn: "ಇದನ್ನು ಓದಿ ಹೇಳಿ. ಒಪ್ಪುತ್ತಾರೆಯೇ?", say: NOTICE[1], short: ["Consent", "ಒಪ್ಪಿಗೆ"], done: !!c.consent, sum: ["The family agreed", "ಕುಟುಂಬ ಒಪ್ಪಿದೆ"],
         body: `<blockquote class="read">${T(...NOTICE)}</blockquote>${c.problem === "died" ? `<details class="more"><summary>${S("The full notice", "ಪೂರ್ಣ ಸೂಚನೆ")}</summary>${(lang === "kn" ? FULL_NOTICE.kn : FULL_NOTICE.en).map((x) => `<p class="help">${esc(x)}</p>`).join("")}</details>` : ""}<div class="pick"><button type="button" class="yes ${c.consent ? "on" : ""}" data-consent="1">${T("Yes, they agree", "ಹೌದು, ಒಪ್ಪುತ್ತಾರೆ")}</button><button type="button" data-consent="0">${T("No", "ಇಲ್ಲ")}</button></div>
           ${c.consent === false && c.refused ? note("bad", ["Then stop here", "ಹಾಗಾದರೆ ಇಲ್ಲಿಗೆ ನಿಲ್ಲಿಸಿ"], ["Take no papers and no names. They can go straight to the Nadakacheri.", "ದಾಖಲೆ, ಹೆಸರು ಏನನ್ನೂ ಪಡೆಯಬೇಡಿ. ಅವರು ನೇರವಾಗಿ ನಾಡಕಚೇರಿಗೆ ಹೋಗಬಹುದು."]) : ""}` },
@@ -315,9 +335,9 @@ function familyRows(c) { const ms = c.family.members; if (!ms.length) return "";
   const dead = ms.filter((m) => (m.rel === "son" || m.rel === "daughter") && m.alive === false);
   const row = (m) => `<div class="person ${m.alive === false ? "dead" : ""} ${m.parentId ? "sub" : ""}">
       <input type="text" data-m="${m.id}" data-k="name" value="${esc(m.name)}" placeholder="${S("Name", "ಹೆಸರು")}" aria-label="${S("Name", "ಹೆಸರು")}">
-      <select data-m="${m.id}" data-k="rel" aria-label="${S("Relation", "ಸಂಬಂಧ")}">${Object.entries(REL).map(([k, r]) => `<option value="${k}" ${m.rel === k ? "selected" : ""}>${S(r.en.split(" (")[0], r.kn)}</option>`).join("")}</select>
+      <select class="quiet" data-m="${m.id}" data-k="rel" aria-label="${S("Relation", "ಸಂಬಂಧ")}">${Object.entries(REL).map(([k, r]) => `<option value="${k}" ${m.rel === k ? "selected" : ""}>${k === "spouse" ? S(relEn({ rel: k }), relKn({ rel: k })) : S(r.en.split(" (")[0], r.kn)}</option>`).join("")}</select>
       <input type="number" data-m="${m.id}" data-k="age" value="${esc(m.age)}" placeholder="${S("Age", "ವಯಸ್ಸು")}" aria-label="${S("Age", "ವಯಸ್ಸು")}" min="0" max="120">
-      <select data-m="${m.id}" data-k="alive" aria-label="${S("Alive or died", "ಬದುಕಿದ್ದಾರೆಯೇ")}"><option value="1" ${m.alive !== false ? "selected" : ""}>${S("Alive", "ಬದುಕಿದ್ದಾರೆ")}</option><option value="0" ${m.alive === false ? "selected" : ""}>${S("Died", "ತೀರಿಕೊಂಡರು")}</option></select>
+      <select class="quiet" data-m="${m.id}" data-k="alive" aria-label="${S("Alive or died", "ಬದುಕಿದ್ದಾರೆಯೇ")}"><option value="1" ${m.alive !== false ? "selected" : ""}>${S("Alive", "ಬದುಕಿದ್ದಾರೆ")}</option><option value="0" ${m.alive === false ? "selected" : ""}>${S("Died", "ತೀರಿಕೊಂಡರು")}</option></select>
       <button class="x" data-act="delM" data-id="${m.id}" aria-label="${S("Remove", "ತೆಗೆಯಿರಿ")}">×</button>
       ${(m.rel === "grandchild" || m.rel === "childSpouse") ? `<select class="person__p" data-m="${m.id}" data-k="parentId" aria-label="${S("Whose family", "ಯಾರ ಕುಟುಂಬ")}"><option value="">${S("Whose family? (a son or daughter who died)", "ಯಾರ ಕುಟುಂಬ? (ತೀರಿಕೊಂಡ ಮಗ / ಮಗಳು)")}</option>${dead.map((p) => `<option value="${p.id}" ${m.parentId === p.id ? "selected" : ""}>${esc(relName(p))}</option>`).join("")}</select>` : ""}</div>`;
   const out = [];
@@ -326,7 +346,7 @@ function familyRows(c) { const ms = c.family.members; if (!ms.length) return "";
 
 // ---------- screens ----------
 const practising = (c) => demo || c?.sample;
-const when = (x) => new Date(x).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (x) => new Date(x).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function chrome() {
   document.documentElement.lang = lang; document.documentElement.dataset.lang = lang;
   $("#who").innerHTML = worker ? esc(worker.name) : S("Your name", "ನಿಮ್ಮ ಹೆಸರು");
@@ -336,6 +356,7 @@ function chrome() {
 }
 function render() {
   chrome();
+  if (!worker && demo) { worker = { name: "Meena", cafe: "JanAI Café, Holalkere", district: "Chitradurga", taluk: "Holalkere", hobli: "Talya", village: "Basavapura" }; localStorage.setItem(LS.worker, JSON.stringify(worker)); } // practice: a made-up worker, changed by tapping the name
   if (!worker) return profileModal(true);
   if (!cur) return home();
   caseView();
@@ -343,27 +364,27 @@ function render() {
 // Go to a step (and a question on it). The first step holds until the family has agreed.
 function go(k, q = null) { const c = C(); if (k !== "start" && locked(c)) { k = "start"; q = null; toast("First the problem and the family's consent.", "ಮೊದಲು ಸಮಸ್ಯೆ ಮತ್ತು ಕುಟುಂಬದ ಒಪ್ಪಿಗೆ."); }
   enter(k, q); render(); scrollTo({ top: 0 }); focusQ(); }
-function focusQ() { const h = $("#openq h2"); if (h) { h.focus({ preventScroll: true }); const r = $("#openq").getBoundingClientRect(); if (r.top < 70 || r.top > innerHeight * .55) scrollTo({ top: scrollY + r.top - 90, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }
+function focusQ() { const h = $("#openq h1"); if (h) { h.focus({ preventScroll: true }); const r = $("#openq").getBoundingClientRect(); if (r.top < 0 || r.top > innerHeight * .55) scrollTo({ top: scrollY + r.top - 24, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }
 // After an answer: keep the typed answers, fold what is now answered, open the next question.
 function answered() { const c = C(); const x = QS[step]?.(c).find((q) => q.id === edit); if (x && isDone(c, step, x) && !x.ok) edit = null; touch(); render(); focusQ(); }
 
 const road = (c, v) => `<ol class="road">${journey(c, v).map((s, i) => `<li class="road__s road--${s.state}"><span class="road__m">${s.state === "done" ? ic("ok", 16) : i + 1}</span><div>${T(s.en, s.kn)}<small>${S(s.hint, s.hintKn)}</small></div></li>`).join("")}</ol>`;
 
+const reasons = (on) => `<div class="why">${Object.entries(PROBLEMS).map(([k, x]) => `<button class="why__b why--${k} ${on === k ? "on" : ""}" data-problem="${k}">${picture(k)}${T(x.en, x.kn)}</button>`).join("")}</div>`;
 function home() {
   const mine = cases.filter((c) => c.area === areaKey());
   $("#view").innerHTML = `<div class="home">
-  <section class="hi"><h1>${S("Who has come today?", "ಇಂದು ಯಾರು ಬಂದಿದ್ದಾರೆ?")}</h1>
-    <button class="btn btn--go btn--big" data-act="new">${ic("plus", 26)}${T("New family", "ಹೊಸ ಕುಟುಂಬ")}</button></section>
-  <section><h2>${T(`Cases in ${esc(worker.taluk)}`, `${esc(worker.taluk)} ಪ್ರಕರಣಗಳು`)}</h2>
+  <section class="hi"><h1>${T("Why have they come today?", "ಇಂದು ಯಾಕೆ ಬಂದಿದ್ದಾರೆ?")}</h1>${reasons()}</section>
+  <div class="pane">  <section class="reg"><h2>${T(`Cases in ${esc(worker.taluk)}`, `${esc(worker.taluk)} ಪ್ರಕರಣಗಳು`)}</h2>
     ${mine.length ? `<div class="cases">${mine.map((c) => { const v = verdict(c); const P = PROBLEMS[c.problem]; const n = nextAction(c, v);
-      return `<button class="crow" data-open="${c.id}"><span class="crow__ic lv-${v.level}">${ic(P?.icon || "details", 24)}</span>
+      return `<button class="crow" data-open="${c.id}"><span class="crow__ic lv-${v.level}">${picture(P?.icon)}</span>
         <span class="crow__t"><b>${esc(c.applicant.name || c.deceased.name || S("No name yet", "ಹೆಸರಿಲ್ಲ"))}</b><small>${S(esc(P?.en || "Problem not picked"), P?.kn || "ಸಮಸ್ಯೆ ಆರಿಸಿಲ್ಲ")}${c.land.village ? ` · ${esc(c.land.village)}${c.land.survey ? ` ${esc(c.land.survey)}` : ""}` : ""}${c.sample ? ` · ${S("practice", "ಅಭ್ಯಾಸ")}` : ""}</small></span>
-        <span class="crow__n"><small>${S("Next", "ಮುಂದಿನದು")}</small>${S(esc(n.en), esc(n.kn))}</span></button>`; }).join("")}</div>`
-    : `<p class="empty">${S("No cases yet. Press “New family” when someone walks in.", "ಇನ್ನೂ ಪ್ರಕರಣಗಳಿಲ್ಲ. ಯಾರಾದರೂ ಬಂದಾಗ “ಹೊಸ ಕುಟುಂಬ” ಒತ್ತಿ.")}</p>`}</section>
+        <span class="crow__n"><small>${S("Next", "ಮುಂದಿನದು")}</small>${S(esc(n.en), esc(n.kn))}</span><span class="todo__go">${ic("go", 20)}</span></button>`; }).join("")}</div>`
+    : `<p class="empty">${S("No cases yet. Tap the reason above when a family sits down.", "ಇನ್ನೂ ಪ್ರಕರಣಗಳಿಲ್ಲ. ಕುಟುಂಬ ಬಂದು ಕುಳಿತಾಗ ಮೇಲಿನ ಕಾರಣ ಒತ್ತಿ.")}</p>`}</section>
   <section class="fold"><details ${mine.length ? "" : "open"}><summary>${T("Practise with a made-up family", "ಕಾಲ್ಪನಿಕ ಕುಟುಂಬದೊಂದಿಗೆ ಅಭ್ಯಾಸ")}</summary>
       <div class="samples">${Object.entries(SAMPLES).map(([k, x]) => `<button class="btn" data-sample="${k}">${T(x.en, x.kn)}</button>`).join("")}</div>
       <label class="ask"><input type="checkbox" id="demoOn" ${demo ? "checked" : ""}>${T("Practice mode: show “fill with sample answers” on every case", "ಅಭ್ಯಾಸ ಕ್ರಮ: ಪ್ರತಿ ಪ್ರಕರಣದಲ್ಲಿ “ಮಾದರಿ ಉತ್ತರ” ತೋರಿಸಿ")}</label></details>
-    <details><summary>${T("Government websites", "ಸರ್ಕಾರಿ ಜಾಲತಾಣಗಳು")}</summary><div class="portals">${Object.values(GOV).map((g) => `<a class="portal" href="${g.url}" target="_blank" rel="noopener">${T(g.name, g.kn)}<small>${S(g.does, g.doesKn)}${g.live ? ` · ${S("Vamsha reads this for you", "ವಂಶ ಇದನ್ನು ಓದುತ್ತದೆ")}` : ""}</small></a>`).join("")}</div></details></section></div>`;
+    <details><summary>${T("Government websites", "ಸರ್ಕಾರಿ ಜಾಲತಾಣಗಳು")}</summary><div class="portals">${Object.values(GOV).map((g) => `<a class="portal" href="${g.url}" target="_blank" rel="noopener">${T(g.name, g.kn)}<small>${S(g.does, g.doesKn)}${g.live ? ` · ${S("Vamsha reads this for you", "ವಂಶ ಇದನ್ನು ಓದುತ್ತದೆ")}` : ""}</small></a>`).join("")}</div></details></section></div></div>`;
 }
 
 const HEAD = {
@@ -371,14 +392,51 @@ const HEAD = {
   papers: ["Everyone's agreement", "ಎಲ್ಲರ ಒಪ್ಪಿಗೆ"], photos: ["Photograph the papers", "ದಾಖಲೆಗಳ ಫೋಟೋ ತೆಗೆಯಿರಿ"],
   details: { sold: ["About the sale", "ಖರೀದಿಯ ಬಗ್ಗೆ"], gift: ["About the gift", "ದಾನದ ಬಗ್ಗೆ"], partition: ["About the division", "ವಿಭಾಗದ ಬಗ್ಗೆ"], correction: ["What is wrong", "ಏನು ತಪ್ಪಾಗಿದೆ"], stuck: ["About the application", "ಅರ್ಜಿಯ ಬಗ್ಗೆ"], check: ["Before a sale or loan", "ಮಾರಾಟ / ಸಾಲಕ್ಕೆ ಮೊದಲು"], dispute: ["About the claim", "ವಿವಾದದ ಬಗ್ಗೆ"] },
 };
-const wide = matchMedia("(min-width: 900px)"); wide.addEventListener("change", () => cur && render());
+// ---------- the record on the table ----------
+// The case drawn as the thing it is about: the land record, whose name is on it, and who should come after. It fills in
+// as the family answers, the line being asked about is lit, and a tap on a line goes to its question. Always labelled as
+// the desk's own note, never dressed up as the government's paper. Heirs are in pencil until they agree with Aadhaar seen.
+const LIT = { land: (q) => q === "find" ? "place" : "owner", death: () => "owner", will: () => "will", family: () => "kin", papers: () => "kin", photos: () => "papers", details: () => "ask" };
+const shown = new Set(); // names already drawn, so only a new one is written in
+const late = (m) => m.alive === false ? `<i>${S("late", "ದಿ.")}</i> ` : "";
+function kin(c, openId = "") {
+  const ms = c.family.members, sh = shareMap(c); const heirs = new Set(heirsOf(c).map((m) => m.id));
+  const li = (m) => { const kids = ms.filter((k) => k.parentId === m.id); const fresh = !shown.has(m.id); shown.add(m.id); const h = heirs.has(m.id);
+    const st = m.missing ? ["no", "missing", "ಕಾಣೆಯಾಗಿದ್ದಾರೆ"] : m.consent === "disagree" ? ["no", "does not agree", "ಒಪ್ಪಿಲ್ಲ"] : m.consent === "agree" && m.idSeen ? ["in", "agrees", "ಒಪ್ಪಿದ್ದಾರೆ"] : ["", "", ""];
+    return `<li class="${h ? `k--${st[0] || "pencil"}` : "k--off"} ${fresh ? "k--new" : ""} ${openId === `h-${m.id}` ? "k--lit" : ""}"><span class="k"><b>${late(m)}${esc(m.name || "…")}</b><small>${S(relEn(m), relKn(m))}${sh[m.id] ? `, ${shareT(sh[m.id])}` : ""}</small>${st[0] ? `<em>${st[0] === "in" ? ic("ok", 14) : ""}${S(st[1], st[2])}</em>` : ""}</span>${kids.length ? `<ul>${kids.map(li).join("")}</ul>` : ""}</li>`; };
+  const top = ms.filter((m) => !m.parentId || !ms.some((p) => p.id === m.parentId)); const rank = { spouse: 0, son: 1, daughter: 1, mother: 3, father: 3 };
+  return top.length ? `<ul class="kin">${top.map((m, i) => [m, i]).sort((a, b) => (rank[a[0].rel] ?? 2) - (rank[b[0].rel] ?? 2) || a[1] - b[1]).map(([m]) => li(m)).join("")}</ul>` : `<p class="blank" aria-hidden="true"></p><p class="blank" aria-hidden="true"></p>`;
+}
+function sheet(c, openId = "") {
+  const L = c.land, d = c.deceased, own = L.owners || [], O = own[L.ownerIndex], died = c.problem === "died", so = c.signoff, over = c.track?.rtc; const lit = LIT[step]?.(openId);
+  const cell = (k, en, kn, v) => `<span class="cell"><small>${S(en, kn)}</small><b>${v ? esc(v) : ""}</b></span>`;
+  const line = (id, go, q, label, body) => `<${locked(c) ? "div" : `button data-go="${go}" ${q ? `data-q="${q}"` : ""}`} class="ln ln--${id} ${lit === id ? "lit" : ""}"><small>${label}</small>${body}</${locked(c) ? "div" : "button"}>`;
+  const owner = died ? d.name || O?.name : O?.name; const gone = died || L.ownerAlive === "no";
+  const papers = (c.photos || []).filter((p) => p.img || p.thumb || p.src); const P = PROBLEMS[c.problem];
+  const names = c.problem === "partition" ? own.map((o) => o.name) : ["sold", "gift"].includes(c.problem) && c.applicant.name ? [c.applicant.name] : [];
+  const tag = L.source === "live" || L.source === "saved" ? S("read from Bhoomi", "ಭೂಮಿಯಿಂದ ಓದಿದ್ದು") : L.source === "test" ? S("practice record", "ಅಭ್ಯಾಸದ ದಾಖಲೆ") : L.source ? S("from the family's copy", "ಕುಟುಂಬದ ಪ್ರತಿಯಿಂದ") : "";
+  return `<div class="sheet1__h"><b>${S("Land record", "ಪಹಣಿ")}</b><small>${S("Our working note, not the government's paper", "ನಮ್ಮ ಟಿಪ್ಪಣಿ, ಸರ್ಕಾರಿ ಪ್ರತಿ ಅಲ್ಲ")}</small></div>
+    ${line("place", "land", "find", "", `<span class="cells">${cell("v", "Village", "ಊರು", L.village)}${cell("s", "Survey no.", "ಸರ್ವೆ ನಂ.", L.survey)}${cell("e", "Acres", "ಎಕರೆ", O?.extent)}</span>`)}
+    ${line("owner", died ? "death" : "land", died ? "name" : "owner", over ? S("Was on the record", "ಹಿಂದೆ ಪಹಣಿಯಲ್ಲಿ") : S("On the record now", "ಈಗ ಪಹಣಿಯಲ್ಲಿ"), `<b class="own">${owner ? `${gone ? `<i>${S("late", "ದಿ.")}</i> ` : ""}${esc(owner)}` : `<span class="blank"></span>`}</b>${gone && d.dod ? `<span class="sub">${S("died", "ತೀರಿಕೊಂಡದ್ದು")} ${esc(new Date(d.dod).toLocaleDateString("en-IN"))}</span>` : ""}${tag && owner ? `<span class="sub">${tag}</span>` : ""}`)}
+    ${died ? line("kin", "family", "", over ? S("On the new record", "ಹೊಸ ಪಹಣಿಯಲ್ಲಿ") : S("The family after them", "ಅವರ ನಂತರ ಕುಟುಂಬ"), kin(c, openId))
+      : names.length ? line("ask", "details", "", c.problem === "partition" ? S("Wants to divide between", "ಇವರ ನಡುವೆ ಹಂಚಿಕೆ") : S("Name asked for", "ಬರಬೇಕಾದ ಹೆಸರು"), `<ul class="kin">${names.map((x) => `<li class="k--pencil"><span class="k"><b>${esc(x)}</b></span></li>`).join("")}</ul>`)
+      : line("ask", "details", "", S("They ask", "ಅವರ ಕೋರಿಕೆ"), `<b class="req">${P ? S(P.en, P.kn) : ""}</b>`)}
+    ${died && c.will.has ? line("will", "will", "", S("Will", "ಉಯಿಲು"), `<b class="req">${{ no: S("None", "ಇಲ್ಲ"), yes: S("There is one", "ಇದೆ"), unknown: S("Not known", "ಗೊತ್ತಿಲ್ಲ") }[c.will.has]}</b>`) : ""}
+    ${(c.photos || []).length ? line("papers", "photos", "", S("Papers", "ದಾಖಲೆಗಳು"), `<span class="clips">${c.photos.map((p) => `<span class="${p.bad ? "bad" : ""}">${S(...kindT(c, p.kind))}</span>`).join("")}</span>`) : ""}
+    ${so && Date.now() <= so.expires ? `<div class="stamp ${stamped === c.id ? "stamp--new" : ""}"><b>${S("Read and signed", "ಓದಿ ಸಹಿ ಮಾಡಿದೆ")}</b><span>${esc(so.by)}${so.second ? ` + ${esc(so.second)}` : ""}</span><small>${when(so.at)}, ${S("good for 72 hours", "72 ಗಂಟೆ ಮಾನ್ಯ")}</small></div>` : ""}`;
+}
+let stamped = null; // the case signed a moment ago: its stamp lands once
+// Typing writes straight onto the record, without redrawing the question.
+function syncSheet() { const el = $("#rec"), c = C(); if (el && c) el.innerHTML = sheet(c, QS[step] ? openQ(c, step, QS[step](c))?.id : ""); }
+
+const wide = matchMedia("(min-width: 1024px)"); wide.addEventListener("change", () => cur && render());
 function caseView() {
   const c = C(); for (const p of c.photos || []) p.bad = badRows(c, p).length;
   const v = verdict(c); const steps = stepsFor(c); if (!steps.includes(step)) step = "start";
   const P = PROBLEMS[c.problem]; const at = steps.indexOf(step);
   const state = (k) => { const its = v.items.filter((x) => x.where === k); if (!c.seen?.[k] || k === "result" || (k === "photos" && !(c.photos || []).length)) return ""; return its.some((x) => x.level === "red" || x.level === "stop") ? "bad" : its.length ? "warn" : "done"; };
   let n = 0;
-  const rail = phasesFor(c).map(([en, kn, ks]) => `<li class="ph"><span class="ph__t">${T(en, kn)}</span><ol>${ks.map((k) => { n++; const st = state(k); return `<li><button class="st ${st} ${k === step ? "on" : ""}" data-go="${k}" ${k === step ? 'aria-current="step"' : ""} ${k !== "start" && locked(c) ? "disabled" : ""}><span class="st__m">${st === "done" ? ic("ok", 15) : st === "bad" ? "!" : n}</span>${T(STEP[k].en, STEP[k].kn)}</button></li>`; }).join("")}</ol></li>`).join("");
+  const path = phasesFor(c).map(([en, kn, ks]) => `<li class="ph"><ol aria-label="${S(en, kn)}">${ks.map((k) => { n++; const st = state(k); return `<li><button class="st st--${st || "todo"} ${k === step ? "on" : ""}" data-go="${k}" ${k === step ? 'aria-current="step"' : ""} ${k !== "start" && locked(c) ? "disabled" : ""}><span class="st__m">${st === "done" ? ic("ok", 14) : st === "bad" ? "!" : n}</span>${T(STEP[k].en, STEP[k].kn)}</button></li>`; }).join("")}</ol></li>`).join("");
   let body, open = null;
   if (QS[step]) { const q = questions(c, step); open = q.open; body = q.html + (step === "family" ? `<div id="treeOut">${treeAndPlot(c)}</div>` : ""); 
     const bad = v.items.filter((x) => x.where === step && (x.level === "red" || x.level === "stop") || (x.where === step && ["That owner has died", "An owner on the RTC has died"].includes(x.title)));
@@ -386,19 +444,20 @@ function caseView() {
     if (bad.some((x) => /has died|is a will/.test(x.title)) && c.problem !== "died") body += `<button class="btn" data-act="toDied">${T("Switch to “Owner died”", "“ಮಾಲೀಕರು ತೀರಿಕೊಂಡಿದ್ದಾರೆ” ಎಂದು ಬದಲಿಸಿ")}</button>`;
   } else body = VIEWS[step](c, v);
   const h = step === "details" ? HEAD.details[c.problem] : HEAD[step]; const prev = nextOf(c, step, -1), next = nextOf(c, step);
+  const owner = c.deceased.name || c.land.owners?.[c.land.ownerIndex]?.name;
   $("#view").innerHTML = `<div class="case">
-  <details class="rail" ${wide.matches || railOpen ? "open" : ""}><summary><span>${S(`Step ${at + 1} of ${steps.length}`, `ಹಂತ ${at + 1} / ${steps.length}`)}</span><b>${T(STEP[step].en, STEP[step].kn)}</b><span class="bar2" style="--p:${(at + 1) / steps.length}"></span></summary>
-    <button class="back" data-act="home">← ${S("All cases", "ಎಲ್ಲ ಪ್ರಕರಣಗಳು")}</button>
-    <p class="rail__p"><b>${esc(c.applicant.name || S("New family", "ಹೊಸ ಕುಟುಂಬ"))}</b><small>${P ? S(P.en, P.kn) : ""}</small></p>
-    <ol class="phs">${rail}</ol><button class="back" data-act="erase">${S("Delete this case", "ಈ ಪ್ರಕರಣ ಅಳಿಸಿ")}</button></details>
-  <section class="work">${h ? `<h1>${T(...h)}</h1>` : ""}${body}
-    <div class="nav ${next && !open ? "nav--go" : ""}">${prev ? `<button class="btn" data-go="${prev}">${S("Back", "ಹಿಂದೆ")}</button>` : "<span></span>"}${next && !open ? `<button class="btn btn--go btn--next" data-go="${next}">${S("Next", "ಮುಂದೆ")}: ${S(STEP[next].en, STEP[next].kn)} →</button>` : ""}</div>
+  <aside class="table"><button class="back" data-act="home">${ic("back", 20)}${S("All cases", "ಎಲ್ಲ ಪ್ರಕರಣಗಳು")}</button>
+    <details class="slip" ${wide.matches || slipOpen ? "open" : ""}><summary><b>${esc(owner || c.applicant.name || S("New family", "ಹೊಸ ಕುಟುಂಬ"))}</b><small>${[c.land.survey && c.land.owners?.length ? `${esc(c.land.village)} ${esc(c.land.survey)}` : "", P ? S(P.en, P.kn) : ""].filter(Boolean).join(", ")}</small></summary>
+      <div class="sheet1" id="rec">${sheet(c, open?.id)}</div><button class="back back--del" data-act="erase">${S("Delete this case", "ಈ ಪ್ರಕರಣ ಅಳಿಸಿ")}</button></details></aside>
+  <section class="work work--${step}"><details class="rail" ${wide.matches || railOpen ? "open" : ""}><summary><span>${at + 1} / ${steps.length}</span><b>${T(STEP[step].en, STEP[step].kn)}</b><span class="bar2">${steps.map((k, i) => `<i class="${i < at ? "p" : i === at ? "on" : ""}"></i>`).join("")}</span></summary><ol class="phs">${path}</ol></details>
+    ${h && !open ? `<h1>${T(...h)}</h1>` : ""}${body}
+    <div class="nav ${next && !open ? "nav--go" : ""}">${prev ? `<button class="btn" data-go="${prev}">${S("Back", "ಹಿಂದೆ")}</button>` : "<span></span>"}${next && !open ? `<button class="btn btn--go btn--next" data-go="${next}">${S("Next", "ಮುಂದೆ")}: ${S(STEP[next].en, STEP[next].kn)}</button>` : ""}</div>
     ${practising(c) && step !== "result" ? `<div class="demobar"><span>${S("Practice", "ಅಭ್ಯಾಸ")}</span><button class="link" data-act="demoFill">${S("Fill this step with sample answers", "ಈ ಹಂತಕ್ಕೆ ಮಾದರಿ ಉತ್ತರ")} (F)</button><button class="link" data-act="demoAll">${S("Fill everything", "ಎಲ್ಲವನ್ನೂ ತುಂಬಿ")} (Shift F)</button></div>` : ""}
     ${actsPanel(c)}</section></div>`;
   c.seen = { ...(c.seen || {}), [step]: true }; saveCases();
   if (step === "result") autoPlan(c, v);
 }
-let railOpen = false;
+let railOpen = false, slipOpen = false;
 
 const KINDS = { rtc: "Family's RTC copy", death: "Death certificate", will: "Will", tree: "Family tree certificate", other: "Other paper" };
 const KINDS_KN = { rtc: "ಕುಟುಂಬದ ಪಹಣಿ ಪ್ರತಿ", death: "ಮರಣ ಪ್ರಮಾಣಪತ್ರ", will: "ಉಯಿಲು", tree: "ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರ", other: "ಬೇರೆ ದಾಖಲೆ" };
@@ -426,18 +485,18 @@ const VIEWS = {
   result: (c, v) => { const lv = v.level, t = c.track || {}, died = c.problem === "died"; const n = nextAction(c, v);
     const so = c.signoff, stale = so && Date.now() > so.expires, needs2 = lv === "red" || lv === "stop";
     const ist = (ms) => new Date(ms).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " IST";
-    const act = { desk: `<button class="btn btn--go" data-go="${n.go}" ${n.q ? `data-q="${n.q}"` : ""}>${S("Do it now", "ಈಗಲೇ ಮಾಡಿ")} →</button>`, stale: `<button class="btn btn--go" data-go="land" data-q="find">${S("Fetch again", "ಮತ್ತೆ ತನ್ನಿ")} →</button>`,
-      family: `<button class="btn btn--go" data-doc="bring">${ic("print", 20)} ${S("Print a slip for the family", "ಕುಟುಂಬಕ್ಕೆ ಚೀಟಿ ಮುದ್ರಿಸಿ")}</button>`, sign: `<a class="btn btn--go" href="#sign">${S("Go to signing", "ಸಹಿ ಮಾಡಲು")} ↓</a>`, track: `<a class="btn btn--go" href="#road">${S("See the road", "ದಾರಿ ನೋಡಿ")} ↓</a>` };
+    const act = { desk: `<button class="btn btn--go" data-go="${n.go}" ${n.q ? `data-q="${n.q}"` : ""}>${S("Do it now", "ಈಗಲೇ ಮಾಡಿ")}</button>`, stale: `<button class="btn btn--go" data-go="land" data-q="find">${S("Fetch again", "ಮತ್ತೆ ತನ್ನಿ")}</button>`,
+      family: `<button class="btn btn--go" data-doc="bring">${ic("print", 20)} ${S("Print a slip for the family", "ಕುಟುಂಬಕ್ಕೆ ಚೀಟಿ ಮುದ್ರಿಸಿ")}</button>`, sign: `<a class="btn btn--go" href="#sign">${S("Go to signing", "ಸಹಿ ಮಾಡಲು")}</a>`, track: `<a class="btn btn--go" href="#road">${S("See the road", "ದಾರಿ ನೋಡಿ")}</a>` };
     act.office = act.print = act.family; act.blocked = act.sign;
     const worst = (k) => v.items.some((x) => (x.at || "desk") === k && (x.level === "red" || x.level === "stop")) ? 0 : 1;
     const groups = Object.entries(PLACES).sort((a, b) => worst(a[0]) - worst(b[0])).map(([k, p]) => { const its = v.items.filter((x) => (x.at || "desk") === k); if (!its.length) return "";
       const rows = []; for (const x of its) { const r = x.who && rows.find((y) => y.who === x.who); if (r) r.xs.push(x); else rows.push({ who: x.who, xs: [x] }); }
       return `<section class="grp"><h3>${T(p.en, p.kn)}<small>${S(p.who, p.whoKn)}</small></h3><ul>${rows.map((r) => { const x = r.xs[0]; const inner = `<span class="dot lv-${x.level}"></span><span class="todo__t">${r.xs.length > 1 ? `<b>${esc(r.who)}</b>${r.xs.map((y) => `<small>${esc(S(y.todo, y.todoKn))}</small>`).join("")}` : `${T(esc(x.title), esc(x.kn))}<small>${esc(S(x.todo, x.todoKn))}</small>`}</span>`;
-        return `<li>${x.where && x.where !== "result" ? `<button class="todo" data-go="${x.where}" ${x.q ? `data-q="${x.q}"` : ""}>${inner}<span class="todo__go" aria-hidden="true">→</span></button>` : `<div class="todo">${inner}</div>`}</li>`; }).join("")}</ul></section>`; }).join("");
+        return `<li>${x.where && x.where !== "result" ? `<button class="todo" data-go="${x.where}" ${x.q ? `data-q="${x.q}"` : ""}>${inner}<span class="todo__go">${ic("go", 20)}</span></button>` : `<div class="todo">${inner}</div>`}</li>`; }).join("")}</ul></section>`; }).join("");
     const docs = died ? [["bring", "Slip for the family", "ಕುಟುಂಬಕ್ಕೆ ಚೀಟಿ"], ["statement", "Family statement", "ಕುಟುಂಬದ ಹೇಳಿಕೆ"], ["form1", "Form-1", "ಫಾರಂ-1"]] : [["bring", "Slip for the family", "ಕುಟುಂಬಕ್ಕೆ ಚೀಟಿ"], ["summary", "Case summary for the office", "ಕಚೇರಿಗೆ ಪ್ರಕರಣದ ಸಾರಾಂಶ"]];
     const ready = lv === "ok" && so && !stale;
-    return `<div class="verdict lv-${lv}"><span class="verdict__ic">${ic(lv === "ok" ? "ok" : lv === "amber" ? "warn" : "stop", 34)}</span><h1 class="verdict__h">${T(esc(v.headline), esc(v.kn))}</h1></div>
-    <div class="next"><small>${S("Do this next", "ಈಗ ಇದನ್ನು ಮಾಡಿ")}${n.place ? ` · ${S(n.place.en, n.place.kn)}` : ""}</small><b>${T(esc(n.en), esc(n.kn))}</b>${n.todo ? `<p>${esc(S(n.todo, n.todoKn))}</p>` : ""}${act[n.kind] || ""}</div>
+    return `<div class="verdict lv-${lv}"><span class="verdict__ic">${ic(lv === "ok" ? "ok" : lv === "amber" ? "warn" : "stop", 34)}</span><h1 class="verdict__h">${T(esc(v.headline), esc(v.kn))}</h1>
+    <div class="next"><small>${S("Do this next", "ಈಗ ಇದನ್ನು ಮಾಡಿ")}${n.place ? `, ${S(n.place.en, n.place.kn)}` : ""}</small><b>${T(esc(n.en), esc(n.kn))}</b>${n.todo ? `<p>${esc(S(n.todo, n.todoKn))}</p>` : ""}${act[n.kind] || ""}</div></div>
     ${groups ? `<h2 class="sec">${T("What is left, and where", "ಏನು ಬಾಕಿ, ಎಲ್ಲಿ")}</h2>${groups}` : ""}
     <section class="box" id="sign"><h2>${T("A person checks and signs", "ಒಬ್ಬರು ಓದಿ ಸಹಿ ಮಾಡಬೇಕು")}</h2>
       ${so ? `<p><b>${esc(so.by)}</b>${so.second ? ` + <b>${esc(so.second)}</b>` : ""} · ${S("true as of", "ಈ ಸಮಯಕ್ಕೆ ಸರಿ:")} ${ist(so.at)}</p><p class="help">${stale ? S("More than 72 hours old. Fetch the RTC and check again.", "72 ಗಂಟೆಗಿಂತ ಹಳೆಯದು. ಪಹಣಿ ತಂದು ಮತ್ತೆ ನೋಡಿ.") : S(`Good until ${ist(so.expires)}. Any change clears it.`, `${ist(so.expires)} ವರೆಗೆ ಮಾನ್ಯ. ಏನಾದರೂ ಬದಲಿಸಿದರೆ ಮತ್ತೆ ಸಹಿ ಬೇಕು.`)}</p><button class="link" data-act="unsign">${S("Clear the signature", "ಸಹಿ ತೆಗೆಯಿರಿ")}</button>`
@@ -458,19 +517,11 @@ const planHtml = (p) => `<ol class="plan">${p.steps.map((s) => `<li>${esc(s)}</l
 
 function treeAndPlot(c) {
   const ms = c.family.members, d = c.deceased; if (!ms.length) return "";
-  const sp = ms.filter((m) => m.rel === "spouse"); const kids = ms.filter((m) => m.rel === "son" || m.rel === "daughter");
-  const elders = ms.filter((m) => m.rel === "mother" || m.rel === "father");
   const will = c.will.has === "yes"; const r = will ? null : shares({ law: d.law, sex: d.sex, landType: c.family.landType, members: ms });
-  const row = Object.fromEntries((r?.rows || []).map((x) => [x.id, x]));
-  const node = (m) => `<div class="tnode ${m.alive === false ? "gone" : ""}"><b>${esc(relName(m))}</b><small>${S(relEn(m), relKn(m))}${m.alive === false ? ` · ${S("died", "ತೀರಿಕೊಂಡರು")}` : ""}</small>${row[m.id] ? `<span class="share">${shareT(row[m.id])}</span>` : ""}
-    ${ms.filter((k) => k.parentId === m.id).map((k) => `<div class="tkid"><b>${esc(relName(k))}</b><small>${S(relEn(k), relKn(k))}</small>${row[k.id] ? `<span class="share">${shareT(row[k.id])}</span>` : ""}</div>`).join("")}</div>`;
   const foot = will ? note("ok", ["The will decides who gets what", "ಯಾರಿಗೆ ಏನು ಎಂಬುದನ್ನು ಉಯಿಲು ಹೇಳುತ್ತದೆ"], ["Vamsha copies the will's words. It works out no shares.", "ವಂಶ ಉಯಿಲಿನ ಮಾತನ್ನು ನಕಲಿಸುತ್ತದೆ. ಪಾಲು ಲೆಕ್ಕ ಹಾಕುವುದಿಲ್ಲ."])
     : r?.refer ? note("warn", ["Shares are not shown", "ಪಾಲು ತೋರಿಸಿಲ್ಲ"], [esc(r.refer), knShares(r.refer)])
     : r?.rows?.length ? `<p class="help">${S(esc(r.basis), knShares(r.basis))} ${S("A guide only: the Tahsildar records the shares.", "ಇದು ಮಾಹಿತಿ ಮಾತ್ರ: ಪಾಲನ್ನು ತಹಶೀಲ್ದಾರ್ ದಾಖಲಿಸುತ್ತಾರೆ.")}${r.unsure ? ` ${S(esc(r.unsure), knShares(r.unsure))}` : ""}</p>` : "";
-  return `<section class="box"><h2>${T("The family tree", "ವಂಶವೃಕ್ಷ")}</h2><div class="tree">
-    ${elders.length ? `<div class="tree__row">${elders.map(node).join("")}</div>` : ""}
-    <div class="tree__row"><div class="tnode root"><b>${esc(d.name || S("Person who died", "ತೀರಿಕೊಂಡವರು"))}</b><small>${S("died", "ತೀರಿಕೊಂಡರು")}${d.dod ? ` · ${new Date(d.dod).getFullYear()}` : ""}</small></div>${sp.map(node).join("")}</div>
-    ${kids.length ? `<div class="tree__row">${kids.map(node).join("")}</div>` : ""}</div>${foot}</section>`;
+  return `<section class="box fam"><div class="fam__k"><h2>${T("The family", "ಕುಟುಂಬ")}</h2>${kin(c)}</div>${foot}</section>`;
 }
 
 // ---------- demo fill: fill the step on screen with sample answers (fictional people, the real Basavapura Sy. 6) ----------
@@ -717,8 +768,8 @@ async function consentMsgs() {
 // ---------- first run, and "How a case goes" ----------
 function langPick() { return `<div class="langs" role="group" aria-label="Language · ಭಾಷೆ"><button type="button" class="${lang === "kn" ? "on" : ""}" data-lang="kn">ಕನ್ನಡ</button><button type="button" class="${lang === "en" ? "on" : ""}" data-lang="en">English</button></div>`; }
 function profileModal(first = false) {
-  const w = worker || { name: "Meena", cafe: "JanAI Café, Holalkere", district: "Chitradurga", taluk: "Holalkere", hobli: "Talya", village: "Basavapura" };
-  const f = (k, en, kn, req) => `<label class="f"><span class="fl">${T(en, kn)}</span><input type="text" name="${k}" value="${esc(w[k])}" ${req ? "required" : ""}></label>`;
+  const w = worker || {};
+  const f = (k, en, kn, req) => `<label class="f"><span class="fl">${T(en, kn)}</span><input type="text" name="${k}" value="${esc(w[k] || "")}" ${req ? "required" : ""}></label>`;
   if (first) $("#view").innerHTML = "";
   $("#modal").innerHTML = `<div class="modal" ${first ? 'data-first="1"' : ""}><form class="sheet" id="pf" role="dialog" aria-modal="true" aria-labelledby="pfh">
     ${first ? langPick() : ""}<h1 id="pfh">${T(first ? "Set up this desk" : "Your name and area", first ? "ಈ ಮೇಜನ್ನು ಸಿದ್ಧಪಡಿಸಿ" : "ನಿಮ್ಮ ಹೆಸರು, ಪ್ರದೇಶ")}</h1>
@@ -761,7 +812,7 @@ document.addEventListener("click", (e) => {
   if (a.looked != null) { c.photos[+a.looked].looked = worker.name; logAct("skeptic", "Cleared a name that differs only in spelling", "by a person", worker.name); touch(); return render(); }
   if (a.open) { cur = a.open; const oc = C(); const S1 = stepsFor(oc); const n = nextAction(oc); const k = oc.signoff || oc.seen?.result ? "result" : S1.filter((x) => oc.seen?.[x]).at(-1) || n.go || "start"; return go(k); }
   if (a.sample) { cur = SAMPLES[a.sample].make().id; for (const k of stepsFor(C())) { enter(k); (C().seen ??= {})[k] = true; } return go("result"); }
-  if (a.problem) { if (c.problem && c.problem !== a.problem) { c.answers = {}; c.applicant.relation = null; } c.problem = a.problem; return answered(); }
+  if (a.problem) { if (!c) { cur = newCase({ problem: a.problem }).id; return go("start"); } if (c.problem && c.problem !== a.problem) { c.answers = {}; c.applicant.relation = null; } c.problem = a.problem; return answered(); }
   if (a.pick) { let v = a.v; setPath(c, a.pick, v);
     if (a.pick === "deceased.religion") c.deceased.law = ["Hindu", "Jain", "Sikh", "Buddhist"].includes(v) ? "hindu" : "other";
     if (a.pick === "land.ownerMatch") c.land.ownerIndex = null;
@@ -784,7 +835,7 @@ document.addEventListener("click", (e) => {
     case "toDied": c.problem = "died"; c.applicant.relation = null; if (c.land.ownerIndex != null) { c.land.ownerMatch = "yes"; if (!c.deceased.name) c.deceased.name = c.land.owners?.[c.land.ownerIndex]?.name || ""; } touch(); return go(c.land.ownerIndex != null ? "death" : "land");
     case "sign": { const v = verdict(c); const sec = $("#second")?.value.trim();
       if ((v.level === "red" || v.level === "stop") && (!sec || sec.toLowerCase() === worker.name.toLowerCase())) { toast("A red result needs a second person, not you again.", "ಕೆಂಪು ಫಲಿತಾಂಶಕ್ಕೆ ನಿಮ್ಮನ್ನು ಬಿಟ್ಟು ಇನ್ನೊಬ್ಬರು ಬೇಕು."); $("#second")?.focus(); return; }
-      c.signoff = { by: worker.name, second: sec || null, at: Date.now(), expires: Date.now() + 72 * 3600e3, level: v.level }; touch(true); toast("Signed. Good for 72 hours.", "ಸಹಿ ಆಯಿತು. 72 ಗಂಟೆ ಮಾನ್ಯ."); return render(); }
+      c.signoff = { by: worker.name, second: sec || null, at: Date.now(), expires: Date.now() + 72 * 3600e3, level: v.level }; touch(true); stamped = c.id; setTimeout(() => { stamped = null; }, 900); toast("Signed. Good for 72 hours.", "ಸಹಿ ಆಯಿತು. 72 ಗಂಟೆ ಮಾನ್ಯ."); return render(); }
     case "erase": if (!confirm(S("Delete this case and its photos from this desk? This cannot be undone.", "ಈ ಪ್ರಕರಣ ಮತ್ತು ಅದರ ಫೋಟೋಗಳನ್ನು ಇಲ್ಲಿಂದ ಅಳಿಸಬೇಕೇ? ಮತ್ತೆ ಪಡೆಯಲು ಆಗದು."))) return; cases = cases.filter((x) => x.id !== cur); cur = null; saveCases(); render(); return toast("Deleted from this desk.", "ಇಲ್ಲಿಂದ ಅಳಿಸಲಾಗಿದೆ.");
     case "unsign": c.signoff = null; touch(); return render();
     case "fetchRtc": return fetchRtc();
@@ -802,9 +853,9 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("input", (e) => {
   const t = e.target, c = C(); if (!c) return;
-  if (t.dataset.f) { setPath(c, t.dataset.f, t.value); touch(t.dataset.f.startsWith("track.")); }
+  if (t.dataset.f) { setPath(c, t.dataset.f, t.value); touch(t.dataset.f.startsWith("track.")); syncSheet(); }
   // Typing never redraws the page (a redraw would swallow the next tap); only the tree below follows along.
-  if (t.dataset.m && t.tagName === "INPUT") { const m = c.family.members.find((x) => x.id === t.dataset.m); if (m) { m[t.dataset.k] = t.value; touch(); const o = $("#treeOut"); if (o) o.innerHTML = treeAndPlot(c); } }
+  if (t.dataset.m && t.tagName === "INPUT") { const m = c.family.members.find((x) => x.id === t.dataset.m); if (m) { m[t.dataset.k] = t.value; touch(); const o = $("#treeOut"); if (o) o.innerHTML = treeAndPlot(c); syncSheet(); } }
   if (t.dataset.wb != null) { c.will.beneficiaries[+t.dataset.wb][t.dataset.k] = t.value; touch(); }
   if (t.id === "said") { c.family.said = t.value; touch(); }
 });
