@@ -1,29 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="kn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vamsha · café desk</title>
-<meta name="description" content="Vamsha: the JanAI Café worker's step-by-step desk for moving a family's land into the heirs' names.">
+<title>ವಂಶ · Vamsha café desk</title>
+<meta name="description" content="Vamsha: the JanAI Café worker's desk for moving a family's land into the right names. Kannada first, one question at a time.">
 <meta name="theme-color" content="#f5c400">
 <link rel="icon" href="img/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/wizard.css">
-<link rel="stylesheet" href="css/ka.css">
-<script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="padding:3em;font:18px system-ui">Vamsha needs a small local server. In the project folder run <b>npm start</b>, then open <b>http://localhost:8080/</b>.</p>'});</script>
+<link rel="stylesheet" href="css/cafe.css">
+<script>if(location.protocol==="file:")addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<p style="padding:3em;font:18px system-ui">Vamsha needs a small local server. In the project folder run <b>npm start</b>, then open <b>http://localhost:8080/cafe</b>.</p>'});</script>
 </head>
 <body>
 <header class="bar">
-  <a class="bar__logo" href="#" data-act="home" aria-label="Vamsha, my cases"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="5" width="30" height="30" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="20" y="27" text-anchor="middle" font-size="19" font-weight="500" fill="currentColor" font-family="Anek Kannada">ವ</text></svg><span>Vamsha</span></a>
-  <span class="bar__sp"></span>
-  <button class="chip" data-act="tour">How it works</button>
-  <button class="chip" data-act="profile" id="who" aria-label="Your name and area"></button>
-  <a class="chip" href="app.html" style="color:inherit;text-decoration:none">Detailed view</a>
+  <a class="bar__logo" href="#" data-act="home" aria-label="ವಂಶ Vamsha"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="4"/><text x="20" y="28" text-anchor="middle" font-size="22" font-weight="600">ವ</text></svg><span>ವಂಶ <small>Vamsha</small></span></a>
+  <button class="bar__b bar__tour" data-act="tour" id="tourBtn"></button>
+  <button class="bar__b" data-act="profile" id="who"></button>
+  <button class="lang" data-act="lang" id="langBtn" aria-label="ಭಾಷೆ · Language"></button>
 </header>
-<p class="test" id="runtime">Test mode: sample families and fake details until the real keys are set.</p>
-<main class="wrap" id="view" aria-live="polite"></main>
-<div class="crew" id="crew" aria-label="Helpers"></div>
-<div class="demobar" id="demoBar" hidden><span>Demo</span><button data-act="demoFill" title="Fill this step with sample answers and go to the next (key: F)">Fill this step</button><button data-act="demoAll" title="Fill every step and show the result (key: Shift+F)">Fill all</button></div>
+<main class="wrap" id="view"></main>
+<footer class="foot"><span id="runtime"></span> <a href="app.html" id="moreLink"></a></footer>
+<div class="say-line" id="say" role="status" hidden></div>
 <div id="modal"></div>
 <script type="module" src="js/wizard.js"></script>
 </body>

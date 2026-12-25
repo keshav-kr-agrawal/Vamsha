@@ -88,7 +88,7 @@ npm install
 ```bash
 npm start
 ```
-Open http://localhost:8080 (site) and http://localhost:8080/app (desk). With Lyzr:
+Open http://localhost:8080 (site), http://localhost:8080/cafe (the café worker's desk, Kannada first; add `?demo=1` to practise with sample answers) and http://localhost:8080/app (the detailed reviewer's desk). With Lyzr:
 ```bash
 cp .env.example .env
 ```

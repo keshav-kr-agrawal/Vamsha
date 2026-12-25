@@ -6,6 +6,10 @@
 //
 // PROBLEMS / ROUTE_QS: the land problem the family walks in with (a death is only one of them).
 // verdict(): one plain-language result for the case, worst problem first, each with what to do next.
+// nextAction() / journey(): the one thing to do next, and the whole road from today to the new RTC.
+// The Kannada for every finding, and where each one gets done, live in core/wizard-kn.mjs.
+import { inKannada, PLACES } from "./wizard-kn.mjs";
+export { PLACES, knShares, KN_CHECKED } from "./wizard-kn.mjs";
 export const REL = {
   spouse: { en: "Wife / Husband", kn: "ಹೆಂಡತಿ / ಗಂಡ" },
   son: { en: "Son", kn: "ಮಗ" },
@@ -81,14 +85,14 @@ const YN = [["yes", "Yes", "ಹೌದು"], ["no", "No", "ಇಲ್ಲ"]];
 export const ROUTE_QS = {
   sold: [
     { k: "deed", q: "How was it bought?", kn: "ಹೇಗೆ ಖರೀದಿಸಿದರು?", opts: [["registered", "Registered sale deed", "ನೋಂದಾಯಿತ ಕ್ರಯಪತ್ರ"], ["agreement", "Agreement on stamp paper only", "ಕರಾರು ಮಾತ್ರ"], ["oral", "By word and cash only", "ಬಾಯಿಮಾತು"]] },
-    { k: "docNo", input: "Deed number and year", show: (a) => a.deed === "registered", portal: "kaveri" },
+    { k: "docNo", input: "Deed number and year", kn: "ಪತ್ರದ ಸಂಖ್ಯೆ ಮತ್ತು ವರ್ಷ", show: (a) => a.deed === "registered", portal: "kaveri" },
     { k: "ec", q: "Does the EC from Kaveri show this sale?", kn: "ಋಣಭಾರ ಪ್ರಮಾಣಪತ್ರದಲ್ಲಿ ಈ ಕ್ರಯ ಇದೆಯೇ?", opts: [["yes", "Yes", "ಹೌದು"], ["no", "No", "ಇಲ್ಲ"], ["notyet", "Not checked", "ನೋಡಿಲ್ಲ"]], show: (a) => a.deed === "registered" },
     { k: "nameMatch", q: "Seller on the deed is the owner on the RTC?", kn: "ಮಾರಿದವರ ಹೆಸರು ಪಹಣಿಯಲ್ಲಿದೆಯೇ?", opts: YN, show: (a) => a.deed === "registered" },
     { k: "mr", q: "Has the mutation started?", kn: "ಮ್ಯುಟೇಶನ್ ಆರಂಭವಾಗಿದೆಯೇ?", opts: [["yes", "Yes, MR number given", "ಹೌದು"], ["no", "No", "ಇಲ್ಲ"], ["rejected", "Rejected", "ತಿರಸ್ಕೃತ"]], show: (a) => a.deed === "registered", portal: "mutation" },
   ],
   gift: [
     { k: "deed", q: "How was it given?", kn: "ಹೇಗೆ ಕೊಟ್ಟರು?", opts: [["registered", "Registered gift deed", "ನೋಂದಾಯಿತ ದಾನಪತ್ರ"], ["unregistered", "Unregistered paper or by word", "ನೋಂದಾಯಿಸಿಲ್ಲ"], ["will", "It is a will, giver has died", "ಉಯಿಲು"]] },
-    { k: "docNo", input: "Deed number and year", show: (a) => a.deed === "registered", portal: "kaveri" },
+    { k: "docNo", input: "Deed number and year", kn: "ಪತ್ರದ ಸಂಖ್ಯೆ ಮತ್ತು ವರ್ಷ", show: (a) => a.deed === "registered", portal: "kaveri" },
     { k: "ec", q: "Does the EC from Kaveri show this gift?", kn: "ಋಣಭಾರ ಪ್ರಮಾಣಪತ್ರದಲ್ಲಿ ಇದೆಯೇ?", opts: [["yes", "Yes", "ಹೌದು"], ["no", "No", "ಇಲ್ಲ"], ["notyet", "Not checked", "ನೋಡಿಲ್ಲ"]], show: (a) => a.deed === "registered" },
     { k: "mr", q: "Has the mutation started?", kn: "ಮ್ಯುಟೇಶನ್ ಆರಂಭವಾಗಿದೆಯೇ?", opts: [["yes", "Yes", "ಹೌದು"], ["no", "No", "ಇಲ್ಲ"], ["rejected", "Rejected", "ತಿರಸ್ಕೃತ"]], show: (a) => a.deed === "registered", portal: "mutation" },
   ],
@@ -96,7 +100,7 @@ export const ROUTE_QS = {
     { k: "allAlive", q: "Are all the owners on the RTC alive?", kn: "ಪಹಣಿಯಲ್ಲಿರುವ ಎಲ್ಲರೂ ಬದುಕಿದ್ದಾರೆಯೇ?", opts: YN },
     { k: "agree", q: "Do all of them agree on the split?", kn: "ಎಲ್ಲರೂ ಹಂಚಿಕೆಗೆ ಒಪ್ಪುತ್ತಾರೆಯೇ?", opts: YN },
     { k: "how", q: "How will it be divided?", kn: "ಹೇಗೆ ಹಂಚುತ್ತಾರೆ?", opts: [["deed", "Registered partition deed", "ನೋಂದಾಯಿತ ವಿಭಾಗಪತ್ರ"], ["court", "Court decree", "ನ್ಯಾಯಾಲಯ ಆದೇಶ"], ["oral", "By word only", "ಬಾಯಿಮಾತು"], ["notyet", "Not decided", "ಇನ್ನೂ ಇಲ್ಲ"]] },
-    { k: "docNo", input: "Deed or decree number", show: (a) => a.how === "deed" || a.how === "court", portal: "kaveri" },
+    { k: "docNo", input: "Deed or decree number", kn: "ಪತ್ರ ಅಥವಾ ಆದೇಶದ ಸಂಖ್ಯೆ", show: (a) => a.how === "deed" || a.how === "court", portal: "kaveri" },
     { k: "sketch", q: "Survey sketch for the new parts (11E)?", kn: "11ಇ ನಕ್ಷೆ ಇದೆಯೇ?", opts: [["have", "Have it", "ಇದೆ"], ["applied", "Applied", "ಅರ್ಜಿ ಹಾಕಿದೆ"], ["no", "Not yet", "ಇನ್ನೂ ಇಲ್ಲ"]], portal: "survey" },
   ],
   correction: [
@@ -105,9 +109,9 @@ export const ROUTE_QS = {
   ],
   stuck: [
     { k: "kind", q: "What was applied for?", kn: "ಯಾವುದಕ್ಕೆ ಅರ್ಜಿ?", opts: [["pauti", "Inheritance (pauti)", "ಪೌತಿ"], ["sale", "Sale or gift mutation", "ಕ್ರಯ / ದಾನ"], ["other", "Something else", "ಬೇರೆ"]] },
-    { k: "appNo", input: "Application or MR number", portal: "mutation" },
+    { k: "appNo", input: "Application or MR number", kn: "ಅರ್ಜಿ ಅಥವಾ MR ಸಂಖ್ಯೆ", portal: "mutation" },
     { k: "status", q: "What happened?", kn: "ಏನಾಯಿತು?", opts: [["pending", "Waiting too long", "ತುಂಬಾ ದಿನದಿಂದ ಬಾಕಿ"], ["rejected", "Rejected", "ತಿರಸ್ಕೃತ"], ["objection", "Someone objected", "ಆಕ್ಷೇಪ ಬಂದಿದೆ"]] },
-    { k: "reason", input: "Reason written on the rejection", show: (a) => a.status === "rejected" },
+    { k: "reason", input: "Reason written on the rejection", kn: "ತಿರಸ್ಕಾರಕ್ಕೆ ಬರೆದಿರುವ ಕಾರಣ", show: (a) => a.status === "rejected" },
   ],
   check: [
     { k: "isOwner", q: "Is the person selling or borrowing the owner on the RTC?", kn: "ಮಾರುವವರು / ಸಾಲ ಪಡೆಯುವವರು ಪಹಣಿ ಮಾಲೀಕರೇ?", opts: YN },
@@ -123,7 +127,7 @@ export const visibleQs = (route, a = {}) => (ROUTE_QS[route] || []).filter((q) =
 
 function routeItems(route, a, add) {
   const W = "details";
-  for (const q of visibleQs(route, a)) if (!a[q.k] && !q.input) add("amber", `Not answered: ${q.q.replace(/\?$/, "")}`, "Ask the family and tap an answer.", W);
+  for (const q of visibleQs(route, a)) if (!a[q.k] && !q.input) add("amber", `Not answered: ${q.q.replace(/\?$/, "")}`, "Ask the family and tap an answer.", W, { at: "desk", q: q.k, kn: `ಉತ್ತರ ಬಾಕಿ: ${q.kn}`, todoKn: "ಕುಟುಂಬವನ್ನು ಕೇಳಿ, ಉತ್ತರ ಒತ್ತಿ." });
   const legalAid = "Give the DLSA free legal aid contact. Vamsha takes no side.";
   if (route === "sold") {
     if (a.deed === "agreement" || a.deed === "oral") add("red", "No registered sale deed: the land has not legally moved", "Only a registered sale deed transfers land (Registration Act s.17, TP Act s.54). The seller, or their heirs, must register one at the Sub-Registrar. If they refuse, it is a civil court matter. " + legalAid, W);
@@ -179,7 +183,7 @@ function routeItems(route, a, add) {
 const L = { stop: 0, red: 1, amber: 2, ok: 3 };
 export function verdict(c) {
   const out = [];
-  const add = (level, title, todo, where = null) => out.push({ level, title, todo, where });
+  const add = (level, title, todo, where = null, more = {}) => out.push(inKannada({ level, title, todo, where, ...more }));
   const land = c.land || {}, d = c.deceased || {}, w = c.will || {}, f = c.family || {}, p = c.papers || {};
   const ms = f.members || [];
 
@@ -206,6 +210,11 @@ export function verdict(c) {
   if (land.flags?.govRestriction) add("amber", "A government restriction is shown on the RTC", "Inheritance is usually allowed, but sale may need permission. Confirm at the Tahsildar office.", "land");
   if (land.flags?.ongoingMutation) add("amber", "Another change (mutation) is already pending on this land", "Ask the Village Accountant what it is before filing.", "land");
 
+  // A photographed paper that differs from Bhoomi must reach the result, not only the Papers step. `bad` is set by the
+  // desk's comparison; a person can clear a name that differs only in spelling or script, never a number or a village.
+  if ((c.photos || []).some((p) => p.bad)) add("amber", "A paper does not match the government record", "Trust the government copy. Ask the family where this paper came from.", "photos");
+
+  if (c.track?.objection) add("red", "Someone objected", "It is now a dispute heard by the officer. Give the DLSA free legal aid contact. Vamsha takes no side.", "result");
   if (live) routeItems(route, c.answers || {}, add);
   else {
   // Death
@@ -229,20 +238,21 @@ export function verdict(c) {
   // Family
   if (!ms.length) add("amber", "No family members added", "Add every family member on the Family step.", "family");
   const asked = f.asked || {};
-  const missingQ = [["daughters", "all daughters, married or not"], ["mother", "whether his/her mother is alive"], ["predeceased", "children who died earlier and their families"]].filter(([k]) => !asked[k]).map(([, t]) => t);
-  if (ms.length && missingQ.length) add("amber", "Some family questions not asked", `Ask about ${missingQ.join("; ")}.`, "family");
+  const missingQ = [["daughters", "all daughters, married or not", "ಎಲ್ಲ ಹೆಣ್ಣುಮಕ್ಕಳು (ಮದುವೆಯಾದವರೂ)"], ["mother", "whether his/her mother is alive", "ತಾಯಿ ಬದುಕಿದ್ದಾರೆಯೇ"], ["predeceased", "children who died earlier and their families", "ಮೊದಲೇ ತೀರಿಕೊಂಡ ಮಕ್ಕಳು ಮತ್ತು ಅವರ ಕುಟುಂಬ"]].filter(([k]) => !asked[k]);
+  if (ms.length && missingQ.length) add("amber", "Some family questions not asked", `Ask about ${missingQ.map((x) => x[1]).join("; ")}.`, "family", { todoKn: `ಕೇಳಿ: ${missingQ.map((x) => x[2]).join("; ")}.` });
   if (d.sex === "male" && f.landType !== "self" && f.landType !== "ancestral" && w.has !== "yes") add("amber", "Not known if the land was bought or came from the family", "Ask. It changes the shares (daughters and sons hold ancestral land by birth).", "family");
 
   // Heirs: identity and agreement
   const heirs = heirsOf(c);
   const name = (m) => m.name || REL[m.rel]?.en || "an heir";
   for (const m of heirs) {
-    if (m.consent === "disagree") add("red", `${name(m)} does not agree`, "This is a dispute. It goes to the Assistant Commissioner (KLR s.136) or the civil court. Give the DLSA free legal aid contact.", "papers");
-    if (m.missing) add("red", `${name(m)} is missing`, "A person missing 7+ years needs a court declaration first. Never leave them off the list.", "papers");
-    if (m.age && +m.age < 18) add("amber", `${name(m)} is a minor`, "Name a guardian (usually the mother). Selling a minor's share later needs court permission.", "papers");
-    if (m.outside) add("amber", `${name(m)} lives outside Karnataka`, "They can do Aadhaar e-KYC remotely in e-Pauti, or give a registered power of attorney.", "papers");
-    if (!m.consent || m.consent === "pending") if (!m.missing) add("amber", `${name(m)} has not given a statement yet`, "Call or meet them. Record their statement and whether they agree.", "papers");
-    if (!m.idSeen && !m.missing) add("amber", `ID of ${name(m)} not seen`, "See their Aadhaar card. Write only the last 4 digits.", "papers");
+    const who = { who: name(m), q: `h-${m.id}` };
+    if (m.consent === "disagree") add("red", `${name(m)} does not agree`, "This is a dispute. It goes to the Assistant Commissioner (KLR s.136) or the civil court. Give the DLSA free legal aid contact.", "papers", who);
+    if (m.missing) add("red", `${name(m)} is missing`, "A person missing 7+ years needs a court declaration first. Never leave them off the list.", "papers", who);
+    if (m.age && +m.age < 18 && !m.guardian) add("amber", `${name(m)} is a minor`, "Name a guardian (usually the mother). Selling a minor's share later needs court permission.", "papers", who);
+    if (m.outside && !m.outsideHow) add("amber", `${name(m)} lives outside Karnataka`, "They can do Aadhaar e-KYC remotely in e-Pauti, or give a registered power of attorney.", "papers", who);
+    if (!m.consent || m.consent === "pending") if (!m.missing) add("amber", `${name(m)} has not given a statement yet`, "Call or meet them. Record their statement and whether they agree.", "papers", who);
+    if (!m.idSeen && !m.missing) add("amber", `ID of ${name(m)} not seen`, "See their Aadhaar card. Write only the last 4 digits.", "papers", who);
   }
 
   // Family tree certificate
@@ -257,18 +267,73 @@ export function verdict(c) {
   const headline = {
     stop: "Stop: this can't go ahead as asked",
     red: "Needs an officer or the court first",
-    amber: `${out.filter((x) => x.level === "amber").length} thing(s) left to do`,
+    amber: `${out.length} ${out.length === 1 ? "thing" : "things"} left to do`,
     ok: PROBLEMS[route]?.ok || "Ready",
   }[level];
-  const kn = { stop: "ನಿಲ್ಲಿಸಿ: ಹೀಗೆ ಮುಂದುವರಿಯಲು ಆಗದು", red: "ಮೊದಲು ನ್ಯಾಯಾಲಯ / ಅಧಿಕಾರಿ ಬೇಕು", amber: "ಇನ್ನೂ ಕೆಲವು ಕೆಲಸ ಬಾಕಿ ಇದೆ", ok: "ಮುಂದಿನ ಹಂತಕ್ಕೆ ಸಿದ್ಧ" }[level];
+  const kn = { stop: "ನಿಲ್ಲಿಸಿ: ಹೀಗೆ ಮುಂದುವರಿಯಲು ಆಗದು", red: "ಮೊದಲು ನ್ಯಾಯಾಲಯ / ಅಧಿಕಾರಿ ಬೇಕು", amber: `ಇನ್ನೂ ${out.length} ಕೆಲಸ ಬಾಕಿ ಇದೆ`, ok: "ಎಲ್ಲ ಸರಿ, ಮುಂದಿನ ಹಂತಕ್ಕೆ ಸಿದ್ಧ" }[level];
   return { level, headline, kn, items: out };
 }
 
-// After filing: the stages of a pauti (inheritance mutation) as the revenue office runs it.
-export const TRACK = [
-  { key: "filed", en: "Form-1 filed with the Village Accountant", kn: "ಫಾರಂ-1 ಸಲ್ಲಿಸಲಾಗಿದೆ", hint: "Write the acknowledgement number." },
-  { key: "ekyc", en: "VA did Aadhaar e-KYC of each heir (e-Pauti)", kn: "ವಾರಸುದಾರರ ಇ-ಕೆವೈಸಿ", hint: "Every heir gives an OTP to the Village Accountant." },
-  { key: "notice", en: "Public notice: 15 days for objections", kn: "15 ದಿನ ಸಾರ್ವಜನಿಕ ನೋಟಿಸ್", hint: "If anyone objects, the case becomes a dispute." },
-  { key: "order", en: "Tahsildar passed the mutation order", kn: "ತಹಶೀಲ್ದಾರ್ ಆದೇಶ", hint: "Sakala limit: 40 working days for an undisputed case." },
-  { key: "rtc", en: "New RTC shows the heirs' names", kn: "ಹೊಸ ಪಹಣಿಯಲ್ಲಿ ವಾರಸುದಾರರ ಹೆಸರು", hint: "Fetch the RTC again to check." },
-];
+// ---------- The road from today to the new RTC, per problem ----------
+// Each stage: who acts, and how long the office may take. `tick` stages are ticked by the worker as they happen; the
+// others follow from the case. Times are Sakala limits and notice periods (docs/sources.md, S-SAKALA), never promises.
+const J = {
+  cafe: { en: "Here: questions, papers, agreement", kn: "ಇಲ್ಲಿ: ಪ್ರಶ್ನೆ, ದಾಖಲೆ, ಒಪ್ಪಿಗೆ", hint: "You and the family, at this desk.", hintKn: "ನೀವು ಮತ್ತು ಕುಟುಂಬ, ಈ ಮೇಜಿನಲ್ಲಿ." },
+  tree: { en: "Nadakacheri gives the family tree certificate", kn: "ನಾಡಕಚೇರಿ ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರ ಕೊಡುತ್ತದೆ", hint: "Usually 14 working days.", hintKn: "ಸಾಮಾನ್ಯವಾಗಿ 14 ಕೆಲಸದ ದಿನ." },
+  filed: { tick: 1, en: "Form-1 filed with the Village Accountant", kn: "ಗ್ರಾಮ ಲೆಕ್ಕಾಧಿಕಾರಿಗೆ ಫಾರಂ-1 ಸಲ್ಲಿಸಿ", hint: "Write the acknowledgement number.", hintKn: "ಸ್ವೀಕೃತಿ ಸಂಖ್ಯೆ ಬರೆದಿಡಿ." },
+  ekyc: { tick: 1, en: "Each heir gives an Aadhaar OTP (e-Pauti)", kn: "ಪ್ರತಿ ವಾರಸುದಾರರ ಆಧಾರ್ OTP (ಇ-ಪೌತಿ)", hint: "The Village Accountant takes it. You never do.", hintKn: "ಗ್ರಾಮ ಲೆಕ್ಕಾಧಿಕಾರಿ ಪಡೆಯುತ್ತಾರೆ. ನೀವು ಪಡೆಯಬೇಡಿ." },
+  notice: { tick: 1, en: "Public notice: 15 days for objections", kn: "ಸಾರ್ವಜನಿಕ ನೋಟಿಸ್: ಆಕ್ಷೇಪಕ್ಕೆ 15 ದಿನ", hint: "If anyone objects, it becomes a dispute.", hintKn: "ಯಾರಾದರೂ ಆಕ್ಷೇಪಿಸಿದರೆ ಅದು ವಿವಾದ." },
+  order: { tick: 1, en: "Tahsildar passes the order", kn: "ತಹಶೀಲ್ದಾರ್ ಆದೇಶ", hint: "Sakala limit: 40 working days if nobody objects.", hintKn: "ಸಕಾಲ ಗಡುವು: ಆಕ್ಷೇಪ ಇಲ್ಲದಿದ್ದರೆ 40 ಕೆಲಸದ ದಿನ." },
+  rtc: { tick: 1, en: "New RTC shows the heirs' names", kn: "ಹೊಸ ಪಹಣಿಯಲ್ಲಿ ವಾರಸುದಾರರ ಹೆಸರು", hint: "Fetch the RTC again and check.", hintKn: "ಪಹಣಿಯನ್ನು ಮತ್ತೆ ತಂದು ನೋಡಿ." },
+};
+const deed = { en: "Deed registered at the Sub-Registrar", kn: "ಉಪನೋಂದಣಿ ಕಚೇರಿಯಲ್ಲಿ ಪತ್ರ ನೋಂದಣಿ", hint: "Only a registered deed moves land.", hintKn: "ನೋಂದಾಯಿತ ಪತ್ರ ಮಾತ್ರ ಮಾನ್ಯ." };
+const started = { tick: 1, en: "The change (mutation) starts", kn: "ಮ್ಯುಟೇಶನ್ ಆರಂಭ", hint: "Kaveri tells Bhoomi. If nothing in 30 days, apply at the Nadakacheri.", hintKn: "ಕಾವೇರಿಯಿಂದ ಭೂಮಿಗೆ ಹೋಗುತ್ತದೆ. 30 ದಿನದಲ್ಲಿ ಆಗದಿದ್ದರೆ ನಾಡಕಚೇರಿಯಲ್ಲಿ ಅರ್ಜಿ." };
+const newRtc = (en, kn) => ({ ...J.rtc, en, kn });
+const byDeed = [["cafe", J.cafe], ["deed", deed], ["filed", started],
+  ["notice", { ...J.notice, en: "Public notice: 7 days for objections", kn: "ಸಾರ್ವಜನಿಕ ನೋಟಿಸ್: ಆಕ್ಷೇಪಕ್ಕೆ 7 ದಿನ" }],
+  ["order", { ...J.order, hint: "Sakala limit: 32 working days if nobody objects.", hintKn: "ಸಕಾಲ ಗಡುವು: ಆಕ್ಷೇಪ ಇಲ್ಲದಿದ್ದರೆ 32 ಕೆಲಸದ ದಿನ." }],
+  ["rtc", newRtc("New RTC shows the new owner", "ಹೊಸ ಪಹಣಿಯಲ್ಲಿ ಹೊಸ ಮಾಲೀಕರ ಹೆಸರು")]];
+const plainOrder = { tick: 1, en: "The officer decides", kn: "ಅಧಿಕಾರಿ ತೀರ್ಮಾನ", hint: "Ask for the order in writing.", hintKn: "ಆದೇಶವನ್ನು ಬರಹದಲ್ಲಿ ಕೇಳಿ." };
+export const JOURNEYS = {
+  died: Object.entries(J), sold: byDeed, gift: byDeed,
+  partition: [["cafe", J.cafe], ["sketch", { en: "Survey office gives the 11E sketch", kn: "ಭೂಮಾಪನ ಕಚೇರಿ 11ಇ ನಕ್ಷೆ ಕೊಡುತ್ತದೆ", hint: "The deed needs it.", hintKn: "ಪತ್ರಕ್ಕೆ ಅದು ಬೇಕು." }],
+    ["deed", { ...deed, en: "Partition deed registered, or court decree", kn: "ವಿಭಾಗಪತ್ರ ನೋಂದಣಿ, ಅಥವಾ ನ್ಯಾಯಾಲಯ ಆದೇಶ" }], ["filed", started], ["order", { ...J.order, hint: "Ask the office for the time limit.", hintKn: "ಗಡುವನ್ನು ಕಚೇರಿಯಲ್ಲಿ ಕೇಳಿ." }],
+    ["rtc", newRtc("New RTC shows each part", "ಹೊಸ ಪಹಣಿಯಲ್ಲಿ ಪ್ರತಿ ಭಾಗ")]],
+  correction: [["cafe", J.cafe], ["filed", { tick: 1, en: "Applied at the taluk or survey office", kn: "ತಾಲ್ಲೂಕು ಅಥವಾ ಭೂಮಾಪನ ಕಚೇರಿಯಲ್ಲಿ ಅರ್ಜಿ", hint: "Name: Tahsildar. Size or number: survey office first.", hintKn: "ಹೆಸರು: ತಹಶೀಲ್ದಾರ್. ವಿಸ್ತೀರ್ಣ / ನಂಬರ್: ಮೊದಲು ಭೂಮಾಪನ." }], ["order", plainOrder],
+    ["rtc", newRtc("New RTC is correct", "ಹೊಸ ಪಹಣಿ ಸರಿಯಾಗಿದೆ")]],
+  stuck: [["cafe", J.cafe], ["filed", { tick: 1, en: "Followed up, applied again, or appealed", kn: "ವಿಚಾರಣೆ, ಮತ್ತೆ ಅರ್ಜಿ, ಅಥವಾ ಮೇಲ್ಮನವಿ", hint: "Write the new number.", hintKn: "ಹೊಸ ಸಂಖ್ಯೆ ಬರೆದಿಡಿ." }], ["order", plainOrder], ["rtc", newRtc("New RTC shows the change", "ಹೊಸ ಪಹಣಿಯಲ್ಲಿ ಬದಲಾವಣೆ")]],
+  check: [["cafe", J.cafe], ["ec", { en: "EC from Kaveri is read", kn: "ಕಾವೇರಿಯ ಋಣಭಾರ ಪ್ರಮಾಣಪತ್ರ ಓದಲಾಗಿದೆ", hint: "Last 30 years.", hintKn: "ಕಳೆದ 30 ವರ್ಷ." }],
+    ["again", { tick: 1, en: "Checked again on the day they sign", kn: "ಸಹಿ ಮಾಡುವ ದಿನ ಮತ್ತೆ ಪರಿಶೀಲನೆ", hint: "A result is good for 72 hours only.", hintKn: "ಫಲಿತಾಂಶ 72 ಗಂಟೆ ಮಾತ್ರ ಮಾನ್ಯ." }]],
+  dispute: [["cafe", J.cafe], ["aid", { tick: 1, en: "Family meets the free lawyer (DLSA)", kn: "ಕುಟುಂಬ ಉಚಿತ ವಕೀಲರನ್ನು (DLSA) ಭೇಟಿಯಾಗುತ್ತದೆ", hint: "Give them the case summary.", hintKn: "ಪ್ರಕರಣದ ಸಾರಾಂಶ ಕೊಡಿ." }],
+    ["order", { ...plainOrder, en: "The officer or the court decides", kn: "ಅಧಿಕಾರಿ ಅಥವಾ ನ್ಯಾಯಾಲಯದ ತೀರ್ಮಾನ" }], ["rtc", newRtc("RTC changes only after that", "ನಂತರವೇ ಪಹಣಿ ಬದಲಾಗುತ್ತದೆ")]],
+};
+// Where the case stands on its road. The first stage not yet done is "now"; nothing after it is claimed as done.
+export function journey(c, v = verdict(c)) {
+  const a = c.answers || {}, p = c.papers || {}, t = c.track || {};
+  const auto = {
+    cafe: !v.items.some((x) => x.at === "desk" || x.at === "family"),
+    tree: p.tree === "have" && p.treeMatches === "yes", deed: a.deed === "registered" || ((a.how === "deed" || a.how === "court") && !!a.docNo),
+    sketch: a.sketch === "have", ec: a.ec === "clean" || a.ec === "entries",
+  };
+  const list = (JOURNEYS[c.problem] || JOURNEYS.died).map(([key, s]) => ({ key, ...s, done: s.tick ? !!t[key] : !!auto[key] }));
+  const now = list.findIndex((s) => !s.done);
+  return list.map((s, i) => ({ ...s, state: s.done ? "done" : i === now ? "now" : "later" }));
+}
+
+// The one thing to do next. Worst first: a block, then what this desk can finish, the family's part, the office, the
+// signature (always a person's), then the road after filing.
+export function nextAction(c, v = verdict(c), now = Date.now()) {
+  const at = (...ks) => v.items.filter((x) => ks.includes(x.at));
+  const one = (kind, x, n = 1) => ({ kind, n, en: x.title, kn: x.kn || x.title, todo: x.todo, todoKn: x.todoKn || x.todo, go: x.where, q: x.q });
+  if (!c.problem || !c.consent) return one("desk", v.items.find((x) => x.where === "start"));
+  const so = c.signoff, fresh = so && now <= so.expires;
+  if (v.level === "stop" || v.level === "red") return fresh ? { kind: "print", en: "Print the slip and explain it to the family", kn: "ಚೀಟಿ ಮುದ್ರಿಸಿ, ಕುಟುಂಬಕ್ಕೆ ವಿವರಿಸಿ" }
+    : { ...one("blocked", v.items[0]), sign: true };
+  const desk = at("desk"); if (desk.length) return one("desk", desk[0], desk.length);
+  const fam = at("family"); if (fam.length) return one("family", fam[0], fam.length);
+  if (v.items.length) return { ...one("office", v.items[0], v.items.length), place: PLACES[v.items[0].at] };
+  const filed = Object.keys(c.track || {}).some((k) => (JOURNEYS[c.problem] || []).some(([j, x]) => j === k && x.tick) && c.track[k]);
+  if (!fresh && !filed) return so ? { kind: "stale", en: "72 hours have passed: fetch the RTC again", kn: "72 ಗಂಟೆ ಕಳೆದಿದೆ: ಪಹಣಿ ಮತ್ತೆ ತನ್ನಿ", go: "land", q: "find" } : { kind: "sign", en: "Read it once more and sign", kn: "ಮತ್ತೊಮ್ಮೆ ಓದಿ ಸಹಿ ಮಾಡಿ" };
+  const s = journey(c, v).find((x) => x.state === "now");
+  return s ? { kind: "track", en: s.en, kn: s.kn, key: s.key } : { kind: "finished", en: "Finished", kn: "ಮುಗಿದಿದೆ" };
+}

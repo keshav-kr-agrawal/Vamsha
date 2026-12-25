@@ -1,6 +1,31 @@
 # HANDOFF (keep current)
 
 
+## 25 Dec 2026, café desk rebuilt for the café worker (branch `claude/peaceful-pascal-npjuz9`)
+The desk at /cafe now fits its reader (a café worker in a taluk, Kannada first, cheap phone or shared laptop, a grieving family
+across the table), and the workflow is visible from the first question to the new RTC. /app is unchanged.
+- **Look:** Kannada leads, English is the small second line, and one tap makes English lead. One stylesheet, `web/css/cafe.css`
+  (replaces `wizard.css` and `ka.css`). The mascots, speech bubbles and four intro screens are gone; first run asks language, name and place.
+- **Order of work:** Listen (problem, land), The family (who died, will, family), Papers and agreement, What to do. One question is
+  open at a time; answered ones fold and can be changed; any can be left for later. No step opens before the family says yes to the notice.
+- **Result page:** the answer, ONE next action, what is left grouped by where it gets done, the signature, print, then the road from
+  today to the new RTC with ticks. Each problem has its own road (`JOURNEYS`, `journey()`, `nextAction()` in `core/wizard.mjs`).
+- **Rules fixed:** a child's guardian and an out-of-state heir's e-KYC plan can now be recorded, so those families can reach green. A
+  photographed paper that differs from Bhoomi is an amber finding; a person can clear only a spelling difference in a name. An objection is red.
+  Ticking the road no longer wipes the signature.
+- **Consent notice** now says the reading software (AI) sees the papers. The old "deleted after 90 days" line is gone because
+  nothing did that; "Delete this case" is in the steps list instead (it removes the case from this browser).
+- **For the stage:** F and Shift+F work only in practice mode: open `/cafe?demo=1` (the website's "Open the desk" links do) or tick
+  it on the home page; `?demo=0` turns it off. A case filled this way prints "SAMPLE FAMILY".
+- **Website:** "Open the desk" opens /cafe; "Reviewer's view" opens /app.
+- **NOT CHECKED: the Kannada.** It is a draft and needs a Kannada speaker before a real family sees it. Findings: `core/wizard-kn.mjs`
+  (set `KN_CHECKED = true` after). Questions and buttons: `web/js/wizard.js`. Roads and route questions: `core/wizard.mjs`.
+- **Still open:** Form-1 and the family statement print mostly in English. An unregistered will, a government restriction or a
+  pending mutation keeps Form-1 a draft with no way to clear it on this desk. The helpers' own notes come back in English.
+- **Tested:** `npm test` (120), `npm run selftest` (22), build, and a browser walk: the inheritance case at phone and laptop size, the other seven problems at phone size.
+  **Not tested here:** live Bhoomi and e-Chawadi, live Sarvam and Lyzr from this desk, a real phone, a real printer, read-aloud.
+
+
 ## 19 Dec 2026, Lyzr orchestration you can show in Agent Studio
 - `vamsha-orchestrator` (Lyzr id 6b2659b7ecd9a9f2e839177c) is a manager agent with the other 11 Vamsha agents attached
   as managed agents, each with a one-line "when to use" (`scripts/lyzr-orchestrator.mjs`; re-running creates another).
@@ -9,7 +34,7 @@
 - The desk does NOT use it: the desk calls each agent itself so code gates sit between every step. This is for showing
   the orchestration inside Lyzr. The 12 desk agents were not changed.
 
-## 19 Dec 2026, café desk at /cafe (web/cafe.html, js/wizard.js, css/wizard.css, core/wizard.mjs)
+## 19 Dec 2026, café desk at /cafe, first version (look, steps and helpers replaced on 25 Dec, see above)
 A one-question-at-a-time desk for the JanAI Café worker. The detailed desk at /app is untouched.
 - Starts with "What brought them in?": owner died, bought the land, gift, partition, wrong RTC entry, stuck application, sale/loan check, dispute. Only "owner died" asks who died; for the rest it asks which RTC owner and whether that owner is alive (never assumed). If the owner has died, one button switches the case to the inheritance steps.
 - Steps follow the problem: died = Problem, Land, Who died, Will, Family, Heirs agree, Result; others = Problem, Land, Details, Result. Details questions and their red/amber findings are in core/wizard.mjs (ROUTE_QS, routeItems).
