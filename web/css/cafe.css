@@ -24,11 +24,12 @@ small { font-size: 15px; color: var(--ink-soft); font-weight: 400; }
 h1:focus { outline: none; }
 ::selection { background: var(--y-300); }
 
-/* two languages: the chosen one leads, the other sits under it */
+/* one language on the screen at a time (web/js/lang.js, S() and T()); Kannada letters need a little more line */
 .t { display: inline-flex; flex-direction: column; min-width: 0; }
-.t2 { font-size: .74em; font-weight: 400; font-stretch: 100%; color: var(--ink-soft); line-height: 1.35; letter-spacing: 0; }
-h1 .t2 { font-size: 20px; margin-top: 2px; } h2 .t2 { font-size: 16px; }
-.t1[lang=kn] { line-height: 1.32; }
+html[lang=kn] :is(h1, .verdict__h) { line-height: 1.24; }
+/* one screen fades into the next, on this page and between pages */
+@view-transition { navigation: auto; }
+::view-transition { pointer-events: none; } ::view-transition-group(root) { animation-duration: .2s; } ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
 
 /* header: part of the table */
 .bar { display: flex; align-items: center; gap: 6px; padding: 12px 28px; }
@@ -40,7 +41,7 @@ h1 .t2 { font-size: 20px; margin-top: 2px; } h2 .t2 { font-size: 16px; }
 .lang span { display: grid; place-items: center; padding: 0 13px; border-radius: 9px; } .lang .on { background: var(--ink); color: #fff; font-weight: 600; }
 
 .wrap { flex: 1; width: 100%; display: flex; flex-direction: column; } .wrap > * { flex: 1; }
-.foot { padding: 14px 40px 20px; font-size: 14px; color: var(--ink-soft); display: flex; gap: 6px 18px; flex-wrap: wrap; background: #fff; }
+.foot { align-items: center; padding: 14px 40px 20px; font-size: 14px; color: var(--ink-soft); display: flex; gap: 6px 18px; flex-wrap: wrap; background: #fff; }
 .foot a { color: inherit; }
 
 /* buttons: one black button on a screen, the thing to do next; everything else is quiet */
@@ -142,7 +143,7 @@ input[type=checkbox] { appearance: none; width: 30px; height: 30px; flex: none; 
 .gov { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 0 4px; border-top: 1px solid var(--rule); } .gov__t { flex: 1; min-width: 0; } .gov b { font-size: 17px; font-weight: 600; } .gov p { font-size: 16px; color: var(--ink-soft); line-height: 1.4; } .gov input { margin-top: 10px; }
 .note { margin: 14px 0; padding: 12px 16px; border-radius: 12px; background: var(--paper-2); } .note b { font-weight: 600; } .note div { font-size: 16px; } .note ul { padding-left: 20px; list-style: disc; }
 .note--ok { background: var(--leaf-100); } .note--warn { background: var(--y-100); } .note--bad { background: var(--red-100); } .note--bad > b { color: var(--red); }
-.nav { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 12px; margin-top: 32px; } .nav > .btn:not(.btn--go) { background: none; min-height: 62px; text-decoration: underline; text-underline-offset: 5px; font-weight: 500; } .nav > .btn:first-child:last-child, .nav > span + .btn, .nav > .btn:has(+ span) { padding-left: 0; }
+.nav { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 12px; margin-top: 32px; } .nav > .btn:not(.btn--go) { background: none; min-height: 62px; text-decoration: underline; text-underline-offset: 5px; font-weight: 500; } .nav > .btn:not(.btn--go):first-child:last-child, .nav > span + .btn, .nav > .btn:has(+ span) { padding-left: 0; }
 .demobar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 26px; padding: 2px 16px; border-radius: var(--r); background: var(--paper-2); font-size: 16px; } .demobar .link { font-size: 16px; }
 .msg { margin-top: 14px; padding: 12px 16px; background: var(--paper-2); border-radius: 12px; }
 
@@ -227,3 +228,5 @@ select.quiet { field-sizing: content; width: auto; max-width: 62%; min-height: 4
   .q__foot .btn--go, .next .btn { width: 100%; } .grp { grid-template-columns: 1fr; } .gov { flex-wrap: wrap; } .gov .btn { width: 100%; } .sheet { padding: 20px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } .k--new > .k, .stamp--new { animation: none; } }
+footer a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 350px) { .bar__logo span { display: none; } }

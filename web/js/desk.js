@@ -1,8 +1,8 @@
-// The operator's desk. Everything the rules decide comes from /core (the same code the tests and the self-test
-// run); this file only shows the case and records what people do. OCR runs here, in the browser (Tesseract,
-// vendored, offline). Papers and the case log stay in this browser (IndexedDB); agents get OCR text only.
+// The reviewer's desk. One case, six steps, one thing to do on each screen: papers, questions, who must sign, a second
+// person, the result, filing. Everything the rules decide comes from /core (the same code the tests and the self-test
+// run); this file shows the case and records what people do. Papers and the case log stay in this browser (IndexedDB)
+// and, when the server has a store, there too. Agents get text only and can only advise.
 import * as C from "../core/case.mjs";
-import { normalise } from "../core/ocr.mjs";
 import { SPECS } from "../core/fields.mjs";
 import { imageSignals } from "../core/imagesig.mjs";
 import { reportPdf } from "../core/report.mjs";
@@ -15,601 +15,532 @@ import { runManager } from "../core/manager.mjs";
 import { consentState, consentRequest, esignConfig, SANDBOX_LABEL } from "../core/esign.mjs";
 import { sha256 } from "../core/attest.mjs";
 import { NOTICE, noticeHash, dpdpState, dpdpRefuse } from "../core/dpdp.mjs";
-import { toGrey, findPage, warp, estimateSkew } from "../core/dewarp.mjs";
 import { valuation, lenderData, lenderPdf } from "../core/lender.mjs";
 import { inr } from "../core/value.mjs";
+import { answersFor } from "../core/selftest.mjs";
+import { kn } from "../core/desk-kn.mjs";
+import { ocr, straighten, enhanced, crop, signatureBox, loadImg } from "./desk-paper.js";
+import { smooth, printPage } from "./shared.js";
+import { S, K, FIELD, NAME, fieldName, paperTitle, nick } from "./words.js";
 
-const $ = (s) => document.querySelector(s);
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const KINDS = { rtc: "RTC (Pahani)", official_rtc: "RTC (Pahani), official copy", death: "Death certificate", family_tree: "Family tree certificate", will: "Will", ref_signature: "Earlier registered document (signature page)", old_record: "Old record / other" };
-
-let INDEX = [], key = null, log = [], sel = null, selField = null, view = "orig", hoursLater = 0, api = null, busy = false;
-const images = new Map(); // paperId -> HTMLImageElement
-const clips = new Map();  // personId -> blob URL (kept in memory only, never in the log or the report)
+let lang = vamshaLang.get();
+const E = (s) => esc(K(s));
+const raw = (v) => `<span data-raw>${esc(v)}</span>`;          // a value from a paper: never translated
+const when = (iso) => esc(C.fmtIst(iso)).replace(" IST", "");
+const MAKER = "Meena (operator)", CHECKER = "Ravi (second reviewer)";
+const KINDS = { official_rtc: "RTC (Pahani), official copy", rtc: "RTC (Pahani)", death: "Death certificate", family_tree: "Family tree certificate", will: "Will", ref_signature: "Earlier registered document (signature page)", old_record: "Old record / other" };
+let INDEX = [], OCR = {}, key = null, log = [], step = null, api = null, hoursLater = 0, lastRun = null, busy = "";
+let ui = {};                       // what is open on the screen; never part of the case
+const images = new Map(), clips = new Map(); // clips stay in memory only: never in the log, never on disk
 const now = () => new Date(Date.now() + hoursLater * 3600e3);
-const who = () => $("#who").value;
 const st = () => C.reduce(log);
+const isDemo = () => INDEX.some((c) => c.key === key);
+const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => localStorage.setItem(k, JSON.stringify(v)) };
+const maker = () => (isDemo() ? MAKER : store.get("vamsha.worker")?.name || MAKER);
+const checker = () => (isDemo() ? CHECKER : store.get("vamsha.desk.second") || CHECKER);
+const who = () => (step === "second" ? checker() : maker());
 
-// ---------- storage (IndexedDB, this browser only) ----------
+// ---------- storage ----------
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open("vamsha-desk", 1); r.onupgradeneeded = () => r.result.createObjectStore("cases"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-async function save() { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").put(log, key); sync(); }
-// The durable store on the server (SQLite, hash-chained). The browser copy stays the working copy; the server
-// re-checks every event against the same rules. If the server or its store is off, the desk says so and carries on.
-const synced = new Map(); let storeNote = "", syncing = Promise.resolve();
-function sync() { syncing = syncing.then(syncNow, syncNow); return syncing; }
-async function syncNow() {
-  const a = await health(); if (!a || !a.store) { storeNote = "Case store: off (browser copy only)."; return; }
+const tx = async (mode, f) => { const db = await idb(); return new Promise((res) => { const r = f(db.transaction("cases", mode).objectStore("cases")); r.onsuccess = () => res(r.result ?? null); r.onerror = () => res(null); }); };
+const load = (k) => tx("readonly", (s) => s.get(k)), drop = (k) => tx("readwrite", (s) => s.delete(k)), keysAll = () => tx("readonly", (s) => s.getAllKeys());
+async function save() { await tx("readwrite", (s) => s.put(log, key)); sync(); }
+// The durable store on the server (SQLite, hash-chained). The browser copy stays the working copy; the server re-checks
+// every event against the same rules. If the server or its store is off, the desk says so and carries on.
+const synced = new Map(); let storeNote = ["", ""], syncing = Promise.resolve();
+function sync() { const k = key, l = log; syncing = syncing.then(() => syncNow(k, l), () => syncNow(k, l)); return syncing; }
+async function syncNow(k, l) {
+  const a = await health(); if (!a || !a.store) { storeNote = ["Saved in this browser only.", "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಮಾತ್ರ ಉಳಿಸಿದೆ."]; return; }
   try {
-    if (!synced.has(key)) { const r = await fetch(`api/cases/${encodeURIComponent(key)}`, { cache: "no-store" }).then((x) => x.json()); synced.set(key, r.events.length); }
-    const from = synced.get(key); if (from >= log.length) return;
-    const r = await fetch(`api/cases/${encodeURIComponent(key)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from, events: log.slice(from) }) });
-    const j = await r.json(); if (j.ok) { synced.set(key, j.seq); storeNote = `Case store: ${j.seq} events saved on the server, head ${j.head.slice(0, 12)}…`; } else storeNote = `Case store: not saved (${j.error || j.reason}).`;
-  } catch (e) { storeNote = "Case store: server not reachable; browser copy only."; }
-  const el = $("#storeNote"); if (el) el.textContent = storeNote;
+    if (!synced.has(k)) { const r = await fetch(`api/cases/${encodeURIComponent(k)}`, { cache: "no-store" }).then((x) => x.json()); synced.set(k, r.events.length); }
+    const from = synced.get(k); if (from >= l.length) return;
+    const j = await fetch(`api/cases/${encodeURIComponent(k)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from, events: l.slice(from) }) }).then((r) => r.json());
+    if (j.ok) { synced.set(k, j.seq); storeNote = [`Also saved on the server: ${j.seq} entries, chain head ${j.head.slice(0, 12)}…`, `ಸರ್ವರ್‌ನಲ್ಲೂ ಉಳಿಸಿದೆ: ${j.seq} ನಮೂದು, ${j.head.slice(0, 12)}…`]; } else storeNote = [`Not saved on the server (${j.error || j.reason}).`, "ಸರ್ವರ್‌ನಲ್ಲಿ ಉಳಿಸಿಲ್ಲ."];
+  } catch { storeNote = ["The server did not answer; saved in this browser.", "ಸರ್ವರ್ ಉತ್ತರಿಸಲಿಲ್ಲ; ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಉಳಿಸಿದೆ."]; }
 }
-async function load(k) { const db = await idb(); return new Promise((res) => { const r = db.transaction("cases").objectStore("cases").get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); }
-async function drop(k) { const db = await idb(); db.transaction("cases", "readwrite").objectStore("cases").delete(k); }
-
-// ---------- OCR ----------
-let worker = null;
-async function ocr(src, size) {
-  if (!worker) {
-    const abs = (p) => new URL(p, location.href).href;
-    worker = await Tesseract.createWorker(["kan", "eng"], 1, { workerPath: abs("vendor/tesseract/worker.min.js"), corePath: abs("vendor/tesseract/core"), langPath: abs("vendor/tesseract/lang"), gzip: true });
-  }
-  const r = await worker.recognize(src, {}, { blocks: true });
-  return normalise(r.data, size);
-}
-const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 // ---------- agents (Lyzr via the server when it has a key; otherwise the labelled local fallback) ----------
 async function health() {
   if (api !== null) return api;
   try { const r = await fetch("api/health", { cache: "no-store" }); api = r.ok ? await r.json() : false; } catch { api = false; }
-  $("#runtime").textContent = api ? `Agents: ${api.runtime}.` : "Agents: in this browser, local fallback (no server, no Lyzr key).";
-  return api;
+  chrome(); return api;
 }
 async function agent(job, input) {
   if (await health()) { try { const r = await fetch(`api/agent/${job}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ input, caseId: key }) }); if (r.ok) return r.json(); } catch {} }
   const a = await import("../core/agents.mjs"); return a.runAgent(job, input, { lyzr: null });
 }
-async function agentEvent(job, paperId, input) {
-  const r = await agent(job, input);
-  log.push({ type: "agent", job, paperId, component: r.component, out: r.out, by: `agent:${job}`, at: now().toISOString() });
+async function agentEvent(job, paperId, input) { const r = await agent(job, input); log.push({ type: "agent", job, paperId, component: r.component, out: r.out, by: `agent:${job}`, at: now().toISOString() }); }
+const agentName = (c) => /^lyzr/i.test(c || "") ? S(c, "Lyzr ಸಹಾಯಕ") : S("this computer, without the online helper", "ಆನ್‌ಲೈನ್ ಸಹಾಯಕ ಇಲ್ಲದೆ, ಈ ಕಂಪ್ಯೂಟರ್");
+
+// ---------- papers ----------
+async function askAgents(id) {
+  const p = st().papers[id];
+  if (p.gate.readable && SPECS[p.kind]?.length) await agentEvent("reader", id, { kind: p.kind, lines: p.ocr.lines, keys: SPECS[p.kind].map((s) => s[0]) });
+  if (p.role === "family" && ["rtc", "will", "death"].includes(p.kind)) await agentEvent("skeptic", id, { kind: p.kind, fields: Object.fromEntries(Object.values(p.fields).filter((f) => f.value).map((f) => [f.key, f.value])) });
+  if (p.kind === "will") await agentEvent("will_checker", id, { lines: p.ocr.lines });
+}
+async function addPaper({ paperId, kind, title, role, file, ref, bytes, original = null, clean = null }) {
+  const img = await loadImg(file); images.set(paperId, img); const o = await ocr(img);
+  log.push(C.addPaperEvent({ paperId, kind, title, role, file, ocr: o, signals: bytes && role === "family" ? imageSignals(bytes) : [], by: maker(), at: now().toISOString(), ref, original, clean }));
+  await askAgents(paperId); await save();
+}
+// A demo paper opens with the reading Tesseract made of it earlier (test/fixtures/ocr.json, the file the tests use), so
+// the case opens at once on a slow phone. "Read it again, live" on each paper runs Tesseract here and compares.
+function demoPaper(p, recheck = false) {
+  const official = p.kind === "official_rtc";
+  log.push(C.addPaperEvent({ paperId: p.id, kind: p.kind, title: p.title + (recheck ? " (re-check)" : ""), role: official ? "official" : "family", file: p.file, ocr: OCR[p.file.split("/").pop()], signals: [], by: MAKER, at: now().toISOString(), ref: official ? `Bhoomi RTC (simulated)${recheck ? ", re-check" : ""}` : null }));
+}
+async function openCase(k, at = null) {
+  key = k; hoursLater = 0; lastRun = null; ui = {}; images.clear(); step = null;
+  log = (await load(k)) || [];
+  if (!log.length) { const c = INDEX.find((x) => x.key === k); if (!c) return home(); log = [{ type: "open", caseId: k, at: now().toISOString(), by: MAKER }]; c.papers.forEach((p) => demoPaper(p)); await save(); }
+  const s = st(); await Promise.all(s.order.map(async (id) => { if (s.papers[id].file) try { images.set(id, await loadImg(s.papers[id].file)); } catch {} }));
+  go(STEPS.some((x) => x[0] === at) || at === "behind" ? at : firstOpen());
 }
 
-// ---------- adding a paper ----------
-// Straighten a photographed page before reading it (core/dewarp.mjs): corners → perspective, then text tilt.
-// Returns null when nothing needed doing; the original photo is always kept on the paper.
-async function straighten(dataUrl) {
-  const img = await loadImg(dataUrl); const k = Math.min(1, 3000 / Math.max(img.naturalWidth, img.naturalHeight));
-  let c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-  let x = c.getContext("2d"); x.drawImage(img, 0, 0, c.width, c.height);
-  let px = x.getImageData(0, 0, c.width, c.height); const did = [];
-  const page = findPage(toGrey(px.data, c.width, c.height), c.width, c.height);
-  if (page?.ok) { const out = warp(px.data, c.width, c.height, page.quad); if (out) { c = document.createElement("canvas"); c.width = out.w; c.height = out.h; x = c.getContext("2d"); px = new ImageData(out.rgba, out.w, out.h); x.putImageData(px, 0, 0); did.push("page corners found, perspective undone"); } }
-  const sk = estimateSkew(toGrey(px.data, c.width, c.height), c.width, c.height);
-  if (sk.confident && Math.abs(sk.angle) >= 0.5) {
-    const r = (-sk.angle * Math.PI) / 180, W = c.width, H = c.height; const R = document.createElement("canvas");
-    R.width = Math.round(Math.abs(W * Math.cos(r)) + Math.abs(H * Math.sin(r))); R.height = Math.round(Math.abs(W * Math.sin(r)) + Math.abs(H * Math.cos(r)));
-    const y = R.getContext("2d"); y.fillStyle = "#fff"; y.fillRect(0, 0, R.width, R.height); y.translate(R.width / 2, R.height / 2); y.rotate(r); y.drawImage(c, -W / 2, -H / 2); c = R;
-    did.push(`text turned ${-sk.angle}° level`);
-  }
-  if (!did.length) return { file: null, note: page?.why ? `not straightened: ${page.why}` : "already straight" };
-  return { file: c.toDataURL("image/jpeg", 0.92), note: did.join("; ") };
+// ---------- every action is checked by the rules before it is written ----------
+function act(e, by = who(), quiet = false) {
+  const full = { ...e, by, at: now().toISOString() }; const why = C.refuse(log, full, now());
+  if (why) { toast(K(why)); return false; }
+  log.push(full); save(); if (!quiet) redraw(); return true;
 }
 
-async function addPaper({ paperId, kind, title, role, file, ref, bytes, signals = true, original = null, clean = null }) {
-  progress(`Reading “${title}” with Tesseract (Kannada + English), in this browser…`);
-  const img = await loadImg(file); images.set(paperId, img);
-  const o = await ocr(img, { w: img.naturalWidth, h: img.naturalHeight });
-  const sig = signals && bytes && role === "family" ? imageSignals(bytes) : [];
-  log.push(C.addPaperEvent({ paperId, kind, title, role, file, ocr: o, signals: sig, by: who(), at: now().toISOString(), ref, original, clean }));
-  const p = st().papers[paperId];
-  if (p.gate.readable && SPECS[kind]?.length) {
-    progress(`Second reading by the reader agent…`);
-    await agentEvent("reader", paperId, { kind, lines: o.lines, keys: SPECS[kind].map((s) => s[0]) });
-  }
-  if (role === "family" && ["rtc", "will", "death"].includes(kind)) await agentEvent("skeptic", paperId, { kind, fields: Object.fromEntries(Object.values(p.fields).filter((f) => f.value).map((f) => [f.key, f.value])) });
-  if (kind === "will") await agentEvent("will_checker", paperId, { lines: o.lines });
-  await save();
+// ---------- the six steps ----------
+const STEPS = [["papers", "Papers", "ದಾಖಲೆಗಳು"], ["questions", "Questions", "ಪ್ರಶ್ನೆಗಳು"], ["family", "Who must sign", "ಯಾರು ಸಹಿ ಮಾಡಬೇಕು"], ["second", "Second person", "ಎರಡನೇ ವ್ಯಕ್ತಿ"], ["result", "Result", "ಫಲಿತಾಂಶ"], ["file", "File and track", "ಅರ್ಜಿ, ಸ್ಥಿತಿ"]];
+function work(s = st(), v = C.status(s, now())) {
+  const papers = {}; let n = 0;
+  for (const id of s.order) { const f = Object.values(s.papers[id].fields);
+    const hand = [...f.filter((x) => x.status === "needs_human"), ...v.flags.filter((x) => !x.cleared && x.id.startsWith(`missing:${id}:`)).map((x) => ({ key: x.id.split(":")[2], missing: true }))];
+    papers[id] = { sug: f.filter((x) => x.status === "suggested"), hand }; n += papers[id].sug.length + hand.length; }
+  const asks = questionsFor(s).filter((q) => !s.facts[q.key]);
+  const ids = Object.values(s.identities), lastId = ids.at(-1); const cards = [];
+  if (lastId && !lastId.review) cards.push({ t: "id", i: lastId });
+  if (s.order.some((id) => s.papers[id].kind === "will")) for (const k of Object.keys(C.WILL_ITEMS)) if (!s.will[k]) cards.push({ t: "will", k });
+  for (const f of v.flags) if (f.clearable && !f.cleared) cards.push({ t: "flag", f });
+  return { papers, n, asks, cards, video: !lastId || lastId.review?.mark === "redo", tree: !!v.triage.heirs.tree };
+}
+function states(s, v, w) {
+  const t = trackState(s, now());
+  return { papers: !s.order.length || w.n ? "open" : "done", questions: w.asks.length ? "open" : "done", family: s.order.length && v.triage.heirs.problems.length ? "warn" : w.video || !w.tree ? "open" : "done", second: w.cards.length || w.video ? "open" : "done",
+    result: v.cleared ? "done" : w.n || w.asks.length || w.cards.length || w.video ? "open" : "bad", file: t.stage === "not filed" ? "open" : "done" };
+}
+function firstOpen() { const s = st(), v = C.status(s, now()), w = work(s, v), x = states(s, v, w); return ["papers", "questions", "family", "second"].find((k) => k === "family" ? w.video : x[k] === "open") || "result"; }
+
+const wide = matchMedia("(min-width: 1024px)");
+function go(k, push = true) {
+  if (k !== "second") ui.checking = false; ui.edit = ui.own = null; step = k;
+  const h = `#${encodeURIComponent(key)}/${k}`; if (push && location.hash !== h) history.pushState(null, "", h);
+  return smooth(() => { draw(); scrollTo({ top: 0 }); focusTitle(); });
+}
+function focusTitle() { const h = $("#view h1"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+// The same screen with one thing changed: keep the scroll and any fold that is open.
+function redraw(top = false) { const open = $$("#view details[id]").filter((d) => d.open).map((d) => d.id); smooth(() => { draw(); for (const id of open) { const d = document.getElementById(id); if (d) d.open = true; } if (top) { const a = $("#view .now") || $("#view h1"); const r = a?.getBoundingClientRect(); if (r && (r.top < 0 || r.top > innerHeight * .6)) scrollTo({ top: Math.max(0, scrollY + r.top - 90) }); focusTitle(); } }); }
+
+function chrome() {
+  document.title = S("Vamsha, checking desk", "ವಂಶ, ಪರಿಶೀಲನೆ");
+  $("#runtime").textContent = api === null ? "" : api ? (/lyzr/i.test(api.agents || "") ? S("Helpers run on Lyzr.", "ಸಹಾಯಕರು Lyzr ನಲ್ಲಿ.") : S("Helpers run on this server (no Lyzr key).", "ಸಹಾಯಕರು ಈ ಸರ್ವರ್‌ನಲ್ಲಿ (Lyzr ಕೀ ಇಲ್ಲ).")) : S("Helpers run in this browser (no server).", "ಸಹಾಯಕರು ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ (ಸರ್ವರ್ ಇಲ್ಲ).");
+}
+const ic = (n, z = 20) => `<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${{ ok: "M5 12.5l4.5 4.5L19 7.5", go: "M9 5l7 7-7 7", back: "M15 5l-7 7 7 7", stop: "M6 6l12 12M18 6L6 18", eye: "M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z", wait: "M12 7v5l3 2M12 3a9 9 0 100 18 9 9 0 000-18z" }[n]}"/></svg>`;
+const btn = (label, d, cls = "") => `<button type="button" class="btn ${cls}" data-do="${d}">${label}</button>`;
+const next = (label, d, back = null) => `<div class="nav nav--go">${btn(label, d, "btn--go btn--next")}${back ? btn(S("Back", "ಹಿಂದೆ"), back) : ""}</div>`;
+
+const CASE_TXT = { clean: ["Everything agrees: a will to a son and a neighbour", "ಎಲ್ಲವೂ ಸರಿ: ಮಗನಿಗೂ ನೆರೆಯವರಿಗೂ ಉಯಿಲು"], fake: ["The family's RTC copy was altered", "ಕುಟುಂಬದ ಪಹಣಿ ಪ್ರತಿ ತಿದ್ದಲಾಗಿದೆ"], sold: ["The land was sold after the first check", "ಮೊದಲ ಪರಿಶೀಲನೆಯ ನಂತರ ಜಮೀನು ಮಾರಾಟವಾಗಿದೆ"], will: ["A will with one witness and a different signature", "ಒಬ್ಬರೇ ಸಾಕ್ಷಿ, ಸಹಿ ಬೇರೆ ಇರುವ ಉಯಿಲು"], old: ["An old, faded record in older Kannada", "ಮಾಸಿದ ಹಳಗನ್ನಡ ದಾಖಲೆ"] };
+const ORDER = ["clean", "fake", "sold", "will", "old"];
+const caseName = (k) => CASE_TXT[k] ? S(...CASE_TXT[k]) : (() => { const s = st(); const o = C.officials(s).at(-1); const n = o && C.val(o, "owner"); return n ? raw(n) : S("New case", "ಹೊಸ ಪ್ರಕರಣ"); })();
+
+// ---------- home: which case ----------
+async function home(push = true) {
+  key = null; step = null; log = []; if (push && location.hash) history.pushState(null, "", location.pathname);
+  const all = await keysAll() || []; const rows = [];
+  for (const k of [...all.filter((x) => String(x).startsWith("new-")).reverse(), ...ORDER]) { const l = await load(k); let state = S("Not started", "ಇನ್ನೂ ಆರಂಭಿಸಿಲ್ಲ"), lv = "";
+    if (l) { const s = C.reduce(l), v = C.status(s, new Date()), w = work(s, v), x = states(s, v, w); const at = STEPS.find(([i]) => x[i] === "open" && i !== "file" && !(i === "result")); lv = at && !v.cleared ? "warn" : v.triage.colour === "GREEN" ? "ok" : v.triage.colour === "AMBER" ? "warn" : "red";
+      state = l.length <= s.order.length + 1 ? state : at ? `${S("Next", "ಮುಂದೆ")}: ${S(at[1], at[2])}` : K(v.triage.label).split(":")[0]; if (l.length <= s.order.length + 1) lv = ""; }
+    rows.push({ k, state, lv, l }); }
+  smooth(() => { chrome(); $("#view").innerHTML = `<div class="home"><section class="hi hi--rv"><h1>${S("Which case are you checking?", "ಯಾವ ಪ್ರಕರಣ ಪರಿಶೀಲಿಸುತ್ತೀರಿ?")}</h1><p class="lead">${S("Two people check every case. Meena reads the papers; Ravi checks what Meena did.", "ಪ್ರತಿ ಪ್ರಕರಣವನ್ನು ಇಬ್ಬರು ನೋಡುತ್ತಾರೆ. ಮೀನಾ ದಾಖಲೆ ಓದುತ್ತಾರೆ; ಮೀನಾ ಮಾಡಿದ್ದನ್ನು ರವಿ ಪರಿಶೀಲಿಸುತ್ತಾರೆ.")}</p></section>
+    <section class="pane"><div><h2>${S("Practice cases", "ಅಭ್ಯಾಸದ ಪ್ರಕರಣಗಳು")}</h2><p class="help">${S("Made-up families and papers. Start with the first one.", "ಕಾಲ್ಪನಿಕ ಕುಟುಂಬ, ದಾಖಲೆಗಳು. ಮೊದಲನೆಯದರಿಂದ ಆರಂಭಿಸಿ.")}</p>
+      <div class="cases">${rows.filter((r) => CASE_TXT[r.k]).map(row).join("")}</div></div>
+      <div><h2>${S("A real family", "ನಿಜವಾದ ಕುಟುಂಬ")}</h2>${rows.some((r) => !CASE_TXT[r.k]) ? `<div class="cases">${rows.filter((r) => !CASE_TXT[r.k]).map(row).join("")}</div>` : `<p class="help">${S("First they read a notice and agree. Then you add their papers.", "ಮೊದಲು ಅವರು ಸೂಚನೆ ಓದಿ ಒಪ್ಪಬೇಕು. ನಂತರ ಅವರ ದಾಖಲೆ ಸೇರಿಸಿ.")}</p>`}<p>${btn(S("New case", "ಹೊಸ ಪ್ರಕರಣ"), "newcase", "btn--mt")}</p></div></section></div>`; scrollTo({ top: 0 }); });
+  function row(r) { const s = r.l && C.reduce(r.l); const own = s && C.officials(s).at(-1); const name = CASE_TXT[r.k] ? S(...CASE_TXT[r.k]) : raw((own && C.val(own, "owner")) || S("New case", "ಹೊಸ ಪ್ರಕರಣ"));
+    return `<button type="button" class="crow crow--rv" data-do="open" data-k="${esc(r.k)}"><span class="crow__ic ${r.lv ? `lv-${r.lv}` : "lv-new"}"></span><span class="crow__t"><b>${name}</b></span><span class="crow__n">${r.state}</span><span class="todo__go">${ic("go")}</span></button>`; }
 }
 
-async function openCase(k) {
-  key = k; sel = null; selField = null; images.clear(); hoursLater = 0;
-  const saved = await load(k);
-  if (saved) { log = saved; for (const id of st().order) images.set(id, await loadImg(st().papers[id].file)); }
-  else {
-    const c = INDEX.find((x) => x.key === k);
-    log = [{ type: "open", caseId: k, at: now().toISOString(), by: who() }];
-    render();
-    for (const p of c?.papers || []) await addPaper({ paperId: p.id, kind: p.kind, title: p.title, role: p.kind === "official_rtc" ? "official" : "family", file: p.file, ref: p.kind === "official_rtc" ? "Bhoomi RTC (simulated)" : null, signals: false });
-    await save();
-  }
-  sel = st().order[0] || null; progress(""); render();
+// ---------- the frame of a case ----------
+function draw() {
+  chrome(); const s = st(), v = C.status(s, now()), w = work(s, v), x = states(s, v, w); const d = dpdpState(s);
+  if (d.required && !d.active && step !== "behind") return drawNotice(d);
+  const i = STEPS.findIndex((y) => y[0] === step); const mk = { done: ic("ok", 16), warn: "!", bad: ic("stop", 14) };
+  const rail = step === "behind" ? "" : `<details class="rail rail--rv" ${wide.matches ? "open" : ""}><summary><span>${i + 1} / 6</span><b>${S(STEPS[i][1], STEPS[i][2])}</b><span class="bar2">${STEPS.map((y, j) => `<i class="${j === i ? "on" : x[y[0]] === "done" ? "p" : ""}"></i>`).join("")}</span></summary>
+    <ol class="phs">${STEPS.map((y, j) => `<li class="ph"><button type="button" class="st ${x[y[0]] !== "open" ? `st--${x[y[0]]}` : ""} ${j === i ? "on" : ""}" data-do="step" data-k="${y[0]}" ${j === i ? 'aria-current="step"' : ""}><span class="st__m">${mk[x[y[0]]] || j + 1}</span><span class="t1">${S(y[1], y[2])}</span></button></li>`).join("")}</ol></details>`;
+  const body = { papers: drawPapers, questions: drawQuestions, family: drawFamily, second: drawSecond, result: drawResult, file: drawFile, behind: drawBehind }[step](s, v, w);
+  $("#view").innerHTML = `<div class="case case--rv case--${step}"><aside class="table">${side(s, v, w)}</aside><section class="work">${rail}${body}
+    ${step === "behind" ? "" : `<p class="under"><button type="button" class="link" data-do="step" data-k="behind">${S("How Vamsha worked this out", "ವಂಶ ಇದನ್ನು ಹೇಗೆ ಕಂಡುಕೊಂಡಿತು")}</button>${isDemo() ? `<button type="button" class="link" data-do="restart">${S("Start this case again", "ಈ ಪ್ರಕರಣ ಮೊದಲಿನಿಂದ")}</button>` : `<button type="button" class="link" data-do="notice">${S("Their consent", "ಅವರ ಒಪ್ಪಿಗೆ")}</button>`}</p>`}</section></div>`;
+  paint(s);
+}
+// Left: the paper being read, or the record as people have confirmed it so far.
+function side(s, v, w) {
+  const back = `<button type="button" class="back link" data-do="home">${ic("back", 18)} <span>${S("All cases", "ಎಲ್ಲ ಪ್ರಕರಣ")}</span></button><p class="table__t">${caseName(key)}</p>`;
+  if (step === "papers" && s.order.length && !ui.adding) { const p = s.papers[curPaper(s, w)]; return `${back}<div class="pg ${ui.whole ? "pg--open" : ""}">${p.file ? `<div class="pg__img" id="pgImg"></div><div class="pg__c"><button type="button" class="link" data-do="view" data-k="enh">${ui.view === "enh" ? S("Show as it is", "ಇರುವಂತೆ ತೋರಿಸಿ") : S("Make it clearer", "ಸ್ಪಷ್ಟವಾಗಿ ತೋರಿಸಿ")}</button>${p.original ? `<button type="button" class="link" data-do="view" data-k="raw">${ui.view === "raw" ? S("Straightened copy", "ನೇರ ಮಾಡಿದ ಪ್ರತಿ") : S("Photo as taken", "ತೆಗೆದ ಫೋಟೋ")}</button>` : ""}</div>` : `<p class="help">${S("Read from the portal's page; there is no picture. Compare with the portal.", "ಜಾಲತಾಣದ ಪುಟದಿಂದ ಓದಿದೆ; ಚಿತ್ರ ಇಲ್ಲ. ಜಾಲತಾಣದೊಂದಿಗೆ ಹೋಲಿಸಿ.")}</p>`}</div>`; }
+  const o = C.officials(s).at(-1); const f = (k) => (o && C.val(o, k)) || ""; const dc = s.order.map((id) => s.papers[id]).find((p) => p.kind === "death"); const dn = dc && C.val(dc, "name");
+  const ln = (a, b) => `<div class="ln"><small>${a}</small>${b ? `<span class="own">${raw(b)}</span>` : `<span class="blank"></span>`}</div>`;
+  return `${back}<details class="slip slip--rv" ${wide.matches ? "open" : ""}><summary><b>${S("The record so far", "ಇದುವರೆಗಿನ ದಾಖಲೆ")}</b></summary><div class="sheet1"><div class="sheet1__h"><b>${S("The record so far", "ಇದುವರೆಗಿನ ದಾಖಲೆ")}</b><small>${S("Only what a person has confirmed", "ಒಬ್ಬರು ಒಪ್ಪಿದ್ದು ಮಾತ್ರ")}</small></div>
+    ${ln(S("Owner on the official RTC", "ಸರ್ಕಾರಿ ಪಹಣಿಯ ಮಾಲೀಕರು"), f("owner"))}<div class="ln ln--place"><div class="cells"><div class="cell"><small>${S("Village", "ಊರು")}</small><b>${raw(f("village"))}</b></div><div class="cell"><small>${S("Survey", "ಸರ್ವೆ")}</small><b>${raw(f("survey"))}</b></div><div class="cell"><small>${S("Extent", "ವಿಸ್ತೀರ್ಣ")}</small><b>${raw(f("extent"))}</b></div></div></div>
+    ${ln(S("Person who died", "ತೀರಿಕೊಂಡವರು"), dn)}<ul class="ln tick2">${s.order.map((id) => { const n = w.papers[id].sug.length + w.papers[id].hand.length; return `<li><button type="button" data-do="paper" data-k="${esc(id)}"><span class="tk ${n ? "" : "tk--ok"}">${n || ic("ok", 14)}</span>${esc(paperTitle(s.papers[id]))}</button></li>`; }).join("")}</ul></div></details>`;
+}
+function paint(s) {
+  for (const c of $$("canvas[data-crop]")) { const [id, ...b] = c.dataset.crop.split("|"); const img = images.get(id); if (img) crop(c, img, { x0: +b[0], y0: +b[1], x1: +b[2], y1: +b[3] }, +(c.dataset.pad || 8)); }
+  const box = $("#pgImg"); if (!box) return; const id = curPaper(s, work(s)), p = s.papers[id], img = images.get(id); if (!img) return;
+  if (ui.view === "raw" && p.original) { const r = new Image(); r.src = p.original; r.alt = ""; return box.replaceChildren(r); }
+  const el = ui.view === "enh" ? enhanced(img) : img.cloneNode(); if (el.alt !== undefined) el.alt = paperTitle(p); box.replaceChildren(el);
+  const { w, h } = p.ocr.size || { w: 1, h: 1 }; const hot = ui.hot || (w && work(s).papers[id].sug.length ? null : work(s).papers[id].hand[0]?.key);
+  const R = (b, c) => `<rect class="${c}" x="${b.x0 - 5}" y="${b.y0 - 5}" width="${b.x1 - b.x0 + 10}" height="${b.y1 - b.y0 + 10}" rx="3"/>`;
+  box.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${Object.values(p.fields).filter((f) => f.bbox && f.status !== "rejected").map((f) => R(f.bbox, `bx ${f.key === hot ? "bx--hot" : ["approved", "corrected"].includes(f.status) ? "bx--ok" : "bx--w"}`)).join("")}</svg>`);
 }
 
-// ---------- actions (every one is checked by the rules before it is written) ----------
-function act(e) {
-  const full = { ...e, by: who(), at: now().toISOString() };
-  const why = C.refuse(log, full, now());
-  if (why) { toast(why, true); return false; }
-  log.push(full); save(); render(); return true;
+// ---------- 1. papers ----------
+const curPaper = (s, w) => (ui.paper && s.papers[ui.paper] ? ui.paper : s.order.find((id) => w.papers[id].sug.length + w.papers[id].hand.length) || s.order[0]);
+const strip = (id, b, cls = "") => b && images.get(id) ? `<canvas class="crop ${cls}" data-crop="${esc(id)}|${b.x0}|${b.y0}|${b.x1}|${b.y1}"></canvas>` : "";
+function drawPapers(s, v, w) {
+  if (ui.adding || !s.order.length) return drawAdd(s);
+  const id = curPaper(s, w), p = s.papers[id], { sug, hand } = w.papers[id]; const f = Object.values(p.fields); const done = f.filter((x) => ["approved", "corrected", "rejected"].includes(x.status));
+  const tabs = `<div class="tabs" role="tablist">${s.order.map((x) => { const n = w.papers[x].sug.length + w.papers[x].hand.length; return `<button type="button" role="tab" aria-selected="${x === id}" data-do="paper" data-k="${esc(x)}"><span class="tk ${n ? "" : "tk--ok"}">${n || ic("ok", 14)}</span>${esc(paperTitle(s.papers[x]))}</button>`; }).join("")}<button type="button" class="tabs__add" data-do="adding">+ ${S("Add a paper", "ದಾಖಲೆ ಸೇರಿಸಿ")}</button></div>`;
+  const src = p.role === "official" ? (/simulated/.test(p.ref || "") ? S("Made up for practice", "ಅಭ್ಯಾಸಕ್ಕಾಗಿ ಮಾಡಿದ್ದು") : S("From the government office", "ಸರ್ಕಾರಿ ಕಚೇರಿಯಿಂದ")) : S("Brought by the family: a copy, not proof", "ಕುಟುಂಬ ತಂದದ್ದು: ಪ್ರತಿ ಮಾತ್ರ, ಸಾಕ್ಷ್ಯವಲ್ಲ");
+  const whole = p.file ? `<button type="button" class="btn btn--sm only-phone" data-do="whole">${ic("eye", 20)} ${ui.whole ? S("Hide the paper", "ದಾಖಲೆ ಮುಚ್ಚಿ") : S("See the whole paper", "ಪೂರ್ತಿ ದಾಖಲೆ ನೋಡಿ")}</button>` : "";
+  let now1, foot;
+  if (ui.edit) { const x = p.fields[ui.edit] || { key: ui.edit }; now1 = typeBox(id, x, x.value ?? ""); foot = ""; }
+  else if (!p.gate.readable && !ui.passed?.[id]) { now1 = `<h1>${S("A person must read this page.", "ಈ ಪುಟವನ್ನು ಒಬ್ಬ ವ್ಯಕ್ತಿಯೇ ಓದಬೇಕು.")}</h1><div class="note note--warn"><b>${S("Vamsha suggests nothing from it, so it cannot be wrong about it.", "ವಂಶ ಇದರಿಂದ ಏನನ್ನೂ ಸೂಚಿಸುವುದಿಲ್ಲ; ಆದ್ದರಿಂದ ತಪ್ಪು ಹೇಳುವುದೂ ಇಲ್ಲ.")}</b><ul>${p.gate.reasons.map((r) => `<li>${E(r)}</li>`).join("")}</ul></div>
+      <p class="help">${S("Look at the paper. If you can read something that matters, write it below.", "ದಾಖಲೆ ನೋಡಿ. ಬೇಕಾದದ್ದು ಓದಲು ಆದರೆ ಕೆಳಗೆ ಬರೆಯಿರಿ.")}</p>${missed(p)}${rowsDone(id, done)}`; foot = next(S("I have looked at it", "ನಾನು ನೋಡಿದ್ದೇನೆ"), `passed`); }
+  else if (sug.length) { now1 = `<h1>${S(sug.length === 1 ? "Is this line the same as the paper?" : `Are these ${sug.length} the same as the paper?`, `ಈ ${sug.length} ವಿವರ ದಾಖಲೆಯಂತೆಯೇ ಇವೆಯೇ?`)}</h1><p class="help">${S("On top is the paper. Under it is what the machine read.", "ಮೇಲೆ ಇರುವುದು ದಾಖಲೆ. ಕೆಳಗೆ ಯಂತ್ರ ಓದಿದ್ದು.")}</p>
+      <ul class="cmp1">${sug.map((x) => `<li data-hot="${esc(x.key)}"><small>${esc(fieldName(x.key, x.label))}</small>${strip(id, x.bbox)}<b>${raw(x.value)}</b><button type="button" class="link" data-do="edit" data-k="${esc(x.key)}">${S("Not the same", "ಒಂದೇ ಅಲ್ಲ")}</button></li>`).join("")}</ul>`;
+    foot = next(S(sug.length === 1 ? "Yes, it is the same" : `Yes, all ${sug.length} are the same`, sug.length === 1 ? "ಹೌದು, ಒಂದೇ" : `ಹೌದು, ಎಲ್ಲ ${sug.length} ಒಂದೇ`), "approveAll"); }
+  else if (hand.length) { now1 = typeBox(id, hand[0].missing ? { ...p.fields[hand[0].key], key: hand[0].key, status: "missing" } : hand[0], ""); foot = ""; }
+  else { const nx = s.order.find((y) => w.papers[y].sug.length + w.papers[y].hand.length); const nq = work(s, v);
+    now1 = `<h1>${nx ? S("This paper is checked.", "ಈ ದಾಖಲೆ ಪರಿಶೀಲಿಸಿದೆ.") : S("Every paper is checked.", "ಎಲ್ಲ ದಾಖಲೆ ಪರಿಶೀಲಿಸಿದೆ.")}</h1>${rowsDone(id, done, true)}`; foot = nx ? next(`${S("Next", "ಮುಂದೆ")}: ${esc(paperTitle(s.papers[nx]))}`, "nextpaper") : next(nq.asks.length ? S("Next: the questions", "ಮುಂದೆ: ಪ್ರಶ್ನೆಗಳು") : S("See the result", "ಫಲಿತಾಂಶ ನೋಡಿ"), nq.asks.length ? "to-questions" : "to-result"); }
+  return `${tabs}<div class="now"><p class="ask1__n">${esc(paperTitle(p))}. ${src}.</p>${whole}${now1}</div>${foot}${more(s, p, done, sug.length || hand.length)}`;
+}
+const rowsDone = (id, done, open = false) => done.length ? `<ul class="got ${open ? "" : "got--s"}">${done.map((x) => `<li><small>${esc(fieldName(x.key, x.label))}</small><b>${x.status === "rejected" ? `<i>${S("Could not be read", "ಓದಲು ಆಗಲಿಲ್ಲ")}</i>` : raw(x.value)}</b><span>${x.status === "approved" ? S("matched", "ಹೊಂದಿದೆ") : x.status === "corrected" ? S("typed", "ಬರೆದದ್ದು") : ""}</span><button type="button" class="link" data-do="edit" data-k="${esc(x.key)}">${S("Change", "ಬದಲಿಸಿ")}</button></li>`).join("")}</ul>` : "";
+function typeBox(id, x, val) {
+  const why = x.status === "missing" ? S("The machine did not find this on the paper.", "ಯಂತ್ರಕ್ಕೆ ಇದು ದಾಖಲೆಯಲ್ಲಿ ಸಿಗಲಿಲ್ಲ.") : x.reason ? K(x.reason) : "";
+  return `<h1>${S("Read this yourself", "ಇದನ್ನು ನೀವೇ ಓದಿ")}: ${esc(fieldName(x.key, x.label))}</h1>${strip(id, x.bbox, "crop--big")}${why ? `<p class="help">${esc(why.replace(/\.?$/, "."))}${x.seen ? ` ${S("It is not used.", "ಅದನ್ನು ಬಳಸಿಲ್ಲ.")}` : ""}</p>` : ""}
+    <form data-form="type" data-k="${esc(x.key)}"><label class="f"><span class="fl">${S("Write it exactly as on the paper", "ದಾಖಲೆಯಲ್ಲಿ ಇರುವಂತೆಯೇ ಬರೆಯಿರಿ")}</span><input type="text" id="ty" value="${esc(val)}" autocomplete="off" data-raw></label>
+    <div class="nav nav--go"><button class="btn btn--go btn--next">${S("Save", "ಉಳಿಸಿ")}</button>${btn(S("I cannot read it", "ಓದಲು ಆಗದು"), "reject")}${ui.edit ? btn(S("Cancel", "ಬೇಡ"), "cancel") : ""}</div>${isDemo() && !val && x.bbox == null ? `<p class="help">${S("Look at the paper for this line.", "ಈ ಸಾಲಿಗಾಗಿ ದಾಖಲೆ ನೋಡಿ.")}</p>` : ""}</form>`;
+}
+const missed = (p) => `<form class="row" data-form="missed"><label class="f"><span class="fl">${S("What is it?", "ಇದು ಏನು?")}</span><select name="k">${(SPECS[p.kind]?.length ? SPECS[p.kind] : SPECS.rtc).map((x) => `<option value="${esc(x[0])}">${esc(fieldName(x[0]))}</option>`).join("")}</select></label><label class="f"><span class="fl">${S("Exactly as written", "ಬರೆದಿರುವಂತೆಯೇ")}</span><input type="text" name="v" autocomplete="off"></label><button class="btn">${S("Add", "ಸೇರಿಸಿ")}</button></form>`;
+function more(s, p, done, working) {
+  const notes = s.agents.filter((a) => a.paperId === p.id && a.job !== "readers"), two = [...s.agents].reverse().find((a) => a.paperId === p.id && a.job === "readers"); const L = ui.live?.[p.id];
+  return `<details class="more" id="morePaper"><summary>${S("More about this paper", "ಈ ದಾಖಲೆಯ ಬಗ್ಗೆ ಇನ್ನಷ್ಟು")}</summary>
+    ${working && done.length ? `<h3>${S("Already done", "ಆಗಿರುವುದು")}</h3>${rowsDone(p.id, done)}` : ""}
+    <h3>${S("How it was read", "ಹೇಗೆ ಓದಲಾಯಿತು")}</h3><p>${p.ocr.source ? S("From the portal's own page.", "ಜಾಲತಾಣದ ಪುಟದಿಂದ.") : isDemo() && !p.id.startsWith("u") ? S(`Tesseract read it earlier (${p.ocr.meanConf}% sure on average). The reading was saved so the case opens at once.`, `Tesseract ಮೊದಲೇ ಓದಿದೆ (ಸರಾಸರಿ ${p.ocr.meanConf}% ಖಚಿತ). ಪ್ರಕರಣ ಬೇಗ ತೆರೆಯಲು ಅದನ್ನು ಉಳಿಸಿದೆ.`) : S(`Tesseract read it in this browser (${p.ocr.meanConf}% sure on average).`, `Tesseract ಈ ಬ್ರೌಸರ್‌ನಲ್ಲೇ ಓದಿದೆ (ಸರಾಸರಿ ${p.ocr.meanConf}% ಖಚಿತ).`)}${p.clean && p.original ? ` ${S("The photo was straightened first; the photo as taken is kept.", "ಮೊದಲು ಫೋಟೋ ನೇರ ಮಾಡಿದೆ; ತೆಗೆದ ಫೋಟೋ ಹಾಗೆಯೇ ಇದೆ.")}` : ""}</p>
+    ${p.file ? btn(S("Read it again, live", "ಈಗ ಮತ್ತೆ ಓದಿಸಿ"), "live", "btn--sm") : ""}${L ? `<p class="note ${L.same ? "note--ok" : "note--warn"}">${L.err ? S("It could not be read here.", "ಇಲ್ಲಿ ಓದಲು ಆಗಲಿಲ್ಲ.") : `${S(`${L.lines} lines in ${L.s} seconds, in this browser, with no internet.`, `${L.s} ಸೆಕೆಂಡಿನಲ್ಲಿ ${L.lines} ಸಾಲು, ಈ ಬ್ರೌಸರ್‌ನಲ್ಲೇ, ಇಂಟರ್ನೆಟ್ ಇಲ್ಲದೆ.`)} ${L.same ? S("The same text as before.", "ಮೊದಲಿನಂತೆಯೇ ಇದೆ.") : S(`${L.diff} lines differ from the saved reading. The case keeps what people confirmed.`, `ಉಳಿಸಿದ ಓದಿಗಿಂತ ${L.diff} ಸಾಲು ಬೇರೆ. ಒಬ್ಬರು ಒಪ್ಪಿದ್ದೇ ಪ್ರಕರಣದಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.`)}`}</p>` : ""}
+    <h3>${S("A second reader", "ಎರಡನೇ ಓದುಗ")}</h3><p>${S("Another reader reads the same page. Where the two differ, you decide.", "ಇನ್ನೊಂದು ಯಂತ್ರ ಅದೇ ಪುಟ ಓದುತ್ತದೆ. ಎರಡೂ ಬೇರೆ ಹೇಳಿದರೆ ನೀವೇ ನೋಡಿ.")}</p><p class="row0">${btn(S("Compare two readers", "ಎರಡು ಓದು ಹೋಲಿಸಿ"), "two", "btn--sm")}${btn(S("Ask the helpers", "ಸಹಾಯಕರನ್ನು ಕೇಳಿ"), "askagents", "btn--sm")}</p>
+    ${two ? `<p class="note">${two.out.rate == null ? S("Only one reader answered, so nothing counts as agreed.", "ಒಂದೇ ಓದುಗ ಉತ್ತರಿಸಿದೆ; ಆದ್ದರಿಂದ ಯಾವುದನ್ನೂ ಒಪ್ಪಿದಂತೆ ಅಲ್ಲ.") : S(`${two.out.agreed} of ${two.out.total} words agree. You read the rest.`, `${two.out.total} ಪದಗಳಲ್ಲಿ ${two.out.agreed} ಹೊಂದುತ್ತವೆ. ಉಳಿದದ್ದನ್ನು ನೀವು ಓದಿ.`)}</p>` : ""}
+    ${notes.map((a) => `<p class="note"><b>${{ reader: S("Second reading", "ಎರಡನೇ ಓದು"), skeptic: S("What to doubt", "ಯಾವುದನ್ನು ಅನುಮಾನಿಸಬೇಕು"), will_checker: S("In the will", "ಉಯಿಲಿನಲ್ಲಿ") }[a.job] || ""}</b> ${agentSays(a)} <small>${esc(agentName(a.component))}</small></p>`).join("")}
+    <h3>${S("Something the machine missed", "ಯಂತ್ರ ಬಿಟ್ಟದ್ದು")}</h3>${missed(p)}</details>`;
+}
+const agentSays = (a) => a.job === "reader" ? (a.out.fields.length ? S(`${a.out.fields.length} lines compared.`, `${a.out.fields.length} ಸಾಲು ಹೋಲಿಸಿದೆ.`) : S("Nothing differs.", "ವ್ಯತ್ಯಾಸ ಇಲ್ಲ.")) : a.job === "skeptic" ? a.out.checks.map((c) => S(c.title, kn(c.title) ?? "")).filter(Boolean).map(esc).join(". ") || S("Nothing to add.", "ಹೇಳಲು ಏನೂ ಇಲ್ಲ.") : S(`${a.out.witnesses.length} witness lines, ${a.out.bequests.length} bequests, copied as written.`, `${a.out.witnesses.length} ಸಾಕ್ಷಿ, ${a.out.bequests.length} ಕೊಡುಗೆ, ಬರೆದಿರುವಂತೆಯೇ.`);
+function drawAdd(s) {
+  const k = ui.kind; const have = new Set(s.order.map((id) => s.papers[id].kind));
+  return `<div class="now"><h1>${k ? S(...NAME[k]) : S("Which paper is it?", "ಯಾವ ದಾಖಲೆ?")}</h1>${k ? `${k === "official_rtc" ? `<p class="help">${S("Open Bhoomi, find the land, and save the page as a picture. Or fetch it live.", "ಭೂಮಿ ತೆರೆದು ಜಮೀನು ಹುಡುಕಿ, ಪುಟವನ್ನು ಚಿತ್ರವಾಗಿ ಉಳಿಸಿ. ಅಥವಾ ನೇರವಾಗಿ ತನ್ನಿ.")}</p><label class="f"><span class="fl">${S("Reference number on the copy", "ಪ್ರತಿಯ ಮೇಲಿನ ಸಂಖ್ಯೆ")}</span><input type="text" id="addRef" autocomplete="off" aria-describedby="refMiss"></label><p class="miss" id="refMiss" role="alert" hidden>${S("Write this number first. It shows the copy came from the office.", "ಮೊದಲು ಈ ಸಂಖ್ಯೆ ಬರೆಯಿರಿ. ಪ್ರತಿ ಕಚೇರಿಯಿಂದ ಬಂದದ್ದು ಎಂದು ಇದೇ ತೋರಿಸುತ್ತದೆ.")}</p>` : `<p class="help">${S("Lay it flat in good light. The whole page must be in the picture.", "ಬೆಳಕಿನಲ್ಲಿ ಚಪ್ಪಟೆಯಾಗಿ ಇಡಿ. ಪೂರ್ತಿ ಪುಟ ಚಿತ್ರದಲ್ಲಿ ಇರಲಿ.")}</p>`}
+      <div class="nav nav--go"><label class="btn btn--go btn--next">${S("Take or choose the picture", "ಚಿತ್ರ ತೆಗೆಯಿರಿ ಅಥವಾ ಆರಿಸಿ")}<input type="file" id="addFile" accept="image/*"></label>${btn(S("Another paper", "ಬೇರೆ ದಾಖಲೆ"), "kind0")}</div>${k === "official_rtc" ? `<p>${btn(S("Fetch it live from Bhoomi", "ಭೂಮಿಯಿಂದ ನೇರವಾಗಿ ತನ್ನಿ"), "records")}</p>` : ""}`
+    : `<div class="owners">${Object.keys(KINDS).map((x) => `<button type="button" class="owner" data-do="kind" data-k="${x}">${S(...NAME[x])}<small>${have.has(x) ? S("Already here. Add another.", "ಈಗಾಗಲೇ ಇದೆ. ಇನ್ನೊಂದು ಸೇರಿಸಿ.") : ({ official_rtc: S("Needed. Fetched by you, from Bhoomi", "ಬೇಕು. ನೀವು ಭೂಮಿಯಿಂದ ತರುವುದು"), death: S("Needed", "ಬೇಕು"), family_tree: S("Needed", "ಬೇಕು"), will: S("If there is one", "ಇದ್ದರೆ"), ref_signature: S("To compare the signature on a will", "ಉಯಿಲಿನ ಸಹಿ ಹೋಲಿಸಲು"), rtc: S("The family's own copy", "ಕುಟುಂಬದ ಬಳಿ ಇರುವ ಪ್ರತಿ"), old_record: S("Anything else", "ಬೇರೆ ಯಾವುದಾದರೂ") })[x]}</small></button>`).join("")}</div>${s.order.length ? `<div class="nav">${btn(S("Back", "ಹಿಂದೆ"), "adding0")}</div>` : ""}`}</div>`;
 }
 
-// ---------- render ----------
-function render() {
-  const s = st(); const v = C.status(s, now());
-  const sb = $("#status"); sb.className = "dbar__status " + (v.cleared ? "is-ok" : "is-no");
-  sb.innerHTML = `<b>${esc(v.label)}</b><span class="caps muted">${v.freshness.asOf ? `True as of ${esc(C.fmtIst(v.freshness.asOf))} · expires ${esc(C.fmtIst(v.freshness.expires))}` : "No official copy yet: nothing is true as of any time"}${hoursLater ? ` · demo clock +${hoursLater} h` : ""}</span>`;
-  renderPapers(s); renderViewer(s); renderFields(s); renderFlags(s, v); renderId(s); renderAudit(); renderTriage(s, v);
+// ---------- 2. questions ----------
+const optLabel = (Q, v) => Q.number ? esc(v) : E(Q.options.find((o) => o[0] === v)?.[1] ?? v).replace(" (HSA 1956)", "");
+function drawQuestions(s, v, w) {
+  const qs = questionsFor(s); const open = w.asks.filter((q) => !ui.skipped?.[q.key]); const Q = qs.find((q) => q.key === ui.q) || open[0]; const cur = Q && s.facts[Q.key]?.value;
+  const line = (q) => { const a = s.facts[q.key]; return `<li class="${a ? "q--done" : "q--left"}"><button type="button" data-do="q" data-k="${q.key}"><span class="q__m">${a ? ic("ok", 16) : "?"}</span><span class="q__s"><small>${E(q.ask)}</small><b>${a ? optLabel(q, String(a.value)) : S("Not known yet", "ಇನ್ನೂ ಗೊತ್ತಿಲ್ಲ")}</b></span><span class="q__c">${a ? S("Change", "ಬದಲಿಸಿ") : S("Answer", "ಉತ್ತರಿಸಿ")}</span></button></li>`; }; const rest = qs.filter((q) => q !== Q), got = rest.filter((q) => s.facts[q.key]), not = rest.filter((q) => !s.facts[q.key]);
+  const picks = Q && (Q.number ? `<div class="pick pick--n">${[0, 1, 2, 3, 4, 5].map((n) => `<button type="button" class="${String(cur) === String(n) ? "on" : ""}" data-do="answer" data-v="${n}">${n}</button>`).join("")}</div><form class="row" data-form="num"><label class="f f--s"><span class="fl">${S("More than 5", "5 ಕ್ಕಿಂತ ಹೆಚ್ಚು")}</span><input type="number" min="6" max="30" name="v" inputmode="numeric"></label><button class="btn">${S("Save", "ಉಳಿಸಿ")}</button></form>` : `<div class="pick">${Q.options.map((o) => `<button type="button" class="${cur === o[0] ? "on" : ""}" data-do="answer" data-v="${esc(o[0])}">${optLabel(Q, o[0])}</button>`).join("")}</div>`);
+  return `<div class="now ask1">${Q ? `<p class="ask1__n">${S(`${w.asks.length} left to ask`, `ಇನ್ನೂ ${w.asks.length} ಕೇಳಬೇಕು`)}. ${S("Ask", "ಕೇಳಬೇಕಾದದ್ದು")}: ${E(Q.source)}</p><h1>${E(Q.ask)}</h1>${picks}<div class="q__foot"><button type="button" class="link" data-do="skip">${S("They do not know", "ಅವರಿಗೆ ಗೊತ್ತಿಲ್ಲ")}</button>${isDemo() && w.asks.length > 1 ? `<button type="button" class="link" data-do="practiceAnswers">${S("Fill in this practice family's answers", "ಅಭ್ಯಾಸದ ಕುಟುಂಬದ ಉತ್ತರ ತುಂಬಿ")}</button>` : ""}</div>`
+    : `<h1>${w.asks.length ? S(`${w.asks.length} answers are not known yet.`, `${w.asks.length} ಉತ್ತರ ಇನ್ನೂ ಗೊತ್ತಿಲ್ಲ.`) : S("Every question is answered.", "ಎಲ್ಲ ಪ್ರಶ್ನೆಗೂ ಉತ್ತರ ಸಿಕ್ಕಿದೆ.")}</h1>${w.asks.length ? `<p class="help">${S("You can go on. Vamsha never reads an unknown as good news.", "ಮುಂದೆ ಹೋಗಬಹುದು. ಗೊತ್ತಿಲ್ಲದ್ದನ್ನು ವಂಶ ಸರಿ ಎಂದು ಎಂದೂ ತಿಳಿಯುವುದಿಲ್ಲ.")}</p>` : ""}`}</div>
+    ${Q ? "" : next(S("Next: who must sign", "ಮುಂದೆ: ಯಾರು ಸಹಿ ಮಾಡಬೇಕು"), "to-family", "to-papers")}${not.length ? `<details class="more" id="qleft" ${Q ? "" : "open"}><summary>${S(`${not.length} more to ask`, `ಇನ್ನೂ ${not.length} ಪ್ರಶ್ನೆ`)}</summary><ul class="qs qs--in">${not.map(line).join("")}</ul></details>` : ""}${got.length ? `<ul class="qs">${got.map(line).join("")}</ul>` : ""}`;
 }
 
-// ---------- Nadakacheri step, filing pack, tracker ----------
-function afterPanels(s, v) {
-  const aff = nkAffidavit(s, { applicant: s.identities.applicant?.name || null }), nk = nkState(s), cc = certificateCheck(s), fp = filingPack(s, now()), tr = trackState(s, now());
-  return `<details class="panel"><summary><h3 style="display:inline">Nadakacheri: family tree certificate (${esc(nk.stage)})</h3></summary>
-    <p class="hint">The café worker applies on the family's behalf on ${esc(NK_SERVICE.portal)} with the family's OTP, so the family never goes to an agent. ${esc(NK_SERVICE.note)}</p>
-    <label class="caps muted">Every family member, as the family says it (one per line, “Relation: Name”; ask daughters directly)</label>
-    <textarea class="inl" id="nkHeirs" rows="4" placeholder="Wife: Gowramma&#10;Son: Ravi&#10;Daughter: Kavya">${esc(declaredHeirs(s).map((h) => `${h.rel}: ${h.name}`).join("\n"))}</textarea>
-    <span class="tqrow"><button class="dbtn" id="nkSave">Record the family's list</button></span>
-    ${aff.problems.map((p) => `<p class="tf tf--r">${esc(p)}</p>`).join("")}
-    <details><summary class="caps">Affidavit draft (for notarisation)</summary><pre class="draft">${esc(aff.lines.join("\n"))}</pre></details>
-    <span class="tqrow"><input class="inl" id="nkAck" placeholder="Application no. from the portal"><button class="dbtn" data-nk="applied">Applied</button><button class="dbtn" data-nk="issued">Certificate issued</button><button class="dbtn dbtn--red" data-nk="rejected">Rejected</button></span>
-    ${nk.events.map((e) => `<p class="hint">${esc(C.fmtIst(e.at))} · ${esc(e.action)}${e.ack ? ` · ${esc(e.ack)}` : ""} · ${esc(e.by)}</p>`).join("")}
-    ${cc ? `<p class="tf ${cc.same ? "tf--g" : "tf--r"}"><b>Issued certificate vs the family's list:</b> ${cc.same ? "same names" : `${cc.missing.length ? `missing ${esc(cc.missing.map((h) => h.name).join(", "))}. ` : ""}${cc.extra.length ? `not declared ${esc(cc.extra.map((h) => h.name).join(", "))}.` : ""}`}</p>` : ""}
-  </details>
-  <details class="panel"><summary><h3 style="display:inline">Filing pack and tracking (${esc(tr.stage)})</h3></summary>
-    <p class="tf ${fp.ready ? "tf--g" : "tf--r"}"><b>${esc(fp.banner)}</b></p>
-    <p class="hint">${esc(fp.office)}. ${esc(fp.timing)} No shares appear anywhere in the pack.</p>
-    <span class="tqrow"><button class="dbtn dbtn--solid" id="fpPdf">Filing pack (PDF draft)</button></span>
-    ${consentPanel(s)}
-    <span class="tqrow"><select class="inl" id="trStage">${STAGES.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select><input class="inl" id="trNote" placeholder="Ack no. / reason exactly as written"><button class="dbtn" id="trAdd">Record</button></span>
-    ${tr.events.map((e) => `<p class="hint">${esc(C.fmtIst(e.at))} · ${esc(e.stage)}${e.ack ? ` · ${esc(e.ack)}` : ""}${e.reason ? ` · “${esc(e.reason)}”` : ""} · ${esc(e.by)}</p>`).join("")}
-    <p class="hint"><b>Next:</b> ${esc(tr.next)}</p>
-    ${tr.plan ? `<div class="tf tf--a"><b>Fix plan: ${esc(tr.plan.what)}</b>${tr.plan.steps.map((x) => `<span class="fd">· ${esc(x)}</span>`).join("")}${tr.plan.law ? `<span class="lawc">${esc(tr.plan.law)}</span>` : ""}</div>` : ""}
-  </details>
-  ${valuePanel(s)}`;
+// ---------- 3. who must sign, and the person at the desk ----------
+function drawFamily(s, v, w) {
+  const h = v.triage.heirs; const rows = h.rows.length ? h.rows : h.members.map((m) => ({ name: m.name, rel: m.label })); const cc = certificateCheck(s); const id = Object.values(s.identities).at(-1);
+  const must = rows.filter((r) => r.mustSign).length;
+  return `<div class="now"><h1>${!h.tree ? S("There is no family tree certificate yet.", "ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರ ಇನ್ನೂ ಇಲ್ಲ.") : must ? S(`${must} people must sign.`, `${must} ಜನ ಸಹಿ ಮಾಡಬೇಕು.`) : S("Who must sign is not known yet.", "ಯಾರು ಸಹಿ ಮಾಡಬೇಕು ಎಂದು ಇನ್ನೂ ಗೊತ್ತಿಲ್ಲ.")}</h1>
+    <p class="help">${h.tree ? must ? S("From the family tree certificate. A daughter signs like a son.", "ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರದಿಂದ. ಮಗನಂತೆಯೇ ಮಗಳೂ ಸಹಿ ಮಾಡಬೇಕು.") : S("Answer the questions first.", "ಮೊದಲು ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ.") : S("You can apply for it for the family, from here.", "ಕುಟುಂಬದ ಪರವಾಗಿ ಇಲ್ಲಿಂದಲೇ ಅರ್ಜಿ ಹಾಕಬಹುದು.")}</p>
+    ${rows.length ? `<ul class="heirs">${rows.map((r) => `<li><b>${raw(r.name)}</b><small>${E(r.rel)}</small><span class="${r.mustSign ? "yes" : ""}">${r.mustSign ? `${ic("ok", 16)} ${S("Must sign", "ಸಹಿ ಬೇಕು")}` : must ? S("Need not", "ಬೇಕಿಲ್ಲ") : ""}</span></li>`).join("")}</ul>` : ""}
+    ${h.problems.map((p) => `<div class="note ${p.colour === "RED" ? "note--bad" : "note--warn"}"><b>${E(p.title)}</b><p>${E(p.next)}</p></div>`).join("")}
+    ${cc && !cc.same ? `<div class="note note--bad"><b>${S("The certificate and the family's own list differ.", "ಪ್ರಮಾಣಪತ್ರಕ್ಕೂ ಕುಟುಂಬದ ಪಟ್ಟಿಗೂ ವ್ಯತ್ಯಾಸ ಇದೆ.")}</b><p>${[...cc.missing, ...cc.extra].map((x) => raw(x.name)).join(", ")}</p></div>` : ""}
+    ${h.defaultShares ? `<details class="more" id="shares"><summary>${S("What the law gives if there is no will", "ಉಯಿಲು ಇಲ್ಲದಿದ್ದರೆ ಕಾನೂನು ಏನು ಕೊಡುತ್ತದೆ")}</summary><ul class="heirs">${h.defaultShares.rows.map((r) => `<li><b>${raw(r.who)}</b><small>${E(r.rel)}</small><span>${E(r.share)}</span></li>`).join("")}</ul>${h.defaultShares.caveats.map((c) => `<p class="help">${E(c)}</p>`).join("")}</details>` : ""}
+    ${nkBox(s, h)}
+    <h2 class="sec">${S("Is the person at the desk who they say?", "ಮೇಜಿನ ಮುಂದೆ ಇರುವವರು ಅವರೇ ತಾನೇ?")}</h2>
+    ${id && id.review?.mark !== "redo" ? `<p class="note note--ok">${ic("ok", 18)} ${S("Recorded", "ದಾಖಲಾಗಿದೆ")}: ${E(id.name)}. ${id.review ? S("Checked by the second person.", "ಎರಡನೇ ವ್ಯಕ್ತಿ ನೋಡಿದ್ದಾರೆ.") : S("The second person watches it next.", "ಮುಂದೆ ಎರಡನೇ ವ್ಯಕ್ತಿ ನೋಡುತ್ತಾರೆ.")}</p>`
+      : `<p class="help">${S("A 20 second video: they turn their head as asked, then read four words aloud. The second person compares it with their photo ID.", "20 ಸೆಕೆಂಡಿನ ವಿಡಿಯೋ: ಹೇಳಿದಂತೆ ತಲೆ ತಿರುಗಿಸಿ, ನಾಲ್ಕು ಪದ ಓದಬೇಕು. ಎರಡನೇ ವ್ಯಕ್ತಿ ಅದನ್ನು ಗುರುತಿನ ಚೀಟಿಯೊಂದಿಗೆ ಹೋಲಿಸುತ್ತಾರೆ.")}</p><label class="f"><span class="fl">${S("Name on their photo ID", "ಗುರುತಿನ ಚೀಟಿಯ ಹೆಸರು")}</span><input type="text" id="idName" autocomplete="off" value="${isDemo() ? "Ravi bin Ramaiah" : ""}"></label><div id="cam"></div>
+        ${isDemo() ? `<p>${btn(S("Practise without a camera", "ಕ್ಯಾಮರಾ ಇಲ್ಲದೆ ಅಭ್ಯಾಸ ಮಾಡಿ"), "practiceId", "btn--mt")}</p>` : ""}`}</div>
+    ${w.video ? next(S("Record the video", "ವಿಡಿಯೋ ದಾಖಲಿಸಿ"), "record", "to-questions") : next(S("Give it to the second person", "ಎರಡನೇ ವ್ಯಕ್ತಿಗೆ ಕೊಡಿ"), "to-second", "to-questions")}`;
+}
+function nkBox(s, h) {
+  const nk = nkState(s), aff = nkAffidavit(s, { applicant: Object.values(s.identities).at(-1)?.name || null }); const list = declaredHeirs(s);
+  return `<details class="more" id="nk" ${h.tree ? "" : "open"}><summary>${S("Apply for the family tree certificate", "ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರಕ್ಕೆ ಅರ್ಜಿ")}: ${E(nk.stage)}</summary>
+    <form data-form="heirs"><label class="f"><span class="fl">${S("Everyone in the family, one on each line. Ask about daughters by name.", "ಕುಟುಂಬದ ಪ್ರತಿಯೊಬ್ಬರು, ಒಂದು ಸಾಲಿಗೆ ಒಬ್ಬರು. ಹೆಣ್ಣುಮಕ್ಕಳ ಹೆಸರು ಕೇಳಿ.")}</span><textarea name="v" rows="4" placeholder="${S("Wife: Gowramma", "ಹೆಂಡತಿ: ಗೌರಮ್ಮ")}">${esc(list.map((x) => `${S(x.rel, kn(x.rel) || x.rel)}: ${x.name}`).join("\n"))}</textarea></label><button class="btn btn--sm">${S("Save the list", "ಪಟ್ಟಿ ಉಳಿಸಿ")}</button></form>
+    ${list.length ? aff.problems.map((p) => `<p class="note note--warn">${E(p)}</p>`).join("") : ""}
+    <div class="row">${btn(S("Print the draft statement (in English)", "ಹೇಳಿಕೆಯ ಕರಡು ಮುದ್ರಿಸಿ (ಇಂಗ್ಲಿಷ್)"), "affidavit", "btn--sm")}<a class="btn btn--sm" href="https://${esc(NK_SERVICE.portal)}" target="_blank" rel="noopener">${S("Open Nadakacheri", "ನಾಡಕಚೇರಿ ತೆರೆಯಿರಿ")}</a></div>
+    <label class="f"><span class="fl">${S("Application number from the portal", "ಜಾಲತಾಣ ಕೊಟ್ಟ ಅರ್ಜಿ ಸಂಖ್ಯೆ")}</span><input type="text" id="nkAck" autocomplete="off"></label>
+    <div class="row">${[["applied", "Applied", "ಅರ್ಜಿ ಹಾಕಿದೆ"], ["issued", "Certificate came", "ಪ್ರಮಾಣಪತ್ರ ಬಂದಿದೆ"], ["rejected", "Rejected", "ತಿರಸ್ಕರಿಸಿದ್ದಾರೆ"]].map((x) => `<button type="button" class="btn btn--sm" data-do="nk" data-k="${x[0]}">${S(x[1], x[2])}</button>`).join("")}</div>
+    ${nk.events.map((e) => `<p class="help">${when(e.at)}: ${E(e.action)}${e.ack ? `, ${raw(e.ack)}` : ""}</p>`).join("")}</details>`;
 }
 
-// ---------- intake (voice is for intake and explanation only, never identity) and the case manager ----------
-let lastRun = null;
+// ---------- 4. the second person ----------
+const REASON = (f) => /^gate:/.test(f.id) ? "read the page myself; what matters is typed" : /beneficiary/.test(f.id) ? "identity seen, the name matches" : /left-out/.test(f.id) ? "the family was told" : /liabil|loan/.test(f.id) ? "loan noted, lender named" : /tenure|pending|phodi/.test(f.id) ? "asked at the office and noted" : "looked at it, nothing wrong";
+function drawSecond(s, v, w) {
+  const R = esc(nick(checker())), M = esc(nick(maker()));
+  if (!w.cards.length) return `<div class="now"><h1>${w.video ? S("First record the video.", "ಮೊದಲು ವಿಡಿಯೋ ದಾಖಲಿಸಿ.") : S(`${R} has checked everything.`, `${R} ಎಲ್ಲವನ್ನೂ ಪರಿಶೀಲಿಸಿದ್ದಾರೆ.`)}</h1>${doneBy2(s, v)}</div>${w.video ? next(S("Go to the video", "ವಿಡಿಯೋಗೆ ಹೋಗಿ"), "to-family") : next(S("See the result", "ಫಲಿತಾಂಶ ನೋಡಿ"), "to-result", "to-family")}`;
+  if (!ui.checking) return `<div class="now hand"><p class="ask1__n">${S(`${w.cards.length} things to check`, `${w.cards.length} ವಿಷಯ ಪರಿಶೀಲಿಸಬೇಕು`)}</p><h1>${isDemo() ? S(`Give the computer to ${R}.`, `ಕಂಪ್ಯೂಟರ್ ಅನ್ನು ${R}ಗೆ ಕೊಡಿ.`) : S("Give the computer to a second person.", "ಕಂಪ್ಯೂಟರ್ ಅನ್ನು ಎರಡನೇ ವ್ಯಕ್ತಿಗೆ ಕೊಡಿ.")}</h1><p class="help">${S(`${M} read the papers, so ${M} cannot do this part. The rules refuse it.`, `ದಾಖಲೆ ಓದಿದ್ದು ${M}; ಆದ್ದರಿಂದ ಈ ಭಾಗವನ್ನು ${M} ಮಾಡಲು ಆಗದು. ನಿಯಮ ತಡೆಯುತ್ತದೆ.`)}</p>
+    ${isDemo() ? "" : `<label class="f"><span class="fl">${S("Second person's name", "ಎರಡನೇ ವ್ಯಕ್ತಿಯ ಹೆಸರು")}</span><input type="text" id="secondName" autocomplete="off" value="${esc(store.get("vamsha.desk.second") || "")}"></label>`}</div>
+    ${next(isDemo() ? S(`I am ${R}. Start`, `ನಾನು ${R}. ಆರಂಭಿಸಿ`) : S("I am the second person. Start", "ನಾನೇ ಎರಡನೇ ವ್ಯಕ್ತಿ. ಆರಂಭಿಸಿ"), "checking", "to-family")}<p><button type="button" class="link" data-do="tryMaker">${S(`See what happens if ${M} tries`, `${M} ಪ್ರಯತ್ನಿಸಿದರೆ ಏನಾಗುತ್ತದೆ ನೋಡಿ`)}</button></p>`;
+  const c = w.cards[0]; const n = `<p class="ask1__n">${S(`${w.cards.length} left. ${R} is checking.`, `ಇನ್ನೂ ${w.cards.length}. ಪರಿಶೀಲಿಸುತ್ತಿರುವವರು ${R}.`)}</p>`;
+  const own = (kind) => ui.own ? `<form data-form="own" data-m="${ui.own}"><label class="f"><span class="fl">${S("What did you see?", "ಏನು ಕಂಡಿತು?")}</span><textarea name="v" rows="2"></textarea></label><button class="btn btn--go">${S("Save", "ಉಳಿಸಿ")}</button></form>` : "";
+  if (c.t === "id") { const pr = log.some((e) => e.type === "identity" && e.personId === c.i.personId && e.practice); const clip = clips.get(c.i.personId);
+    return `<div class="now">${n}<h1>${S("Is this the person on the photo ID?", "ಗುರುತಿನ ಚೀಟಿಯಲ್ಲಿ ಇರುವವರು ಇವರೇ?")}</h1>${clip ? `<video src="${clip}" controls playsinline></video>` : `<p class="note note--warn">${pr ? S("Practice: no video was recorded. With a real family you would watch it here.", "ಅಭ್ಯಾಸ: ವಿಡಿಯೋ ದಾಖಲಿಸಿಲ್ಲ. ನಿಜವಾದ ಕುಟುಂಬವಾದರೆ ಇಲ್ಲಿ ನೋಡುತ್ತೀರಿ.") : S("The video is no longer on this computer. Videos are never saved. Record it again.", "ವಿಡಿಯೋ ಈಗ ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಇಲ್ಲ. ವಿಡಿಯೋ ಉಳಿಸುವುದಿಲ್ಲ. ಮತ್ತೆ ದಾಖಲಿಸಿ.")}</p>`}
+      <dl class="kv"><dt>${S("Name", "ಹೆಸರು")}</dt><dd>${E(c.i.name)}</dd><dt>${S("They should turn", "ತಿರುಗಬೇಕಾದದ್ದು")}</dt><dd>${c.i.order.map((o) => S(...DIR[o])).join(", ")}</dd><dt>${S("They should read", "ಓದಬೇಕಾದದ್ದು")}</dt><dd lang="kn">${esc(String(c.i.phrase).split(" (")[0])}</dd></dl>
+      <div class="pick">${[["match", "Yes, the same person", "ಹೌದು, ಅವರೇ"], ["no_match", "No, someone else", "ಅಲ್ಲ, ಬೇರೆಯವರು"], ["redo", "Not clear, record again", "ಸ್ಪಷ್ಟವಿಲ್ಲ, ಮತ್ತೆ ದಾಖಲಿಸಿ"]].map((x) => `<button type="button" data-do="idmark" data-k="${x[0]}">${S(x[1], x[2])}</button>`).join("")}</div></div>`; }
+  if (c.t === "will") { const wp = s.order.find((id) => s.papers[id].kind === "will"), rp = s.order.find((id) => s.papers[id].kind === "ref_signature"); const wb = signatureBox(s.papers[wp]), rb = rp && signatureBox(s.papers[rp]); const wit = Object.values(s.papers[wp].fields).filter((f) => /^witness/.test(f.key) && f.bbox);
+    const T = { signature: [S("Do these two signatures look the same?", "ಈ ಎರಡು ಸಹಿ ಒಂದೇ ರೀತಿ ಇವೆಯೇ?"), `<div class="sigs2"><figure>${strip(wp, wb, "crop--sig")}<figcaption>${S("On the will", "ಉಯಿಲಿನಲ್ಲಿ")}</figcaption></figure><figure>${rb ? strip(rp, rb, "crop--sig") : `<p>${S("No earlier signature here", "ಹಿಂದಿನ ಸಹಿ ಇಲ್ಲ")}</p>`}<figcaption>${S("On an earlier registered paper", "ಹಿಂದಿನ ನೋಂದಾಯಿತ ಪತ್ರದಲ್ಲಿ")}</figcaption></figure></div>`, ["Yes, the same", "ಹೌದು, ಒಂದೇ", "the two signatures look the same"], ["No, different", "ಇಲ್ಲ, ಬೇರೆ", "the two signatures look different"]],
+      witnesses: [S("Did two witnesses sign the original?", "ಮೂಲದಲ್ಲಿ ಇಬ್ಬರು ಸಾಕ್ಷಿಗಳು ಸಹಿ ಮಾಡಿದ್ದಾರೆಯೇ?"), `<p class="help">${S(`The machine found ${wit.length} witness line${wit.length === 1 ? "" : "s"}.`, `ಯಂತ್ರಕ್ಕೆ ${wit.length} ಸಾಕ್ಷಿ ಸಾಲು ಸಿಕ್ಕಿದೆ.`)}</p>${wit.map((f) => strip(wp, f.bbox)).join("")}`, ["Yes, two", "ಹೌದು, ಇಬ್ಬರು", "both witness signatures are on the original"], ["No", "ಇಲ್ಲ", "a witness signature is missing"]],
+      original: [S("Did you see the original will, on paper?", "ಮೂಲ ಉಯಿಲನ್ನು ಕಾಗದದಲ್ಲಿ ನೋಡಿದಿರಾ?"), "", ["Yes, the original", "ಹೌದು, ಮೂಲ", "original seen at the desk"], ["Only a photo", "ಫೋಟೋ ಮಾತ್ರ", "only a photo was brought"]] }[c.k];
+    return `<div class="now">${n}<h1>${T[0]}</h1>${T[1]}<div class="pick"><button type="button" data-do="will" data-k="${c.k}" data-m="ok" data-v="${T[2][2]}">${S(T[2][0], T[2][1])}</button><button type="button" data-do="will" data-k="${c.k}" data-m="problem" data-v="${T[3][2]}">${S(T[3][0], T[3][1])}</button></div></div>`; }
+  const f = c.f, r = REASON(f); const pid = (f.cites || []).find((x) => x.paper)?.paper;
+  return `<div class="now">${n}<h1>${E(f.title)}</h1><p class="help">${E(f.detail)}</p><div class="note note--warn"><b>${S("What to do", "ಏನು ಮಾಡಬೇಕು")}</b><p>${E(f.fix)}</p></div>${pid && s.papers[pid]?.file ? `<details class="more" id="fp"><summary>${S("Look at the paper", "ದಾಖಲೆ ನೋಡಿ")}</summary><img class="fullimg" src="${esc(s.papers[pid].file)}" alt="${esc(paperTitle(s.papers[pid]))}"></details>` : ""}
+    <div class="pick"><button type="button" data-do="clear" data-k="${esc(f.id)}" data-v="${esc(r)}">${E(r).replace(/^./, (x) => x.toUpperCase())}</button><button type="button" data-do="own" data-k="${esc(f.id)}">${S("Something else", "ಬೇರೆ ಏನೋ")}</button></div>${own()}<p class="help">${S("Your name and this reason stay on the case.", "ನಿಮ್ಮ ಹೆಸರು, ಈ ಕಾರಣ ಪ್ರಕರಣದಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.")}</p></div>`;
+}
+function doneBy2(s, v) {
+  const L = [...Object.values(s.identities).filter((i) => i.review).map((i) => [S("Identity", "ಗುರುತು"), i.review.mark === "match", i.review]), ...Object.entries(s.will).map(([k, m]) => [S({ signature: "Signature on the will", witnesses: "Witnesses", original: "The original will" }[k], { signature: "ಉಯಿಲಿನ ಸಹಿ", witnesses: "ಸಾಕ್ಷಿಗಳು", original: "ಮೂಲ ಉಯಿಲು" }[k]), m.mark === "ok", m]), ...v.flags.filter((f) => f.cleared).map((f) => [K(f.title), true, { note: f.cleared.reason, by: f.cleared.by }])];
+  return L.length ? `<ul class="got">${L.map(([t, ok, r]) => `<li><small>${esc(t)}</small><b class="${ok ? "" : "bad"}">${E(r.note)}</b><span>${esc(nick(r.by))}</span></li>`).join("")}</ul>` : `<p class="help">${S("Nothing here needed a second person.", "ಇಲ್ಲಿ ಎರಡನೇ ವ್ಯಕ್ತಿಗೆ ಏನೂ ಇರಲಿಲ್ಲ.")}</p>`;
+}
+
+// ---------- 5. the result ----------
+const LV = { GREEN: "ok", AMBER: "warn", RED: "red", "NO PATH": "stop" };
+function drawResult(s, v, w) {
+  const t = v.triage, stale = v.freshness.stale; const c = INDEX.find((x) => x.key === key); const later = c?.later && !s.papers[c.later.id];
+  const undone = !s.order.length ? ["papers", S("add the papers", "ದಾಖಲೆ ಸೇರಿಸಿ")] : w.n ? ["papers", S(`${w.n} lines on the papers`, `ದಾಖಲೆಯ ${w.n} ವಿವರ`)] : w.asks.length ? ["questions", S(`${w.asks.length} questions`, `${w.asks.length} ಪ್ರಶ್ನೆ`)] : w.video ? ["family", S("the video", "ವಿಡಿಯೋ")] : w.cards.length ? ["second", S(`${w.cards.length} checks by the second person`, `ಎರಡನೇ ವ್ಯಕ್ತಿಯ ${w.cards.length} ಪರಿಶೀಲನೆ`)] : null;
+  const f = t.findings[0]; const stops = v.flags.filter((x) => !x.cleared && !x.clearable && !/^(missing|read|id:none|will:(signature|witnesses|original)$)/.test(x.id) || (!x.cleared && x.hard));
+  const HEAD = { GREEN: v.cleared ? ["Ready to file.", "ಅರ್ಜಿ ಸಲ್ಲಿಸಬಹುದು."] : ["Nearly ready.", "ಬಹುತೇಕ ಸಿದ್ಧ."], AMBER: ["Not yet. This can be fixed.", "ಈಗಲ್ಲ. ಇದನ್ನು ಸರಿಪಡಿಸಬಹುದು."], RED: ["Stop. A court or an officer decides this.", "ನಿಲ್ಲಿಸಿ. ಇದನ್ನು ನ್ಯಾಯಾಲಯ ಅಥವಾ ಅಧಿಕಾರಿ ತೀರ್ಮಾನಿಸಬೇಕು."], "NO PATH": ["This land cannot be inherited.", "ಈ ಜಮೀನು ಪೌತಿಯಿಂದ ಬರುವುದಿಲ್ಲ."] }[t.colour];
+  const h = stale ? S("This check is too old. Look again.", "ಈ ಪರಿಶೀಲನೆ ಹಳೆಯದು. ಮತ್ತೆ ನೋಡಿ.") : undone && t.colour !== "RED" && t.colour !== "NO PATH" ? S("Not finished yet.", "ಇನ್ನೂ ಮುಗಿದಿಲ್ಲ.") : S(...HEAD); const lv = stale || (undone && !["RED", "NO PATH"].includes(t.colour)) ? "warn" : v.cleared ? "ok" : t.colour === "GREEN" ? "warn" : LV[t.colour];
+  const [main, does] = undone && !stale ? [`${S("Still to do", "ಇನ್ನೂ ಮಾಡಬೇಕಾದದ್ದು")}: ${undone[1]}`, `to-${undone[0]}`] : later && !hoursLater ? [S("Fetch the RTC again and compare", "ಪಹಣಿ ಮತ್ತೆ ತಂದು ಹೋಲಿಸಿ"), "recheck"] : stale ? [hoursLater ? S("Back to today", "ಇಂದಿಗೆ ಹಿಂತಿರುಗಿ") : S("Add a fresh RTC", "ಹೊಸ ಪಹಣಿ ಸೇರಿಸಿ"), hoursLater ? "later" : "freshRtc"] : v.cleared ? [S("Next: get everyone's signature", "ಮುಂದೆ: ಎಲ್ಲರ ಸಹಿ ಪಡೆಯಿರಿ"), "to-file"] : [S("Print this for the family", "ಕುಟುಂಬಕ್ಕಾಗಿ ಮುದ್ರಿಸಿ"), "printResult"];
+  const li = (x, i) => `<li class="find"><span class="dot lv-${LV[x.colour]}"></span><div><b>${E(x.title)}</b><p>${E(x.why)}</p><p class="find__n">${E(x.next)}</p>${x.law.length ? `<small>${x.law.map((l) => esc(K(citeText(l.id)))).join("; ")}</small>` : ""}</div></li>`;
+  return `<section class="verdict lv-${lv}"><span class="verdict__ic">${ic(lv === "ok" ? "ok" : lv === "warn" ? "wait" : "stop", 44)}</span><h1 class="verdict__h">${h}</h1><div class="next">${f && !(undone && lv === "warn") && !stale ? `<b>${E(f.title)}</b><p>${E(f.next)}</p>` : stale ? `<p>${S("A land record can change any day, so every check ends after 72 hours.", "ಜಮೀನಿನ ದಾಖಲೆ ಯಾವ ದಿನವೂ ಬದಲಾಗಬಹುದು. ಆದ್ದರಿಂದ ಪ್ರತಿ ಪರಿಶೀಲನೆ 72 ಗಂಟೆ ಮಾತ್ರ.")}</p>` : ""}${later && !undone ? `<p>${S("Before anyone relies on this, look at the record once more.", "ಯಾರಾದರೂ ಇದನ್ನು ನಂಬುವ ಮೊದಲು ದಾಖಲೆಯನ್ನು ಇನ್ನೊಮ್ಮೆ ನೋಡಿ.")}</p>` : ""}${btn(main, does, "btn--go")}</div></section>
+    <p class="asof">${v.freshness.asOf ? `${S("True on", "ಈ ದಿನದ ಮಾಹಿತಿ")} ${when(v.freshness.asOf)}. ${S("Ends", "ಮುಗಿಯುವುದು")} ${when(v.freshness.expires)}.` : S("There is no official copy, so nothing here is certain.", "ಸರ್ಕಾರಿ ಪ್ರತಿ ಇಲ್ಲ; ಆದ್ದರಿಂದ ಯಾವುದೂ ಖಚಿತವಲ್ಲ.")} ${E(t.note)}</p>
+    ${stops.length ? `<h2 class="sec">${S("What stops it", "ಯಾವುದು ತಡೆಯುತ್ತಿದೆ")}</h2><ul class="finds">${stops.map((x) => `<li class="find"><span class="dot ${x.severity === "high" ? "lv-red" : ""}"></span><div><b>${E(x.title)}</b><p>${E(x.detail)}</p><p class="find__n">${E(x.fix)}</p></div></li>`).join("")}</ul>` : ""}
+    ${t.findings.length > 1 || !stops.length ? `<h2 class="sec">${S("Why, and what to do", "ಯಾಕೆ, ಏನು ಮಾಡಬೇಕು")}</h2><ul class="finds">${t.findings.map(li).join("")}</ul>` : ""}
+    <details class="more" id="path"><summary>${S("The eight questions behind this answer", "ಈ ಉತ್ತರದ ಹಿಂದಿನ ಎಂಟು ಪ್ರಶ್ನೆಗಳು")}</summary><ol class="path">${t.steps.map((x) => `<li><small>${E(x.q)}</small><b>${E(x.a)}</b></li>`).join("")}</ol></details>
+    <h2 class="sec">${S("Take it away", "ಜೊತೆಗೆ ಒಯ್ಯಲು")}</h2><div class="row0">${btn(S("Print this result", "ಈ ಫಲಿತಾಂಶ ಮುದ್ರಿಸಿ"), "printResult", "btn--sm")}${btn(S("Write a note for the family", "ಕುಟುಂಬಕ್ಕೆ ಚೀಟಿ ಬರೆಯಿರಿ"), "explain", "btn--sm")}${btn(S("Full report (PDF)", "ಪೂರ್ಣ ವರದಿ (PDF, ಇಂಗ್ಲಿಷ್)"), "pdf", "btn--sm")}</div>${ui.note ? `<div class="msg" ${lang === "kn" ? 'lang="kn"' : ""}><p>${esc(lang === "kn" ? ui.note.kn : ui.note.en)}</p><small>${S("Written by", "ಬರೆದದ್ದು")}: ${esc(agentName(ui.note.by))}. ${S("Read it before you give it.", "ಕೊಡುವ ಮೊದಲು ನೀವು ಓದಿ.")}</small></div>` : ""}
+    ${isDemo() && !stale && !undone ? `<div class="demobar"><button type="button" class="link" data-do="later">${S("See this case 73 hours later", "73 ಗಂಟೆಯ ನಂತರ ಈ ಪ್ರಕರಣ ನೋಡಿ")}</button></div>` : ""}`;
+}
+function printResult() {
+  const s = st(), v = C.status(s, now()), t = v.triage, o = C.officials(s).at(-1); const g = (k) => esc((o && C.val(o, k)) || "________");
+  printPage(S("Result", "ಫಲಿತಾಂಶ"), `<h1>${S("Result of the check", "ಪರಿಶೀಲನೆಯ ಫಲಿತಾಂಶ")}</h1>${isDemo() ? `<div class="draft">${S("PRACTICE CASE, made-up papers", "ಅಭ್ಯಾಸದ ಪ್ರಕರಣ, ಕಾಲ್ಪನಿಕ ದಾಖಲೆಗಳು")}</div>` : ""}<p><b>${S("Land", "ಜಮೀನು")}:</b> ${S("survey no.", "ಸರ್ವೆ ನಂ.")} ${g("survey")}, ${g("village")}, ${g("taluk")}<br><b>${S("Owner on the official RTC", "ಸರ್ಕಾರಿ ಪಹಣಿಯ ಮಾಲೀಕರು")}:</b> ${g("owner")}<br><b>${S("Result", "ಫಲಿತಾಂಶ")}:</b> ${E(t.label)}<br><b>${S("Checked", "ಪರಿಶೀಲಿಸಿದ್ದು")}:</b> ${when(v.freshness.asOf)}, ${S("ends", "ಮುಗಿಯುವುದು")} ${when(v.freshness.expires)}</p>
+    <h2>${S("What to do", "ಏನು ಮಾಡಬೇಕು")}</h2><ul class="tick">${t.findings.map((x) => `<li><b>${E(x.title)}</b><br>${E(x.next)}</li>`).join("")}</ul><p class="foot">${esc(nick(maker()))}, ${esc(nick(checker()))}. ${S("Vamsha decides nothing; the office decides.", "ವಂಶ ಏನನ್ನೂ ತೀರ್ಮಾನಿಸುವುದಿಲ್ಲ; ಕಚೇರಿ ತೀರ್ಮಾನಿಸುತ್ತದೆ.")}</p>`, lang) || toast(S("Allow pop-ups to print.", "ಮುದ್ರಿಸಲು ಪಾಪ್-ಅಪ್ ಅನುಮತಿಸಿ."));
+}
+
+// ---------- 6. file and track ----------
+function drawFile(s, v, w) {
+  const fp = filingPack(s, now()), tr = trackState(s, now()), c = consentState(s, now()); const n = c.rows.filter((r) => r.counts).length; const filed = tr.stage !== "not filed";
+  const row = (r) => { const H = esc(r.name); return `<li class="sign"><b>${raw(r.name)}</b><small>${E(r.rel)}, ${E(r.state)}</small>${r.counts ? `<span class="yes">${ic("ok", 18)}</span>` : /waiting for a second/.test(r.state) ? `<button type="button" class="btn btn--sm" data-do="cs" data-k="reviewed" data-h="${H}">${S(`${esc(nick(checker()))}: I heard them and saw the ID`, `${esc(nick(checker()))}: ಹೇಳಿಕೆ ಕೇಳಿದೆ, ಚೀಟಿ ನೋಡಿದೆ`)}</button>` : `<button type="button" class="btn btn--sm" data-do="cs" data-k="signed-in_person" data-h="${H}">${S("Signed here, in front of me", "ನನ್ನ ಮುಂದೆ ಸಹಿ ಮಾಡಿದರು")}</button>`}</li>`; };
+  if (!fp.ready && !filed && v.triage.colour !== "GREEN") return `<div class="now"><h1>${S("Do not file this yet.", "ಇದನ್ನು ಈಗ ಸಲ್ಲಿಸಬೇಡಿ.")}</h1><p class="help">${E(fp.banner)}</p></div>${next(S("See what to do first", "ಮೊದಲು ಏನು ಮಾಡಬೇಕು ನೋಡಿ"), "to-result")}${valueBox(s)}`;
+  const main = filed ? "" : c.all ? next(S("Print the filing papers (PDF, in English)", "ಅರ್ಜಿ ದಾಖಲೆ ಮುದ್ರಿಸಿ (PDF, ಇಂಗ್ಲಿಷ್)"), "filing", "to-result") : "";
+  return `<div class="now"><h1>${filed ? E(tr.events.at(-1)?.stage ? STAGES.find((x) => x[0] === tr.stage)?.[1] || tr.stage : tr.stage) : c.all ? S("Everyone has signed. File it.", "ಎಲ್ಲರೂ ಸಹಿ ಮಾಡಿದ್ದಾರೆ. ಅರ್ಜಿ ಸಲ್ಲಿಸಿ.") : S(`${n} of ${c.rows.length} have signed.`, `${c.rows.length} ರಲ್ಲಿ ${n} ಜನ ಸಹಿ ಮಾಡಿದ್ದಾರೆ.`)}</h1><p class="help">${filed ? E(tr.next) : S("Each person signs for themselves. No one signs for a sister.", "ಪ್ರತಿಯೊಬ್ಬರೂ ತಾವೇ ಸಹಿ ಮಾಡಬೇಕು. ತಂಗಿಯ ಪರವಾಗಿ ಯಾರೂ ಸಹಿ ಮಾಡುವಂತಿಲ್ಲ.")}</p>
+    ${c.rows.length ? `<ul class="signs">${c.rows.map(row).join("")}</ul>${c.all ? "" : `<details class="more" id="esign"><summary>${S("Someone is far away, or refuses", "ಒಬ್ಬರು ದೂರ ಇದ್ದಾರೆ, ಅಥವಾ ಒಪ್ಪುತ್ತಿಲ್ಲ")}</summary><p>${S("Aadhaar eSign needs a licensed provider, which this desk does not have yet. You can practise it; a practice signature never counts.", "ಆಧಾರ್ ಇ-ಸಹಿಗೆ ಅಧಿಕೃತ ಸಂಸ್ಥೆ ಬೇಕು; ಅದು ಇಲ್ಲಿ ಇನ್ನೂ ಇಲ್ಲ. ಅಭ್ಯಾಸ ಮಾಡಬಹುದು; ಅಭ್ಯಾಸದ ಸಹಿ ಲೆಕ್ಕಕ್ಕಿಲ್ಲ.")}</p>${c.rows.filter((r) => !r.counts).map((r) => `<p class="row0"><b>${raw(r.name)}</b>${[["requested", "Send a link (practice)", "ಲಿಂಕ್ ಕಳಿಸಿ (ಅಭ್ಯಾಸ)"], ["signed-sandbox", "Sign (practice)", "ಸಹಿ (ಅಭ್ಯಾಸ)"], ["declined", "Refuses", "ಒಪ್ಪುವುದಿಲ್ಲ"]].map((x) => `<button type="button" class="btn btn--sm" data-do="cs" data-k="${x[0]}" data-h="${esc(r.name)}">${S(x[1], x[2])}</button>`).join("")}</p>`).join("")}</details>`}` : ""}
+    ${tr.plan ? `<div class="note note--warn"><b>${E(tr.plan.what)}</b><ol class="plan">${tr.plan.steps.map((x) => `<li>${E(x)}</li>`).join("")}</ol></div>` : ""}</div>${main}
+    ${c.all || filed ? `<h2 class="sec">${S("What the office said", "ಕಚೇರಿ ಏನು ಹೇಳಿತು")}</h2><form data-form="track"><label class="f"><span class="fl">${S("What happened", "ಏನಾಯಿತು")}</span><select name="k">${STAGES.map((x) => `<option value="${x[0]}">${E(x[1])}</option>`).join("")}</select></label><label class="f"><span class="fl">${S("Acknowledgement number, or the reason exactly as written", "ಸ್ವೀಕೃತಿ ಸಂಖ್ಯೆ, ಅಥವಾ ಬರೆದಿರುವಂತೆಯೇ ಕಾರಣ")}</span><input type="text" name="v" autocomplete="off"></label><button class="btn">${S("Save", "ಉಳಿಸಿ")}</button></form>${tr.events.map((e) => `<p class="help">${when(e.at)}: ${E(STAGES.find((x) => x[0] === e.stage)?.[1] || e.stage)}${e.ack ? `, ${raw(e.ack)}` : ""}${e.reason ? `, “${raw(e.reason)}”` : ""}</p>`).join("")}` : ""}
+    <p class="help">${E(fp.office)}. ${E(fp.timing)}</p>${valueBox(s)}`;
+}
+function valueBox(s) {
+  const v = s.facts.valuation?.value || {}; const r = valuation(s, now()), L = lenderData(s, now());
+  return `<details class="more" id="value"><summary>${S("If they want a loan on the land later", "ಮುಂದೆ ಜಮೀನಿನ ಮೇಲೆ ಸಾಲ ಬೇಕಾದರೆ")}</summary><p>${S("Type the guidance value from Kaveri and nearby sales from the encumbrance certificate. Vamsha shows a range, never a price.", "ಕಾವೇರಿಯ ಮಾರ್ಗಸೂಚಿ ಬೆಲೆ, ಋಣಭಾರ ಪ್ರಮಾಣಪತ್ರದ ಹತ್ತಿರದ ಮಾರಾಟ ಬರೆಯಿರಿ. ವಂಶ ವ್ಯಾಪ್ತಿ ತೋರಿಸುತ್ತದೆ, ಬೆಲೆ ಅಲ್ಲ.")}</p>
+    <form data-form="value"><div class="row"><label class="f"><span class="fl">${S("Guidance value, rupees per acre", "ಮಾರ್ಗಸೂಚಿ ಬೆಲೆ, ಎಕರೆಗೆ ರೂ.")}</span><input type="number" name="g" min="0" value="${esc(v.guidancePerAcre ?? "")}"></label><label class="f"><span class="fl">${S("Where from, and the date", "ಎಲ್ಲಿಂದ, ದಿನಾಂಕ")}</span><input type="text" name="s" value="${esc(v.guidanceSource ?? "")}"></label></div><label class="f"><span class="fl">${S("One sale on each line: date, extent, rupees", "ಒಂದು ಸಾಲಿಗೆ ಒಂದು ಮಾರಾಟ: ದಿನಾಂಕ, ವಿಸ್ತೀರ್ಣ, ರೂ.")}</span><textarea name="v" rows="3" placeholder="14/03/2025, 2-00, 1800000">${esc((v.sales || []).map((x) => `${x.date}, ${x.extent}, ${x.consideration}`).join("\n"))}</textarea></label><button class="btn btn--sm">${S("Save", "ಉಳಿಸಿ")}</button></form>
+    ${r ? r.ok ? `<p class="note note--ok"><b>${raw(inr(r.low))} ${S("to", "ರಿಂದ")} ${raw(inr(r.high))}</b> ${S(`From ${r.n} sales. Ends`, `${r.n} ಮಾರಾಟದಿಂದ. ಮುಗಿಯುವುದು`)} ${when(r.expires)}. ${E(r.label)}</p>` : `<p class="note note--warn">${E(r.reason || "")}${r.floor ? ` ${S("Guidance value", "ಮಾರ್ಗಸೂಚಿ ಬೆಲೆ")}: ${raw(inr(r.floor))}.` : ""}</p>` : ""}
+    <p>${L.ready ? S("The bank file is ready.", "ಬ್ಯಾಂಕ್ ಕಡತ ಸಿದ್ಧ.") : `${S("Not ready for a bank", "ಬ್ಯಾಂಕಿಗೆ ಇನ್ನೂ ಸಿದ್ಧವಲ್ಲ")}: ${L.why.map(E).join("; ")}.`}</p>${btn(S("Bank file (PDF)", "ಬ್ಯಾಂಕ್ ಕಡತ (PDF, ಇಂಗ್ಲಿಷ್)"), "lender", "btn--sm")}</details>`;
+}
+
+// ---------- how Vamsha worked this out: the helpers, the live records, the checks, the log ----------
 const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
-function agentsPanel(s) {
-  const tx = s.facts.intakeTranscript?.value || "";
-  const hop = (j) => lastRun?.hops.find((h) => h.job === j);
-  const intake = hop("intake"), law = hop("law_router"), plan = hop("planner"), consent = hop("consent"), rec = hop("records"), trk = hop("tracker");
-  return `<details class="panel"><summary><h3 style="display:inline">Intake and the case manager (Lyzr)</h3></summary>
-    <p class="hint">Voice is used for intake and for explaining, never for identity. The transcript is a draft the operator reads before recording it.</p>
-    <textarea class="inl" id="ixText" rows="3" placeholder="What the family says: who died, who the children are (daughters too)…">${esc(tx)}</textarea>
-    <span class="tqrow">${SR ? `<button class="dbtn" id="ixMic">🎙 Speak (Kannada)</button>` : `<span class="hint">This browser has no speech recognition; type instead. Sarvam / Bhashini speech needs a key (HANDOFF).</span>`}<button class="dbtn" id="ixSave">Record what the family said</button></span>
-    <span class="tqrow"><button class="dbtn dbtn--solid" id="mgrRun">Run the case manager</button></span>
-    ${lastRun ? `<p class="hint">${esc(lastRun.note)}</p>
-      <ol class="tqs">${lastRun.hops.map((h) => `<li class="tq"><b>${esc(h.job)}</b><span class="caps muted">${esc(h.component)}</span>${h.job === "manager" ? `<span class="hint">next: ${esc(h.out.next)} · ${esc(h.out.why || "")}</span>` : ""}${(h.notes || []).map((n) => `<span class="hint">Gate: ${esc(n)}</span>`).join("")}</li>`).join("")}</ol>
-      ${intake ? `<div class="tf tf--a"><b>Intake draft (not a fact)</b>${intake.out.heirs.map((h) => `<span class="fd">${esc(h.rel)}: ${esc(h.name)}</span>`).join("")}${intake.out.ask.map((a) => `<span class="ff">${esc(a)}</span>`).join("")}<button class="dbtn" id="ixUse">I checked it: copy to the family's list</button></div>` : ""}
-      ${rec ? `<p class="hint"><b>Records to fetch:</b> ${esc(rec.out.fetch.join(", ") || "none")}${rec.out.missing.length ? ` · missing: ${esc(rec.out.missing.join("; "))}` : ""}</p>` : ""}
-      ${law ? `<div class="tf"><b>Why this colour (Law-router)</b><span lang="kn">${esc(law.out.kn)}</span><span class="fd">${esc(law.out.en)}</span>${"speechSynthesis" in window ? `<button class="dbtn" id="sayKn">🔊 Read aloud in Kannada</button>` : ""}</div>` : ""}
-      ${plan ? `<div class="tf"><b>Plan (Planner)</b>${plan.out.steps.map((x, i) => `<span class="fd">${i + 1}. ${esc(x)}</span>`).join("")}</div>` : ""}
-      ${consent ? `<div class="tf"><b>Consent messages (drafts; each heir signs on their own phone)</b>${consent.out.messages.map((m) => `<span class="fd"><b>${esc(m.name)}</b>: <span lang="kn">${esc(m.kn)}</span></span>`).join("")}</div>` : ""}
-      ${trk && trk.out.extra.length ? `<div class="tf"><b>Tracker's extra steps</b>${trk.out.extra.map((x) => `<span class="fd">${esc(x)}</span>`).join("")}</div>` : ""}` : ""}
-  </details>`;
+const SRC = [["rtc", "RTC from Bhoomi", "ಭೂಮಿಯಿಂದ ಪಹಣಿ"], ["mutation", "Mutation extract", "ಖಾತೆ ಬದಲಾವಣೆ ಪ್ರತಿ"], ["rccms", "Court cases (e-Chawadi)", "ಪ್ರಕರಣಗಳು (ಇ-ಚಾವಡಿ)"], ["mutationStatus", "Mutation status (e-Chawadi)", "ಬದಲಾವಣೆ ಸ್ಥಿತಿ (ಇ-ಚಾವಡಿ)"], ["epouti", "e-Pauti (e-Chawadi)", "ಇ-ಪೌತಿ (ಇ-ಚಾವಡಿ)"]];
+const JOB = { manager: ["Picks the next helper", "ಮುಂದಿನ ಸಹಾಯಕ ಯಾರು ಎಂದು ಆರಿಸುತ್ತದೆ"], intake: ["Lists the family from what they said", "ಹೇಳಿದ ಮಾತಿನಿಂದ ಕುಟುಂಬದ ಪಟ್ಟಿ"], records: ["Says which records to fetch", "ಯಾವ ದಾಖಲೆ ತರಬೇಕು ಎಂದು ಹೇಳುತ್ತದೆ"], law_router: ["Explains the answer", "ಉತ್ತರವನ್ನು ವಿವರಿಸುತ್ತದೆ"], planner: ["Plans the steps", "ಹೆಜ್ಜೆ ಯೋಜಿಸುತ್ತದೆ"], consent: ["Writes to each heir", "ಪ್ರತಿ ವಾರಸುದಾರರಿಗೆ ಬರೆಯುತ್ತದೆ"], tracker: ["Watches the filing", "ಅರ್ಜಿ ಗಮನಿಸುತ್ತದೆ"], lender_writer: ["Writes the bank summary", "ಬ್ಯಾಂಕಿಗೆ ಸಾರಾಂಶ"], explainer: ["Writes to the family", "ಕುಟುಂಬಕ್ಕೆ ಬರೆಯುತ್ತದೆ"], reader: ["Reads the paper again", "ದಾಖಲೆ ಮತ್ತೆ ಓದುತ್ತದೆ"], skeptic: ["Doubts the paper", "ದಾಖಲೆಯನ್ನು ಅನುಮಾನಿಸುತ್ತದೆ"], will_checker: ["Lists what to see in the will", "ಉಯಿಲಿನಲ್ಲಿ ನೋಡಬೇಕಾದದ್ದು"], readers: ["Compares two readings", "ಎರಡು ಓದು ಹೋಲಿಸುತ್ತದೆ"] };
+const EV = { open: ["opened the case", "ಪ್ರಕರಣ ತೆರೆದರು"], paper: ["added a paper", "ದಾಖಲೆ ಸೇರಿಸಿದರು"], identity: ["recorded the identity check", "ಗುರುತು ದಾಖಲಿಸಿದರು"], identity_review: ["checked the identity", "ಗುರುತು ಪರಿಶೀಲಿಸಿದರು"], will_mark: ["checked the will", "ಉಯಿಲು ಪರಿಶೀಲಿಸಿದರು"], fact: ["recorded an answer", "ಉತ್ತರ ದಾಖಲಿಸಿದರು"], clear: ["cleared a point, with a reason", "ಕಾರಣ ಬರೆದು ಒಪ್ಪಿದರು"], consent: ["recorded an heir's consent", "ವಾರಸುದಾರರ ಒಪ್ಪಿಗೆ ದಾಖಲಿಸಿದರು"], track: ["recorded what the office said", "ಕಚೇರಿ ಹೇಳಿದ್ದನ್ನು ದಾಖಲಿಸಿದರು"], nk: ["Nadakacheri application", "ನಾಡಕಚೇರಿ ಅರ್ಜಿ"], record: ["fetched an official record", "ಸರ್ಕಾರಿ ದಾಖಲೆ ತಂದರು"], dpdp: ["recorded the family's consent", "ಕುಟುಂಬದ ಒಪ್ಪಿಗೆ ದಾಖಲಿಸಿದರು"], agent: ["a helper answered", "ಸಹಾಯಕ ಉತ್ತರಿಸಿತು"] };
+export function evText(e, title) {
+  if (e.type === "field") return `${S({ approve: "matched", correct: "typed", reject: "could not read" }[e.action], { approve: "ಹೊಂದಿದೆ ಎಂದರು", correct: "ಬರೆದರು", reject: "ಓದಲು ಆಗಲಿಲ್ಲ" }[e.action])}: ${esc(fieldName(e.key))}${title ? ` (${esc(title)})` : ""}`;
+  if (e.type === "paper") return `${S(...EV.paper)}: ${NAME[e.kind] ? S(...NAME[e.kind]) : E(e.title)}`; if (e.type === "agent") return `${S(...(JOB[e.job] || EV.agent))}`;
+  if (e.type === "fact") { const Q = QUESTIONS.find((q) => q.key === e.key); return Q ? `${E(Q.ask)} ${optLabel(Q, String(e.value))}` : S(...EV.fact); }
+  return S(...(EV[e.type] || [e.type, "ದಾಖಲಿಸಿದರು"]));
+}
+function drawBehind(s, v) {
+  const d = deskChecks(s, log), off = C.officials(s).at(-1); const g = (k) => (off && C.val(off, k)) || ""; const hop = (j) => lastRun?.hops.find((h) => h.job === j); const law = hop("law_router"), plan = hop("planner"), intake = hop("intake"), cons = hop("consent");
+  const inp = (id, en, k, val = "") => `<label class="f"><span class="fl">${S(en, k)}</span><input type="text" id="${id}" value="${esc(val)}" autocomplete="off" data-raw></label>`;
+  return `<div class="now"><h1>${S("How Vamsha worked this out", "ವಂಶ ಇದನ್ನು ಹೇಗೆ ಕಂಡುಕೊಂಡಿತು")}</h1><p class="help">${S("People confirm, rules decide, helpers only advise. Everything is written down.", "ಒಪ್ಪುವವರು ಮನುಷ್ಯರು, ತೀರ್ಮಾನ ನಿಯಮದ್ದು, ಸಹಾಯಕರದು ಸಲಹೆ ಮಾತ್ರ. ಎಲ್ಲವೂ ದಾಖಲಾಗುತ್ತದೆ.")}</p></div>
+  <div class="fold">
+  <details id="bh1" open><summary>${S("The helpers (Lyzr)", "ಸಹಾಯಕರು (Lyzr)")}</summary>
+    <label class="f"><span class="fl">${S("What the family says, in their own words", "ಕುಟುಂಬ ಹೇಳುವುದು, ಅವರದೇ ಮಾತಿನಲ್ಲಿ")}</span><textarea id="ixText" rows="3">${esc(s.facts.intakeTranscript?.value || "")}</textarea></label>
+    <p class="row0">${SR ? btn(S("Speak in Kannada", "ಕನ್ನಡದಲ್ಲಿ ಮಾತಾಡಿ"), "mic", "btn--sm") : ""}${btn(S("Save the words", "ಮಾತು ಉಳಿಸಿ"), "saveWords", "btn--sm")}${btn(S("Run the helpers", "ಸಹಾಯಕರನ್ನು ಓಡಿಸಿ"), "manager", "btn--go btn--sm")}</p>
+    ${lastRun ? `<ol class="hops">${lastRun.hops.map((h) => `<li><b>${S(...(JOB[h.job] || [h.job, h.job]))}</b><small>${esc(agentName(h.component))}${(h.notes || []).length ? `. ${S("The code corrected its answer.", "ತಂತ್ರಾಂಶ ಅದರ ಉತ್ತರ ಸರಿಪಡಿಸಿದೆ.")}` : ""}</small></li>`).join("")}</ol>
+      ${law ? `<div class="msg"><p>${esc(S(law.out.en, law.out.kn))}</p>${"speechSynthesis" in window && lang === "kn" ? btn("ಓದಿ ಹೇಳಿ", "sayKn", "btn--sm") : ""}</div>` : ""}
+      ${plan ? `<h3>${S("The plan", "ಯೋಜನೆ")}</h3><ol class="plan">${plan.out.steps.map((x) => S(x, kn(x))).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+      ${intake?.out.heirs.length ? `<h3>${S("The family, as heard", "ಕೇಳಿದಂತೆ ಕುಟುಂಬ")}</h3><p>${intake.out.heirs.map((h) => `${E(h.rel)}: ${raw(h.name)}`).join(", ")}</p>${intake.out.ask.map((a) => `<p class="help">${E(a)}</p>`).join("")}${btn(S("I checked it. Use this list", "ನಾನು ನೋಡಿದೆ. ಈ ಪಟ್ಟಿ ಬಳಸಿ"), "useIntake", "btn--sm")}` : ""}
+      ${cons?.out.messages?.length ? `<h3>${S("Message to each heir", "ಪ್ರತಿ ವಾರಸುದಾರರಿಗೆ ಸಂದೇಶ")}</h3>${cons.out.messages.map((m) => `<p class="msg"><b>${raw(m.name)}</b> ${esc(S(m.en || m.kn, m.kn))}</p>`).join("")}` : ""}` : ""}</details>
+  <details id="bh2"><summary>${S("Official records, live", "ಸರ್ಕಾರಿ ದಾಖಲೆ, ನೇರವಾಗಿ")}${s.records.length ? ` (${s.records.length})` : ""}</summary><p>${S("The server opens the government site as a person would. If it does not answer, the desk says so and never guesses.", "ಸರ್ವರ್ ಸರ್ಕಾರಿ ಜಾಲತಾಣವನ್ನು ಮನುಷ್ಯರಂತೆಯೇ ತೆರೆಯುತ್ತದೆ. ಉತ್ತರ ಬರದಿದ್ದರೆ ಹಾಗೆಯೇ ಹೇಳುತ್ತದೆ, ಊಹಿಸುವುದಿಲ್ಲ.")}</p>
+    <div class="row">${inp("rqDistrict", "District", "ಜಿಲ್ಲೆ")}${inp("rqTaluk", "Taluk", "ತಾಲ್ಲೂಕು", g("taluk"))}${inp("rqHobli", "Hobli", "ಹೋಬಳಿ")}${inp("rqVillage", "Village", "ಊರು", g("village"))}${inp("rqSurvey", "Survey no.", "ಸರ್ವೆ ನಂ.", String(g("survey")).split(/[/*]/)[0])}${inp("rqSurnoc", "Surnoc", "ಸರ್ನಾಕ್")}${inp("rqHissa", "Hissa", "ಹಿಸ್ಸಾ")}</div>
+    <p class="row0">${SRC.map((x) => `<button type="button" class="btn btn--sm" data-do="rec" data-k="${x[0]}">${S(x[1], x[2])}</button>`).join("")}</p>
+    ${s.records.slice().reverse().map((r) => { const src = SRC.find((x) => x[0] === r.kind) || ["", r.source, r.source]; return `<div class="note ${r.status === "fetched" ? "note--ok" : "note--warn"}"><b>${S(src[1], src[2])}: ${r.status === "fetched" ? S("came", "ಬಂದಿದೆ") : S("not known", "ಗೊತ್ತಿಲ್ಲ")}</b><p>${r.status === "fetched" ? esc(S(r.summary, kn(r.summary) ?? "ದಾಖಲೆ ಬಂದಿದೆ. ನೀವೇ ಓದಿ.")) : esc(S(r.reason, kn(r.reason) ?? "ಜಾಲತಾಣ ಉತ್ತರಿಸಲಿಲ್ಲ."))}</p>${r.choices?.length ? `<p>${S("The site offers", "ಜಾಲತಾಣದಲ್ಲಿ ಇರುವುದು")}: ${raw(r.choices.join(", "))}</p>` : ""}${r.ocr && r.status === "fetched" ? s.papers[`live-${r.sha256.slice(0, 12)}`] ? `<p>${S("Added to the case.", "ಪ್ರಕರಣಕ್ಕೆ ಸೇರಿಸಿದೆ.")}</p>` : `<button type="button" class="btn btn--sm" data-do="userec" data-k="${esc(r.sha256)}">${S("Use as the official RTC", "ಸರ್ಕಾರಿ ಪಹಣಿಯಾಗಿ ಬಳಸಿ")}</button>` : ""}<small>${when(r.fetchedAt)}</small></div>`; }).join("")}</details>
+  <details id="bh3"><summary>${S("Proof that nothing was changed", "ಏನೂ ಬದಲಾಗಿಲ್ಲ ಎಂಬುದಕ್ಕೆ ಆಧಾರ")}</summary><p>${S(...storeNote)}</p><p>${S(`Every action is sealed with a code. If one entry changes, the code changes.`, "ಪ್ರತಿ ಕೆಲಸಕ್ಕೂ ಒಂದು ಸಂಕೇತ ಇದೆ. ಒಂದು ನಮೂದು ಬದಲಾದರೂ ಸಂಕೇತ ಬದಲಾಗುತ್ತದೆ.")}</p><p class="hash">${raw(d.attest.caseHash)}</p><p>${S(`Official copies on file: ${d.ledger.entries.length}. Chain: ${d.ledger.check.ok ? "unbroken" : "BROKEN"}.`, `ಸರ್ಕಾರಿ ಪ್ರತಿಗಳು: ${d.ledger.entries.length}. ಸರಪಳಿ: ${d.ledger.check.ok ? "ಸರಿಯಾಗಿದೆ" : "ಮುರಿದಿದೆ"}.`)} ${d.chain.state === "unknown" ? S("The last 30 years of owners are not known until the encumbrance certificate is added.", "ಋಣಭಾರ ಪ್ರಮಾಣಪತ್ರ ಸೇರಿಸುವವರೆಗೆ ಹಿಂದಿನ 30 ವರ್ಷದ ಮಾಲೀಕರು ಗೊತ್ತಿಲ್ಲ.") : ""}</p>
+    ${d.glossary.some((x) => x.hits.length) && lang === "en" ? `<p>${d.glossary.flatMap((x) => x.hits).map((x) => `<span lang="kn" data-raw>${esc(x.term)}</span>: ${esc(x.gloss_en)}`).join("; ")}</p>` : ""}</details>
+  <details id="bh4"><summary>${S(`Who did what (${log.length})`, `ಯಾರು ಏನು ಮಾಡಿದರು (${log.length})`)}</summary><ol class="log">${log.slice().reverse().map((e) => `<li><time>${when(e.at)}</time><b>${/^agent/.test(e.by) ? S("Helper", "ಸಹಾಯಕ") : esc(nick(e.by))}</b><span>${evText(e, e.paperId && s.papers[e.paperId] ? paperTitle(s.papers[e.paperId]) : "")}</span></li>`).join("")}</ol></details>
+  </div>${next(S("Back to the case", "ಪ್ರಕರಣಕ್ಕೆ ಹಿಂತಿರುಗಿ"), "tocase")}`;
 }
 async function managerRun() {
-  toast("Case manager running…");
+  wait(S("The helpers are working…", "ಸಹಾಯಕರು ಕೆಲಸ ಮಾಡುತ್ತಿದ್ದಾರೆ…"));
   const { localAgent } = await import("../core/agents.mjs");
   lastRun = await runManager(st(), { now: now(), call: (job, input) => agent(job, input), fallback: localAgent });
   for (const h of lastRun.hops) log.push({ type: "agent", job: h.job, component: h.component, out: h.out, notes: h.notes, by: `agent:${h.job}`, at: now().toISOString() });
-  save(); render();
+  wait(""); save(); redraw();
 }
+// Voice is for telling the story and for reading an explanation aloud. Never for identity, never for an approval.
 function listen() {
   const r = new SR(); r.lang = "kn-IN"; r.interimResults = false; r.maxAlternatives = 1;
-  r.onresult = (e) => { const t = [...e.results].map((x) => x[0].transcript).join(" "); $("#ixText").value = ($("#ixText").value + " " + t).trim(); toast("Heard. Read it and correct it before recording."); };
-  r.onerror = (e) => toast(`Speech: ${e.error}`, true); r.start(); toast("Listening (Kannada)…");
+  r.onresult = (e) => { const t = [...e.results].map((x) => x[0].transcript).join(" "); $("#ixText").value = ($("#ixText").value + " " + t).trim(); toast(S("Heard. Read it and correct it before you save.", "ಕೇಳಿದೆ. ಉಳಿಸುವ ಮೊದಲು ಓದಿ ಸರಿಪಡಿಸಿ.")); };
+  r.onerror = () => toast(S("Could not hear. Type instead.", "ಕೇಳಿಸಲಿಲ್ಲ. ಬರೆಯಿರಿ.")); r.start(); toast(S("Listening…", "ಕೇಳುತ್ತಿದೆ…"));
 }
-function sayKn(text) { const u = new SpeechSynthesisUtterance(text); u.lang = "kn-IN"; const v = speechSynthesis.getVoices().find((x) => /kn/i.test(x.lang)); if (v) u.voice = v; else toast("No Kannada voice on this device; the operator reads it aloud.", true); speechSynthesis.speak(u); }
-
-// ---------- after the mutation: value range and lender file ----------
-function valuePanel(s) {
-  const v = s.facts.valuation?.value || {}; const r = valuation(s, now()); const L = lenderData(s, now());
-  const lw = lastRun?.hops.find((h) => h.job === "lender_writer");
-  return `<details class="panel"><summary><h3 style="display:inline">Value range and lender file (${L.ready ? "ready" : "not a lender file"})</h3></summary>
-    <p class="hint">Type the guidance value from Kaveri and the comparable sales from the EC. The range is never a price; it leans low, shows its sample size and expires in 72 hours. No figures are filled in for you.</p>
-    <span class="tqrow"><input class="inl" id="vGuide" type="number" min="0" placeholder="Guidance value, Rs per acre" value="${esc(v.guidancePerAcre ?? "")}"><input class="inl" id="vSrc" placeholder="Source (Kaveri, date)" value="${esc(v.guidanceSource ?? "")}"></span>
-    <textarea class="inl" id="vSales" rows="4" placeholder="One EC sale per line: dd/mm/yyyy, extent a-gg, consideration Rs">${esc((v.sales || []).map((x) => `${x.date}, ${x.extent}, ${x.consideration}`).join("\n"))}</textarea>
-    <span class="tqrow"><button class="dbtn" id="vSave">Record the inputs</button><button class="dbtn dbtn--solid" id="lenderPdf">Lender file (PDF with QR)</button></span>
-    ${r ? (r.ok ? `<p class="tf tf--g"><b>Low end ${esc(inr(r.low))} · range ${esc(inr(r.low))} to ${esc(inr(r.high))}</b><span class="fd">${esc(r.method)}. Sample size ${r.n}${r.dropped ? ` (${r.dropped} row(s) unusable)` : ""}. Guidance floor ${esc(inr(r.floor))}${r.flooredAtGuidance ? " (the low end sits on the floor)" : ""}. Expires ${esc(C.fmtIst(r.expires))}.</span><span class="ff">${esc(r.label)}</span></p>`
-      : `<p class="tf tf--a"><b>No range.</b> ${esc(r.reason || "")}${r.floor ? ` Guidance floor ${esc(inr(r.floor))}.` : ""}</p>`) : ""}
-    <p class="hint"><b>Lender file:</b> ${L.ready ? "ready" : `NOT A LENDER FILE: ${esc(L.why.join("; "))}`}. QR holds the case id and SHA-256 ${esc(L.hash.slice(0, 16))}…</p>
-    ${lw ? `<p class="hint"><b>Lender-file writer (gated):</b> ${esc(lw.out.summary)}</p>` : ""}
-  </details>`;
-}
-
-// ---------- the family's consent to the café keeping their data (DPDP Act 2023 ss.5-6, 8(7)) ----------
-function dpdpPanel(s) {
-  const d = dpdpState(s);
-  if (!d.required) return `<p class="hint">${esc(d.label)}. A new case shows the family the consent notice before anything is taken.</p>`;
-  return `<div class="tf ${d.active ? "tf--g" : "tf--r"}"><b>Data consent: ${esc(d.label)}</b>
-    <span class="fd">${d.active ? `${esc(C.fmtIst(d.last.at))} · recorded by ${esc(d.last.by)} · notice ${esc(NOTICE.version)}, SHA-256 ${esc(d.last.noticeHash.slice(0, 12))}…` : "Papers, records and the family's details wait until they agree."}</span>
-    <span class="tqrow">${d.erased ? "" : `<button class="dbtn" data-dpdp="notice">${d.active ? "Show the notice again" : "Show the notice"}</button>`}
-    ${d.active ? `<button class="dbtn dbtn--red" data-dpdp="withdraw">They withdraw consent</button>` : ""}${d.withdrawn ? `<button class="dbtn dbtn--red" data-dpdp="erase">Erase this case</button>` : ""}</span></div>`;
-}
-function noticeDialog() {
-  const lang = localStorage.getItem("vamsha-notice-lang") || "kn";
-  $("#dlgBody").innerHTML = `<h2 style="font-size:1.6em;margin-bottom:.3em">Before we take anything: your data</h2>
-    <p class="hint">Read this to the family in the language they choose, or let them read it. ${esc(NOTICE.law)} · notice ${esc(NOTICE.version)}</p>
-    <span class="tqrow"><button class="dbtn ${lang === "kn" ? "dbtn--solid" : ""}" data-dpdp="lang-kn">ಕನ್ನಡ</button><button class="dbtn ${lang === "en" ? "dbtn--solid" : ""}" data-dpdp="lang-en">English</button></span>
-    <div ${lang === "kn" ? 'lang="kn" style="font-size:1.12em"' : ""}>${NOTICE[lang].map((l) => `<p style="margin:.45em 0">${esc(l)}</p>`).join("")}</div>
-    ${lang === "kn" && !NOTICE.knChecked ? `<p class="hint">Kannada draft: not yet checked by a Kannada speaker.</p>` : ""}
-    <label class="caps muted">Who is agreeing (name, relation to the person who died)</label><input class="inl" id="dpWho" placeholder="Gowramma, wife">
-    <label class="caps muted">If any heir is under 18: their names, and the parent or guardian agreeing for them</label>
-    <span class="tqrow"><input class="inl" id="dpMinors" placeholder="Kavya (14)"><input class="inl" id="dpGuardian" placeholder="Gowramma, mother"></span>
-    <span class="tqrow"><select class="inl" id="dpHow"><option value="read_aloud">I read it aloud to them</option><option value="read_by_them">They read it themselves</option></select>
-    <button class="dbtn dbtn--solid" data-dpdp="give">They agree</button><button class="dbtn" data-dpdp="refuse">They do not agree</button></span>`;
-  $("#dlg").showModal();
-}
-async function dpdpAct(what) {
-  if (what === "notice") return noticeDialog();
-  if (what === "lang-kn" || what === "lang-en") { localStorage.setItem("vamsha-notice-lang", what.slice(5)); return noticeDialog(); }
-  if (what === "refuse") { $("#dlg").close(); return toast("Nothing was taken. Tell them which papers a pauti khata needs: death certificate, family tree certificate, RTC; they can file themselves at the Nadakacheri."); }
-  if (what === "give") {
-    const ok = act({ type: "dpdp", action: "given", principal: $("#dpWho").value.trim(), lang: localStorage.getItem("vamsha-notice-lang") || "kn", method: $("#dpHow").value,
-      noticeVersion: NOTICE.version, noticeHash: noticeHash(), minorsFor: $("#dpMinors").value.trim() || null, guardian: $("#dpGuardian").value.trim() || null });
-    if (ok) { $("#dlg").close(); $("#addp").open = true; } return;
-  }
-  const d = dpdpState(st());
-  if (what === "withdraw") { if (!confirm(`Record that ${d.last.principal} withdraws consent? Nothing more will be taken.`)) return; act({ type: "dpdp", action: "withdrawn", principal: d.last.principal }); return; }
-  if (what === "erase") {
-    if (!confirm("Erase this case? The server deletes the case's key, so its papers and details can never be read again. This cannot be undone.")) return;
-    if (!act({ type: "dpdp", action: "erased", principal: d.last.principal })) return;
-    await sync(); let r = null;
-    try { r = await fetch(`api/cases/${encodeURIComponent(key)}/erase`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ by: who() }) }).then((x) => x.json()); } catch {}
-    await drop(key);
-    $("#dlgBody").innerHTML = `<h2 style="font-size:1.6em">Case erased</h2><p>This browser's copy is deleted.</p>
-      <p>${r?.ok ? `Server: the key for ${r.events} events is deleted; the hash chain still verifies (${r.chainStillVerifies ? "yes" : "NO"}). ${r.cacheEntries} cached AI replies dropped.` : `Server: not erased (${esc(r?.error || r?.reason || "server not reachable")}). Erase it there before closing the case.`}</p>
-      ${r?.lyzrSessions?.length ? `<p class="hint">Lyzr keeps chat history for this case. Delete these sessions in Agent Studio: ${r.lyzrSessions.map(esc).join(", ")}</p>` : ""}`;
-    $("#dlg").showModal(); await openCase(INDEX[0].key); $("#casePick").value = INDEX[0].key;
-  }
-}
-
-// ---------- consent from each heir (eSign sandbox, clearly labelled; in person + second operator) ----------
-function consentPanel(s) {
-  const c = consentState(s, now()); if (!c.rows.length) return `<p class="hint">Consent opens once the heir checklist lists who must sign.</p>`;
-  return `<div class="tf ${c.all ? "tf--g" : "tf--a"}"><b>Consent: ${c.rows.filter((r) => r.counts).length} of ${c.rows.length} heirs counted</b>
-    <span class="hint">Aadhaar eSign needs a licensed eSign Service Provider contract (not configured). ${esc(SANDBOX_LABEL)} In person counts only after a second operator reviews the recorded statement.</span>
-    ${c.rows.map((r) => `<span class="fd"><b>${esc(r.name)}</b> (${esc(r.rel)}): ${esc(r.state)}</span><span class="tqrow">
-      <button class="dbtn" data-cs="requested" data-h="${esc(r.name)}">Send eSign link (sandbox)</button><button class="dbtn" data-cs="signed-sandbox" data-h="${esc(r.name)}">Simulate eSign (SANDBOX)</button>
-      <button class="dbtn" data-cs="signed-in_person" data-h="${esc(r.name)}">Signed in person</button><button class="dbtn" data-cs="reviewed" data-h="${esc(r.name)}">Review (second person)</button><button class="dbtn dbtn--red" data-cs="declined" data-h="${esc(r.name)}">Declined</button></span>`).join("")}</div>`;
-}
-function consentAct(action, heir) {
-  const docHash = sha256(new Uint8Array(filingPdf(st(), now())));
-  if (action === "requested") { const r = consentRequest(heir, docHash, esignConfig({}), now()); return act({ type: "consent", heir, action: "requested", mode: r.mode, txn: r.txn, docHash, label: r.label }); }
-  if (action === "signed-sandbox") return act({ type: "consent", heir, action: "signed", mode: "sandbox", txn: consentRequest(heir, docHash, { mode: "sandbox" }, now()).txn, docHash, label: SANDBOX_LABEL });
-  if (action === "signed-in_person") return act({ type: "consent", heir, action: "signed", mode: "in_person", docHash, note: "statement recorded at the desk" });
-  if (action === "reviewed") { const note = prompt(`What did you review for ${heir}? (recorded statement, photo ID)`); if (note === null) return; return act({ type: "consent", heir, action: "reviewed", note }); }
-  if (action === "declined") return act({ type: "consent", heir, action: "declined", docHash });
-}
-
-// ---------- live public records (one request per case per source; failure reads UNKNOWN) ----------
-const SRC = [["rtc", "Bhoomi RTC"], ["mutation", "Mutation extract"], ["rccms", "e-Chawadi court cases"], ["mutationStatus", "e-Chawadi mutation status"], ["epouti", "e-Chawadi e-Pauti"]];
-function recordsPanel(s) {
-  const off = C.officials(s).slice(-1)[0]; const v = (k) => (off && C.val(off, k)) || "";
-  return `<details class="panel"><summary><h3 style="display:inline">Official records: live fetch (${s.records.length})</h3></summary>
-    <p class="hint">The server walks the portal's own lists (district → village → survey) as a person would, one request per case per source, stamps the copy with its time and SHA-256, and reads UNKNOWN on any failure. Type names as Bhoomi spells them; if one doesn't match, the portal's choices are shown. e-Chawadi answers per village, so only rows naming this survey number are kept. A fetched record is evidence: you read it, then answer the question above.</p>
-    <span class="tqrow"><input class="inl" id="rqDistrict" placeholder="District"><input class="inl" id="rqTaluk" placeholder="Taluk" value="${esc(v("taluk"))}"><input class="inl" id="rqHobli" placeholder="Hobli" value="${esc(v("hobli"))}"></span>
-    <span class="tqrow"><input class="inl" id="rqVillage" placeholder="Village" value="${esc(v("village"))}"><input class="inl" id="rqSurvey" placeholder="Survey no." value="${esc(String(v("survey")).split(/[\/*]/)[0])}" style="width:6em"><input class="inl" id="rqSurnoc" placeholder="Surnoc" style="width:5em"><input class="inl" id="rqHissa" placeholder="Hissa" style="width:5em"></span>
-    <span class="tqrow">${SRC.map(([k, t]) => `<button class="dbtn" data-rec="${k}">${esc(t)}</button>`).join("")}</span>
-    <ol class="tqs">${s.records.slice().reverse().map((r) => `<li class="tq ${r.status === "fetched" ? "" : "tq--unk"}"><b>${esc(r.source)}: ${r.status === "fetched" ? "fetched" : "UNKNOWN"}</b>
-      <span class="hint">${esc(r.status === "fetched" ? r.summary : r.reason)}</span>${r.choices?.length ? `<span class="hint">The portal's choices: ${esc(r.choices.join(", "))}</span>` : ""}${r.chosen ? `<span class="hint">Picked on the portal: ${esc(Object.values(r.chosen).join(" › "))}</span>` : ""}${r.copyPath ? `<span class="hint">Copy kept on this machine: ${esc(r.copyPath)}</span>` : ""}${r.ocr && r.status === "fetched" ? (s.papers[`live-${r.sha256.slice(0, 12)}`] ? `<span class="hint">Added to the case as the official RTC.</span>` : `<button class="dbtn dbtn--solid" data-userec="${esc(r.sha256)}">Use as the official RTC</button>`) : ""}<span class="caps muted">${esc(C.fmtIst(r.fetchedAt))} · asked by ${esc(r.by)}${r.sha256 ? ` · SHA-256 ${esc(r.sha256.slice(0, 16))}…` : ""}${r.verifiedEndpoint ? "" : " · endpoint unverified"}</span></li>`).join("")}</ol>
-  </details>`;
-}
-async function fetchRec(kind) {
-  const query = { district: $("#rqDistrict").value, taluk: $("#rqTaluk").value, hobli: $("#rqHobli").value, village: $("#rqVillage").value, survey: $("#rqSurvey").value, surnoc: $("#rqSurnoc").value, hissa: $("#rqHissa").value };
-  const src = SRC.find((x) => x[0] === kind)[1]; let r;
-  if (!(await health())) r = { kind, source: src, status: "unknown", reason: "no server: this page is the static build, which cannot reach the portals", fetchedAt: now().toISOString(), query };
-  else { toast(`Asking ${src}…`); try { r = await fetch(`api/records/${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ caseId: key, query }) }).then((x) => x.json()); }
-    catch { r = { kind, source: src, status: "unknown", reason: "the desk could not reach its own server", fetchedAt: now().toISOString(), query }; } }
-  act({ type: "record", ...r, at: now().toISOString() });
-}
-
-// ---------- triage, heirs, questions, record checks ----------
-const TONE = { GREEN: "g", AMBER: "a", RED: "r", "NO PATH": "k" };
-const lawChip = (l) => `<span class="lawc" title="${esc(l.says)}">${esc(citeText(l.id))}</span>`;
-function renderTriage(s, v) {
-  const t = v.triage, h = t.heirs, d = deskChecks(s, log);
-  const qs = questionsFor(s);
-  const fRow = (f) => `<li class="tf tf--${TONE[f.colour]}"><span class="tchip tchip--${TONE[f.colour]}">${esc(f.colour)}${f.flag ? " + flag" : ""}${f.unknown ? " · unknown" : ""}</span>
-    <b>${esc(f.title)}</b><span class="fd">${esc(f.why)}</span><span class="ff">Next: ${esc(f.next)}</span>
-    <span class="tlaw"><span class="caps muted">Rule ${esc(f.rule)}${f.code ? ` · case ${esc(f.code)}` : ""}</span>${f.law.map(lawChip).join("")}</span></li>`;
-  const q = (Q) => { const cur = s.facts[Q.key];
-    const input = Q.number ? `<input class="inl" type="number" min="0" max="20" data-fq="${Q.key}" value="${esc(cur?.value ?? "")}" style="width:5em">`
-      : `<select class="inl" data-fq="${Q.key}"><option value="">Unknown (not asked)</option>${Q.options.map(([val, lab]) => `<option value="${esc(val)}" ${cur?.value === val ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select>`;
-    return `<li class="tq ${cur ? "" : "tq--unk"}"><span>${esc(Q.ask)} <span lang="kn" class="muted">${esc(Q.kn)}</span></span><span class="caps muted">Source: ${esc(Q.source)}${cur ? ` · recorded by ${esc(cur.by)}, ${esc(C.fmtIst(cur.at))}` : " · UNKNOWN"}</span>
-      <span class="tqrow">${input}<button class="dbtn" data-fact="${Q.key}">Record</button></span></li>`; };
-  // Keep open panels open across re-renders (every recorded action re-renders the desk).
-  const wasOpen = [...$("#triBox").querySelectorAll("details")].map((d) => d.open);
-  setTimeout(() => { const ds = $("#triBox").querySelectorAll("details"); if (wasOpen.length === ds.length) ds.forEach((d, i) => { d.open = wasOpen[i]; }); });
-  $("#triBox").innerHTML = `
-  <div class="tcol">
-    ${dpdpPanel(s)}
-    <div class="tverdict tverdict--${TONE[t.colour]}"><span class="caps">Triage</span><b>${esc(t.label)}</b><span class="hint">${esc(t.note)} ${t.unknowns ? `${t.unknowns} unknown${t.unknowns === 1 ? "" : "s"}: an unknown is never read as clear.` : ""}</span></div>
-    <ol class="tfl">${t.findings.map(fRow).join("")}</ol>
-    <details class="tsteps"><summary class="caps">The path through the decision tree</summary><ol>${t.steps.map((x) => `<li><b>${esc(x.q)}</b> ${esc(x.a)}${x.src ? ` <span class="muted">(${esc(x.src)})</span>` : ""}</li>`).join("")}</ol></details>
-  </div>
-  <div class="tcol">
-    <div class="panel"><h3>Heir checklist: who must sign</h3>
-      <p class="hint">${h.basis ? `${esc(h.basis.note)} ${lawChip(h.basis.law)}` : "Answer the law and the deceased's sex first; the checklist follows the law that applies."}</p>
-      ${h.tree ? `<table class="ftable"><tr><th>On the certificate</th><th>Relation</th><th>Signs?</th></tr>${h.members.length ? h.rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.rel)}</td><td class="${r.mustSign ? "m--ok" : "muted"}" title="${esc(r.why)}">${r.mustSign ? "Must sign" : "Not in first group"}</td></tr>`).join("") || h.members.map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.label)}</td><td class="muted">—</td></tr>`).join("") : `<tr><td colspan="3" class="muted">No member approved on the certificate yet.</td></tr>`}</table>` : `<p class="hint">No family tree certificate on file. The café worker can apply for it at the Nadakacheri from this desk.</p>`}
-      ${h.problems.map((p) => `<p class="tf tf--${TONE[p.colour]}"><span class="tchip tchip--${TONE[p.colour]}">${esc(p.colour)}</span> <b>${esc(p.title)}</b></p>`).join("")}
-    </div>
-    ${h.defaultShares ? `<div class="panel tshare"><h3>What the law gives if there is no will</h3><p class="hint"><b>${esc(h.defaultShares.label)}</b> ${lawChip(h.defaultShares.rule)}</p>
-      <table class="ftable">${h.defaultShares.rows.map((r) => `<tr><td>${esc(r.who)}</td><td>${esc(r.rel)}</td><td>${esc(r.share)}</td></tr>`).join("")}</table>
-      ${h.defaultShares.caveats.map((c) => `<p class="hint">${esc(c)}</p>`).join("")}</div>` : `<p class="hint">Default shares are shown only for a Hindu man's intestate case with every heir question answered and no problem open. A will, if any, decides; the office records shares.</p>`}
-    ${afterPanels(s, v)}
-  </div>
-  <div class="tcol">
-    <details class="panel" open><summary><h3 style="display:inline">Questions the triage needs (${qs.filter((Q) => !s.facts[Q.key]).length} unknown)</h3></summary>
-      <p class="hint">A person records each answer, with where it came from. Agents can't. Ask daughters directly.</p><ol class="tqs">${qs.map(q).join("")}</ol></details>
-    ${agentsPanel(s)}
-    ${recordsPanel(s)}
-    <details class="panel"><summary><h3 style="display:inline">Record checks and reading aids</h3></summary>
-      <p class="hint" id="storeNote">${esc(storeNote)}</p>
-      <p class="hint"><b>Case SHA-256</b> <code class="hash">${esc(d.attest.caseHash)}</code> over ${d.attest.events} log events. ${esc(d.attest.disclaimer)}</p>
-      <p class="hint"><b>Parcel ledger</b>: ${d.ledger.entries.length} official fetch(es), chain ${d.ledger.check.ok ? "intact" : `broken at ${d.ledger.check.brokenAt}`}. ${esc(d.ledger.note)}</p>
-      ${d.ledger.entries.map((e) => `<p class="hint">#${e.seq} ${esc(e.kind)} · ${esc(e.assertedBy)} · ${esc(e.docRef)} · <code class="hash">${esc(e.hash.slice(0, 16))}…</code></p>`).join("")}
-      <p class="hint"><b>30-year title chain</b>: ${d.chain.state === "unknown" ? "UNKNOWN. " : ""}${d.chain.gaps.map((g) => esc(g.evidence)).join(" ")}</p>
-      <p class="hint"><b>Tenure words</b>: ${d.tenure.length ? d.tenure.map((x) => `${esc(x.title)}: ${esc(x.flag)}`).join("; ") + " (raised as flags)" : "none seen on any page"}.</p>
-      ${d.glossary.map((g) => `<p class="hint"><b>${esc(g.title)}</b>: ${g.hits.map((x) => `<span lang="kn">${esc(x.term)}</span> = ${esc(x.gloss_en)}${x.needs_human ? " (more than one meaning: a person reads it)" : ""}`).join("; ")}</p>`).join("")}
-    </details>
-  </div>`;
-}
-
-function paperState(p) {
-  if (!p.gate.readable) return ["needs human reading", "s--human"];
-  const f = Object.values(p.fields);
-  const waiting = f.filter((x) => x.status === "suggested").length, human = f.filter((x) => x.status === "needs_human").length;
-  if (human) return [`${human} to read`, "s--human"];
-  if (waiting) return [`${waiting} to approve`, "s--wait"];
-  return ["checked", "s--ok"];
-}
-function renderPapers(s) {
-  $("#pCount").textContent = `${s.order.length} on file`;
-  $("#plist").innerHTML = s.order.map((id) => { const p = s.papers[id]; const [t, c] = paperState(p);
-    return `<li><button data-p="${esc(id)}" aria-current="${id === sel}"><span class="t">${esc(p.title)}</span><span class="s ${c}">${esc(t)}</span><span class="r">${p.role === "official" ? `official copy · fetched ${esc(C.fmtIst(p.at))}` : "brought by the family · a copy, not proof"}</span></button></li>`; }).join("");
-  const c = INDEX.find((x) => x.key === key);
-  const hasLater = c?.later && !s.papers[c.later.id];
-  $("#recheckBox").innerHTML = C.officials(s).length ? `<p class="caps muted">Checks expire ${C.TTL_HOURS} h after the official copy was fetched. Before anyone relies on this case, fetch the RTC again.</p>
-    <div class="fx">${hasLater ? `<button class="dbtn dbtn--solid" id="recheck">Re-check: fetch the official RTC again (simulated, 18 Dec)</button>` : `<span class="caps muted">To re-check a real case, add the new official copy under “Add a paper”.</span>`}
-    <button class="dbtn" id="later">${hoursLater ? "Back to now" : `Look at this case ${C.TTL_HOURS + 1} h later`}</button></div>` : "";
-}
-
-function boxesSvg(p) {
-  const { w, h } = p.ocr.size || { w: 1, h: 1 };
-  const rects = Object.values(p.fields).filter((f) => f.bbox).map((f) => {
-    const cls = f.status === "needs_human" ? "box--h" : f.status === "suggested" ? "box--s" : f.status === "rejected" ? "" : "box--a";
-    const b = f.bbox; return cls ? `<rect class="box ${cls}${f.key === selField ? " box--hl" : ""}" x="${b.x0 - 4}" y="${b.y0 - 4}" width="${b.x1 - b.x0 + 8}" height="${b.y1 - b.y0 + 8}" rx="4"/>` : ""; }).join("");
-  const gate = !p.gate.readable ? p.ocr.lines.map((l) => `<rect class="box box--h" x="${l.bbox.x0 - 4}" y="${l.bbox.y0 - 4}" width="${l.bbox.x1 - l.bbox.x0 + 8}" height="${l.bbox.y1 - l.bbox.y0 + 8}"/>`).join("") : "";
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${rects}${gate}</svg>`;
-}
-function enhanced(img) {
-  // A reading aid for a person: grey, contrast stretched between the 2nd and 98th percentile, drawn at 2x.
-  const c = document.createElement("canvas"); c.width = img.naturalWidth * 2; c.height = img.naturalHeight * 2;
-  const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, c.width, c.height);
-  const d = x.getImageData(0, 0, c.width, c.height); const px = d.data; const hist = new Array(256).fill(0);
-  for (let i = 0; i < px.length; i += 4) { const g = (px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11) | 0; px[i] = g; hist[g]++; }
-  const n = px.length / 4; let lo = 0, hi = 255, acc = 0; for (; lo < 255 && (acc += hist[lo]) < n * .02; lo++); acc = 0; for (; hi > 0 && (acc += hist[hi]) < n * .02; hi--);
-  for (let i = 0; i < px.length; i += 4) { const g = Math.max(0, Math.min(255, ((px[i] - lo) * 255) / Math.max(1, hi - lo))); px[i] = px[i + 1] = px[i + 2] = g; }
-  x.putImageData(d, 0, 0); return c;
-}
-function renderViewer(s) {
-  const p = s.papers[sel]; const box = $("#vImg");
-  if (!p) { box.innerHTML = `<p class="progress" style="padding:1em" id="prog"></p>`; $("#vTitle").textContent = ""; $("#vCap").textContent = ""; return; }
-  $("#vTitle").textContent = p.title; box.innerHTML = "";
-  const img = images.get(sel);
-  if (view === "raw" && !p.original) view = "orig";
-  if (view === "raw") { const raw = new Image(); raw.src = p.original; box.appendChild(raw); }
-  else if (img) { const el = view === "enh" ? enhanced(img) : img.cloneNode(); box.appendChild(el); box.insertAdjacentHTML("beforeend", boxesSvg(p)); }
-  $("#vOrig").setAttribute("aria-pressed", view === "orig"); $("#vEnh").setAttribute("aria-pressed", view === "enh");
-  $("#vRaw").hidden = !p.original; $("#vRaw").setAttribute("aria-pressed", view === "raw");
-  if (view === "raw") { $("#vCap").textContent = `The photo as taken, kept as the record. Vamsha read a straightened copy (${p.clean}).`; return; }
-  $("#vCap").textContent = view === "enh" ? "Enhanced view: grey, contrast stretched, 2× size. A reading aid for you; the original is the record." : `${p.original ? `Straightened before reading (${p.clean}); “Photo as taken” shows the original. ` : ""}Violet: suggested, waiting for a person. Dashed red: a person must read this. Green: approved by a person. ${p.ocr.source ? `Read from ${p.ocr.source}; there is no image, so check each field against the portal.` : `Tesseract mean confidence ${p.ocr.meanConf}%.`}`;
-}
-
-function renderFields(s) {
-  const p = s.papers[sel];
-  if (!p) { $("#ftable").innerHTML = ""; $("#gateBox").innerHTML = ""; $("#addField").innerHTML = ""; $("#willBox").innerHTML = ""; $("#agentBox").innerHTML = ""; $("#fSub").textContent = ""; return; }
-  $("#fSub").textContent = `${KINDS[p.kind] || p.kind} · ${p.role === "official" ? "official copy" : "family's copy"}`;
-  $("#gateBox").innerHTML = p.gate.readable ? "" : `<div class="gate"><b>Needs human reading. Vamsha suggests nothing from this page.</b>${p.gate.reasons.map((r) => `<span>${esc(r)}</span>`).join("")}<span class="caps">Use the enhanced view, read it yourself, and type only what you can read.</span></div>`;
-  const rows = Object.values(p.fields).map((f) => {
-    const st = { suggested: "suggested", needs_human: "read it yourself", approved: `approved · ${f.by}`, corrected: `typed · ${f.by}`, rejected: `rejected · ${f.by}` }[f.status];
-    const val = f.value != null ? esc(f.value) : "—";
-    const sub = f.status === "needs_human" ? `<small>${esc(f.reason)}${f.seen ? ` · OCR saw “${esc(f.seen)}” (not used)` : ""}</small>` : f.conf != null && f.src === "ocr" ? `<small>OCR ${f.conf}% · line ${f.line}</small>` : f.note ? `<small>${esc(f.note)}</small>` : "";
-    const acts = [f.status === "suggested" ? `<button class="dbtn dbtn--solid" data-a="approve" data-k="${esc(f.key)}">Approve</button>` : "",
-      f.status !== "approved" ? `<button class="dbtn" data-a="type" data-k="${esc(f.key)}">${f.status === "corrected" ? "Retype" : "Type"}</button>` : "",
-      ["suggested", "needs_human"].includes(f.status) ? `<button class="dbtn dbtn--red" data-a="reject" data-k="${esc(f.key)}">Reject</button>` : ""].join("");
-    return `<tr class="${f.status === "needs_human" ? "is-h" : ""}" data-row="${esc(f.key)}"><td>${esc(f.label)}</td><td class="v">${val}${sub}</td><td class="st">${esc(st)}</td><td><div class="act">${acts}</div></td></tr>`;
-  }).join("");
-  const nSug = Object.values(p.fields).filter((f) => f.status === "suggested").length;
-  $("#gateBox").insertAdjacentHTML("beforeend", nSug > 1 ? `<button class="dbtn" id="approveAll">Approve all ${nSug} suggested: I compared each with the image</button>` : "");
-  $("#ftable").innerHTML = rows ? `<tr><th>Field</th><th>Value</th><th>Status</th><th></th></tr>${rows}` : `<tr><td class="muted">No fields suggested. Type what you can read below.</td></tr>`;
-  const keys = (SPECS[p.kind] || []).map((x) => x[0]);
-  $("#addField").innerHTML = `<details><summary class="caps muted">Type a field the machine missed</summary><div class="addp__body">
-    <label>Field <input class="inl" id="nfKey" list="nfKeys" placeholder="e.g. owner, testator, witness2"></label><datalist id="nfKeys">${keys.map((k) => `<option>${esc(k)}</option>`).join("")}</datalist>
-    <label>Exactly as written <input class="inl" id="nfVal"></label><button class="dbtn" id="nfAdd">Add as typed by me</button></div></details>`;
-  renderWill(s, p); renderAgents(s, p);
-}
-
-function sigCrop(paperId) {
-  const p = st().papers[paperId]; const img = images.get(paperId); if (!p || !img) return null;
-  const l = p.ocr.lines.find((x) => /^Signature/i.test(x.text)); if (!l) return null;
-  const words = l.words.filter((w) => /Signature|testator|:/.test(w.text)); const x0 = Math.max(...words.map((w) => w.bbox.x1), l.bbox.x0) + 8;
-  const c = document.createElement("canvas"); const H = 90, W = 300; c.width = W; c.height = H;
-  c.getContext("2d").drawImage(img, x0, l.bbox.y0 - 30, W, H, 0, 0, W, H); return c;
-}
-function renderWill(s, p) {
-  if (p.kind !== "will") { $("#willBox").innerHTML = ""; return; }
-  const ref = s.order.find((id) => s.papers[id].kind === "ref_signature");
-  const items = Object.entries(C.WILL_ITEMS).map(([k, t]) => { const m = s.will[k];
-    return `<li><span>${esc(t)}</span>${m ? `<span class="m ${m.mark === "ok" ? "m--ok" : "m--no"}">${m.mark === "ok" ? "checked" : "problem"} · ${esc(m.by)}: ${esc(m.note)}</span>` : `<span class="fx" style="display:flex;gap:.4em;flex-wrap:wrap"><input class="inl" data-wn="${k}" placeholder="What you looked at"><button class="dbtn" data-w="${k}" data-m="ok">Checked</button><button class="dbtn dbtn--red" data-w="${k}" data-m="problem">Problem</button></span>`}</li>`; }).join("");
-  $("#willBox").innerHTML = `<div class="panel"><h3>Will checklist</h3><p class="hint">People mark these, never the software. A second person (not the one who approved the fields) must do it. Vamsha never divides land: bequests are taken exactly as written.</p>
-    <div class="sigs"><figure><figcaption class="caps muted">Signature on this will</figcaption><div id="sigA"></div></figure><figure><figcaption class="caps muted">${ref ? "Reference: earlier registered document" : "No reference signature on file. Add one."}</figcaption><div id="sigB"></div></figure></div>
-    <ul class="wl">${items}</ul></div>`;
-  const a = sigCrop(p.id), b = ref && sigCrop(ref); if (a) $("#sigA").appendChild(a); if (b) $("#sigB").appendChild(b);
-}
-function renderAgents(s, p) {
-  const notes = s.agents.filter((a) => a.paperId === p.id && a.job !== "readers");
-  const two = [...s.agents].reverse().find((a) => a.paperId === p.id && a.job === "readers");
-  $("#agentBox").innerHTML = (notes.length ? `<div class="panel"><h3>What the agents said (advice only)</h3>${notes.map((a) => `<p class="hint"><b>${esc(a.component)}</b> · ${esc(a.job)}: ${esc(summary(a))}</p>`).join("")}</div>` : "")
-    + `<div class="panel"><h3>Two readers</h3><p class="hint">Reader A (printed: Sarvam Vision, or this browser's Tesseract) and reader B (handwriting: Bhashini). Only words both agree on count; every other word goes to you. Agreement is not truth: format checks and the official copy still decide.</p>
-      <button class="dbtn" id="twoRead">Run the two-reader check</button>
-      ${two ? `<p class="hint"><b>${esc(two.out.a)}</b> vs <b>${esc(two.out.b || "reader B absent")}</b> · ${two.out.rate == null ? "nothing agreed: only one reader" : `${two.out.agreed} of ${two.out.total} words agree (${Math.round(two.out.rate * 100)}%)`}${two.out.reason ? ` · ${esc(two.out.reason)}` : ""}</p>
-        <ol class="tqs">${two.out.toPerson.slice(0, 12).map((w) => `<li class="hint">Line ${w.line}: ${w.a != null || w.b != null ? `A “${esc(w.a ?? "—")}” · B “${esc(w.b ?? "—")}”` : esc(w.text)} · ${esc(w.why)}</li>`).join("")}${two.out.toPerson.length > 12 ? `<li class="hint">…and ${two.out.toPerson.length - 12} more</li>` : ""}</ol>` : ""}</div>`;
-}
-async function twoReaders() {
-  const p = st().papers[sel]; const img = images.get(sel); if (!p || !img) return;
-  const { agreement } = await import("../core/readers.mjs");
+function sayKn(text) { const u = new SpeechSynthesisUtterance(text); u.lang = "kn-IN"; const v = speechSynthesis.getVoices().find((x) => /kn/i.test(x.lang)); if (v) u.voice = v; else toast(S("No Kannada voice on this device. Read it aloud yourself.", "ಈ ಸಾಧನದಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಇಲ್ಲ. ನೀವೇ ಓದಿ ಹೇಳಿ.")); speechSynthesis.speak(u); }
+async function twoReaders(id) {
+  const p = st().papers[id], img = images.get(id); if (!p || !img) return; const { agreement } = await import("../core/readers.mjs");
   let A = { lines: p.ocr.lines.map((l) => l.text), component: "Tesseract in this browser (reader A stand-in: no Sarvam key)" }, B = null, reason = "";
-  if (await health()) {
-    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0);
-    try { const r = await fetch("api/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: c.toDataURL("image/png").split(",")[1] }) }).then((x) => x.json());
-      if (r.a) A = r.a; if (r.b) B = r.b; reason = r.reason || ""; } catch { reason = "server not reachable"; }
+  if (await health()) { const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0);
+    try { const r = await fetch("api/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: c.toDataURL("image/png").split(",")[1] }) }).then((x) => x.json()); if (r.a) A = r.a; if (r.b) B = r.b; reason = r.reason || ""; } catch { reason = "server not reachable"; }
   } else reason = "no server: reader B needs the Bhashini key on a server";
   const g = agreement(A.lines, B ? B.lines : null);
-  log.push({ type: "agent", job: "readers", paperId: sel, component: "two-reader agreement (code)", out: { a: A.component, b: B?.component || null, agreed: g.agreed, total: g.total, rate: g.rate, toPerson: g.toPerson.slice(0, 60), reason }, by: "agent:readers", at: now().toISOString() });
-  save(); render();
+  log.push({ type: "agent", job: "readers", paperId: id, component: "two-reader agreement (code)", out: { a: A.component, b: B?.component || null, agreed: g.agreed, total: g.total, rate: g.rate, toPerson: g.toPerson.slice(0, 60), reason }, by: "agent:readers", at: now().toISOString() }); save();
 }
-const summary = (a) => a.job === "reader" ? (a.out.fields.length ? `${a.out.fields.length} fields compared with the OCR` : "no disagreement with the OCR") : a.job === "skeptic" ? (a.out.checks.map((c) => c.title).join("; ") || "nothing to add") : a.job === "will_checker" ? `${a.out.witnesses.length} witness line(s) found; registration: ${a.out.registration || "not found"}; ${a.out.bequests.length} bequest(s) copied as written` : "";
-
-function renderFlags(s, v) {
-  const order = (f) => (f.cleared ? 2 : 0) + (f.severity === "high" ? 0 : 1);
-  const fl = [...v.flags].sort((a, b) => order(a) - order(b));
-  $("#flSub").textContent = `${v.open} open · ${v.high} high · ${v.pending} to approve`;
-  $("#flags").innerHTML = fl.map((f) => `<li class="flag ${f.severity === "high" ? "flag--high" : ""} ${f.cleared ? "is-cleared" : ""}">
-    <span class="ft">${esc(f.title)}</span><span class="fd">${esc(f.detail)}</span>
-    ${f.cleared ? `<span class="ff">Cleared by ${esc(f.cleared.by)} · ${esc(C.fmtIst(f.cleared.at))}: ${esc(f.cleared.reason)}</span>` : `<span class="ff">${esc(f.fix)}</span>`}
-    <span class="fx"><span class="tag">${f.severity}${f.hard ? " · no one can clear this" : f.clearable ? " · a person clears it with a reason" : " · goes away when done"}</span>
-      ${(f.cites || []).filter((c) => c.paper).map((c) => `<button class="dbtn" data-cite="${esc(c.paper)}">Show ${esc(s.papers[c.paper]?.title || c.paper)}</button>`).join("")}
-      ${f.clearable && !f.cleared ? `<input class="inl" style="flex:1;min-width:10em" data-cr="${esc(f.id)}" placeholder="Why you are clearing it"><button class="dbtn" data-clear="${esc(f.id)}">Clear</button>` : ""}</span></li>`).join("") || `<li class="muted">No flags.</li>`;
-  $("#explainBox").innerHTML = `<div class="panel"><h3>For the family</h3><p class="hint">The explainer agent drafts a plain-language note from the open flags only. Read it before you show it.</p><button class="dbtn" id="explain">Draft the note</button><div id="explainOut"></div></div>`;
+async function fetchRec(kind) {
+  const q = (id) => $(`#rq${id}`).value.trim(); const query = { district: q("District"), taluk: q("Taluk"), hobli: q("Hobli"), village: q("Village"), survey: q("Survey"), surnoc: q("Surnoc"), hissa: q("Hissa") }; const source = SRC.find((x) => x[0] === kind)[1]; let r;
+  const fail = (reason) => ({ kind, source, status: "unknown", reason, fetchedAt: now().toISOString(), query });
+  if (!(await health())) r = fail("no server: this page is the static build, which cannot reach the portals");
+  else { wait(S("Asking the government site…", "ಸರ್ಕಾರಿ ಜಾಲತಾಣವನ್ನು ಕೇಳುತ್ತಿದೆ…")); try { r = await fetch(`api/records/${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ caseId: key, query }) }).then((x) => x.json()); } catch { r = fail("the desk could not reach its own server"); } wait(""); }
+  act({ type: "record", ...r });
 }
 
-function renderId(s) {
-  const ids = Object.values(s.identities);
-  $("#idBox").innerHTML = `<div class="panel"><h3>Identity: video check</h3><p class="hint">Like video KYC: the applicant turns their head as asked, in a random order, then reads a random phrase aloud. A second person watches the clip against their photo ID. Nothing passes on its own. No voice-only answers are taken.</p>
-    ${ids.map((i) => `<div class="panel"><b>${esc(i.name)}</b><span class="hint">Recorded ${esc(C.fmtIst(i.at))} by ${esc(i.by)} · asked: ${esc(i.order.join(" → "))} · phrase “${esc(i.phrase)}”</span>
-      ${clips.get(i.personId) ? `<video src="${clips.get(i.personId)}" controls playsinline style="width:100%"></video>` : `<span class="hint">The clip is not on this computer any more (clips are never stored in the case log).</span>`}
-      ${i.review ? `<span class="m ${i.review.mark === "match" ? "m--ok" : "m--no"}">${esc(i.review.mark)} · ${esc(i.review.by)}: ${esc(i.review.note)}</span>` : `<input class="inl" data-in="${esc(i.personId)}" placeholder="What you compared (photo ID, phrase)"><span style="display:flex;gap:.4em;flex-wrap:wrap"><button class="dbtn" data-rv="${esc(i.personId)}" data-m="match">Same person, phrase right</button><button class="dbtn dbtn--red" data-rv="${esc(i.personId)}" data-m="no_match">Does not match</button><button class="dbtn" data-rv="${esc(i.personId)}" data-m="redo">Record again</button></span>`}</div>`).join("")}
-    <div id="cam"></div><span style="display:flex;gap:.4em;flex-wrap:wrap"><input class="inl" id="idName" placeholder="Applicant's name as on their photo ID" style="flex:1"><button class="dbtn dbtn--solid" id="idRec">Record the check</button></span></div>`;
-}
-function renderAudit() {
-  $("#audit").innerHTML = log.map((e) => `<li>${esc(C.fmtIst(e.at))} · ${esc(e.by)} · ${esc(e.type)}${e.key ? ` ${esc(e.key)}` : ""}${e.type === "fact" ? ` = ${esc(e.value)}` : ""}${e.action ? ` ${esc(e.action)}` : ""}${e.flagId ? ` ${esc(e.flagId)}` : ""}${e.item ? ` ${esc(e.item)} ${esc(e.mark)}` : ""}${e.component ? ` · ${esc(e.component)}` : ""}${e.title ? ` · ${esc(e.title)}` : ""}</li>`).join("");
+// ---------- the family's consent to the café keeping their data (DPDP Act 2023) ----------
+function drawNotice(d) {
+  const ln = `<div class="langs">${[["kn", "ಕನ್ನಡ"], ["en", "English"]].map((x) => `<button type="button" data-do="setlang" data-k="${x[0]}" class="${lang === x[0] ? "on" : ""}">${x[1]}</button>`).join("")}</div>`;
+  $("#view").innerHTML = `<div class="solo"><button type="button" class="back link" data-do="home">${ic("back", 18)} <span>${S("All cases", "ಎಲ್ಲ ಪ್ರಕರಣ")}</span></button><section class="sheet">${d.erased ? `<h1>${S("This case was erased.", "ಈ ಪ್ರಕರಣ ಅಳಿಸಲಾಗಿದೆ.")}</h1>` : d.withdrawn ? `<h1>${S("They withdrew their consent.", "ಅವರು ಒಪ್ಪಿಗೆ ಹಿಂಪಡೆದಿದ್ದಾರೆ.")}</h1><p class="help">${S("Nothing more is taken. Erase what is here.", "ಇನ್ನು ಏನನ್ನೂ ಪಡೆಯುವುದಿಲ್ಲ. ಇಲ್ಲಿರುವುದನ್ನು ಅಳಿಸಿ.")}</p><div class="nav">${btn(S("Erase this case", "ಈ ಪ್ರಕರಣ ಅಳಿಸಿ"), "erase", "btn--go")}</div>`
+    : `<h1>${S("Before we take anything", "ಏನನ್ನೂ ಪಡೆಯುವ ಮೊದಲು")}</h1><p class="help">${S("Read this to the family.", "ಇದನ್ನು ಕುಟುಂಬಕ್ಕೆ ಓದಿ ಹೇಳಿ.")}</p><div class="read">${NOTICE[lang].map((l) => `<p>${esc(l)}</p>`).join("")}</div>
+      <form data-form="consent"><label class="f"><span class="fl">${S("Who agrees, and how they are related", "ಯಾರು ಒಪ್ಪುತ್ತಾರೆ, ಸಂಬಂಧ ಏನು")}</span><input type="text" name="p" required autocomplete="off"></label><details class="more"><summary>${S("One of the heirs is under 18", "ಒಬ್ಬ ವಾರಸುದಾರರು 18 ವರ್ಷದೊಳಗಿನವರು")}</summary><div class="row"><label class="f"><span class="fl">${S("Child's name and age", "ಮಗುವಿನ ಹೆಸರು, ವಯಸ್ಸು")}</span><input type="text" name="m"></label><label class="f"><span class="fl">${S("Parent or guardian who agrees", "ಒಪ್ಪುವ ಪೋಷಕರು")}</span><input type="text" name="g"></label></div></details>
+      <div class="pick pick--sm pick--r"><label><input type="radio" name="h" value="read_aloud" checked> ${S("I read it to them", "ನಾನು ಓದಿ ಹೇಳಿದೆ")}</label><label><input type="radio" name="h" value="read_by_them"> ${S("They read it", "ಅವರೇ ಓದಿದರು")}</label></div>
+      <div class="nav"><button class="btn btn--go">${S("They agree", "ಅವರು ಒಪ್ಪಿದ್ದಾರೆ")}</button>${btn(S("They do not agree", "ಅವರು ಒಪ್ಪುವುದಿಲ್ಲ"), "refuse")}</div></form>`}</section></div>`;
 }
 
-// ---------- identity capture ----------
-const WORDS = [["ಹಸಿರು", "green"], ["ಹೊಲ", "field"], ["ನದಿ", "river"], ["ಮಳೆ", "rain"], ["ಬೆಟ್ಟ", "hill"], ["ಏಳು", "seven"], ["ಮೂರು", "three"], ["ಕೆಂಪು", "red"], ["ಆನೆ", "elephant"], ["ಮನೆ", "house"], ["ಹೂವು", "flower"], ["ಒಂಬತ್ತು", "nine"]];
+// ---------- identity: a short video, random turns and random words; a person compares it with the photo ID ----------
+const WORDS = ["ಹಸಿರು", "ಹೊಲ", "ನದಿ", "ಮಳೆ", "ಬೆಟ್ಟ", "ಏಳು", "ಮೂರು", "ಕೆಂಪು", "ಆನೆ", "ಮನೆ", "ಹೂವು", "ಒಂಬತ್ತು"];
+const DIR = { up: ["up", "ಮೇಲೆ"], down: ["down", "ಕೆಳಗೆ"], left: ["left", "ಎಡಕ್ಕೆ"], right: ["right", "ಬಲಕ್ಕೆ"] }, ARROW = { up: "↑", down: "↓", left: "←", right: "→" };
 const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-const CUE = { up: "Look up ⬆ · ಮೇಲೆ ನೋಡಿ", down: "Look down ⬇ · ಕೆಳಗೆ ನೋಡಿ", left: "Turn left ⬅ · ಎಡಕ್ಕೆ ತಿರುಗಿ", right: "Turn right ➡ · ಬಲಕ್ಕೆ ತಿರುಗಿ" };
 async function recordIdentity() {
-  const name = $("#idName").value.trim(); if (!name) return toast("Type the applicant's name as it is on their photo ID.", true);
-  if (!navigator.mediaDevices?.getUserMedia) return toast("No camera here. Identity can only be checked by video, so this stays open.", true);
-  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); } catch { return toast("Camera not allowed or not found. Identity stays unchecked.", true); }
-  const order = shuffle(["up", "down", "left", "right"]); const ph = shuffle(WORDS).slice(0, 4);
-  const phrase = `${ph.map((w) => w[0]).join(" ")} (${ph.map((w) => w[1]).join(" ")})`;
-  $("#cam").innerHTML = `<div class="cam"><video autoplay muted playsinline></video><div class="cam__cue" id="cue">Look at the camera · ಕ್ಯಾಮರಾ ನೋಡಿ</div></div>`;
-  const v = $("#cam video"); v.srcObject = stream;
-  const rec = new MediaRecorder(stream); const chunks = []; rec.ondataavailable = (e) => chunks.push(e.data); rec.start();
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  await wait(2000); for (const d of order) { $("#cue").textContent = CUE[d]; await wait(2500); }
-  $("#cue").textContent = `Read aloud · ಜೋರಾಗಿ ಓದಿ: ${ph.map((w) => w[0]).join(" ")}`; await wait(5000);
-  rec.stop(); await new Promise((r) => (rec.onstop = r)); stream.getTracks().forEach((t) => t.stop()); $("#cam").innerHTML = "";
+  const name = $("#idName").value.trim(); if (!name) return toast(S("Write the name on their photo ID.", "ಗುರುತಿನ ಚೀಟಿಯ ಹೆಸರು ಬರೆಯಿರಿ."));
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); } catch { return toast(S("No camera here, or it is not allowed. Identity stays open.", "ಕ್ಯಾಮರಾ ಇಲ್ಲ, ಅಥವಾ ಅನುಮತಿ ಇಲ್ಲ. ಗುರುತು ಬಾಕಿ ಉಳಿಯುತ್ತದೆ.")); }
+  const order = shuffle(["up", "down", "left", "right"]), phrase = shuffle(WORDS).slice(0, 4).join(" ");
+  $("#cam").innerHTML = `<div class="cam"><video autoplay muted playsinline></video><p class="cam__cue" id="cue" aria-live="assertive">${S("Look at the camera", "ಕ್ಯಾಮರಾ ನೋಡಿ")}</p></div>`; $("#cam").scrollIntoView({ block: "center" });
+  $("#cam video").srcObject = stream; const rec = new MediaRecorder(stream), chunks = []; rec.ondataavailable = (e) => chunks.push(e.data); rec.start();
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  await pause(2000); for (const d of order) { $("#cue").textContent = `${ARROW[d]} ${S(`Turn ${DIR[d][0]}`, `${DIR[d][1]} ತಿರುಗಿ`)}`; await pause(2500); }
+  $("#cue").textContent = `${S("Read aloud", "ಜೋರಾಗಿ ಓದಿ")}: ${phrase}`; await pause(5000);
+  rec.stop(); await new Promise((r) => (rec.onstop = r)); stream.getTracks().forEach((t) => t.stop());
   const personId = "p" + Date.now().toString(36); clips.set(personId, URL.createObjectURL(new Blob(chunks, { type: "video/webm" })));
-  act({ type: "identity", personId, name, order, phrase });
+  act({ type: "identity", personId, name: `Applicant (${name})`, order, phrase }, maker());
 }
 
-// ---------- events ----------
-document.addEventListener("click", async (ev) => {
-  const t = ev.target.closest("button, tr[data-row]"); if (!t) return;
-  const d = t.dataset;
-  if (d.dpdp) await dpdpAct(d.dpdp);
-  else if (d.p) { sel = d.p; selField = null; render(); }
-  else if (d.row && !ev.target.closest("button")) { selField = d.row; renderViewer(st()); }
-  else if (d.a === "approve") act({ type: "field", paperId: sel, key: d.k, action: "approve" });
-  else if (d.a === "type") { const f = st().papers[sel].fields[d.k]; const td = t.closest("tr").querySelector(".v");
-    td.innerHTML = `<input class="inl" id="ty" value="${esc(f.value ?? "")}" placeholder="Exactly as written on the paper"><button class="dbtn" id="tyOk">Save as typed by me</button>`; $("#ty").focus();
-    $("#tyOk").onclick = () => act({ type: "field", paperId: sel, key: d.k, action: "correct", value: $("#ty").value, reason: "read from the paper by a person" }); }
-  else if (t.id === "approveAll") { for (const f of Object.values(st().papers[sel].fields)) if (f.status === "suggested") { const e = { type: "field", paperId: sel, key: f.key, action: "approve", by: who(), at: now().toISOString() }; if (!C.refuse(log, e, now())) log.push(e); } save(); render(); }
-  else if (d.a === "reject") act({ type: "field", paperId: sel, key: d.k, action: "reject", reason: "not legible or not on the paper" });
-  else if (t.id === "nfAdd") act({ type: "field", paperId: sel, key: $("#nfKey").value.trim(), action: "correct", value: $("#nfVal").value, reason: "typed by a person; not read by the machine", label: $("#nfKey").value.trim() });
-  else if (d.cite) { sel = d.cite; render(); }
-  else if (d.clear) act({ type: "clear", flagId: d.clear, evidence: C.flags(st(), now()).find((f) => f.id === d.clear)?.evidence, reason: document.querySelector(`[data-cr="${CSS.escape(d.clear)}"]`).value });
-  else if (d.w) act({ type: "will_mark", item: d.w, mark: d.m, note: document.querySelector(`[data-wn="${d.w}"]`).value.trim() });
-  else if (d.rv) act({ type: "identity_review", personId: d.rv, mark: d.m, note: document.querySelector(`[data-in="${CSS.escape(d.rv)}"]`).value.trim() || (d.m === "match" ? "" : "see clip") }) ;
-  else if (t.id === "idRec") recordIdentity();
-  else if (d.rec) fetchRec(d.rec);
-  else if (d.userec) { // A live RTC becomes the case's official copy; every field still waits for a person (R2).
-    const r = st().records.find((x) => x.sha256 === d.userec); if (!r?.ocr) return;
-    const id = `live-${r.sha256.slice(0, 12)}`; sel = id;
-    log.push(C.addPaperEvent({ paperId: id, kind: "official_rtc", title: `${KINDS.official_rtc}: fetched live from Bhoomi (${C.fmtIst(r.fetchedAt)})`, role: "official", file: null, ocr: r.ocr, by: who(), at: now().toISOString(), ref: `Bhoomi Service2, live · SHA-256 ${r.sha256}` }));
-    save(); render(); toast("Official RTC added. Approve each field after checking it against the portal.");
-  }
-  else if (t.id === "ixMic") listen();
-  else if (t.id === "ixSave") { const v = $("#ixText").value.trim(); if (!v) return toast("Nothing to record.", true); act({ type: "fact", key: "intakeTranscript", value: v, source: "the family, spoken or typed at the desk" }); }
-  else if (t.id === "mgrRun") managerRun();
-  else if (t.id === "twoRead") twoReaders();
-  else if (d.cs) consentAct(d.cs, d.h);
-  else if (t.id === "vSave") { const sales = $("#vSales").value.split("\n").map((l) => l.split(",").map((x) => x.trim())).filter((a) => a.length >= 3 && a[0]).map(([date, extent, ...c]) => ({ date, extent, consideration: c.join("") }));
-    act({ type: "fact", key: "valuation", value: { guidancePerAcre: +$("#vGuide").value || null, guidanceSource: $("#vSrc").value.trim() || null, sales }, source: "Kaveri guidance value and EC, typed by the operator" }); }
-  else if (t.id === "lenderPdf") { const lw = lastRun?.hops.find((h) => h.job === "lender_writer"); const b = new Blob([lenderPdf(st(), now(), lw?.out.summary || null)], { type: "application/pdf" }); window.open(URL.createObjectURL(b), "_blank"); }
-  else if (t.id === "ixUse") { const h = lastRun?.hops.find((x) => x.job === "intake"); if (h) act({ type: "fact", key: "heirsDeclared", value: h.out.heirs, source: "intake draft, checked by the operator" }); }
-  else if (t.id === "sayKn") { const h = lastRun?.hops.find((x) => x.job === "law_router"); if (h) sayKn(h.out.kn); }
-  else if (t.id === "nkSave") { const h = parseHeirs($("#nkHeirs").value); if (!h.length) return toast("Type at least one family member.", true); act({ type: "fact", key: "heirsDeclared", value: h, source: "family, at the desk" }); }
-  else if (d.nk) act({ type: "nk", action: d.nk, ack: $("#nkAck").value.trim() });
-  else if (t.id === "fpPdf") { const b = new Blob([filingPdf(st(), now())], { type: "application/pdf" }); window.open(URL.createObjectURL(b), "_blank"); }
-  else if (t.id === "trAdd") { const stage = $("#trStage").value, note = $("#trNote").value.trim(); act({ type: "track", stage, ...(stage === "filed" ? { ack: note } : stage === "rejected" ? { reason: note } : { note }) }); }
-  else if (d.fact) { const el = document.querySelector(`[data-fq="${d.fact}"]`); const Q = QUESTIONS.find((x) => x.key === d.fact);
-    if (!el.value) return toast("Pick an answer. If you don't know, leave it: it stays unknown.", true);
-    act({ type: "fact", key: d.fact, value: el.value, source: Q?.source || "operator" }); }
-  else if (t.id === "vOrig" || t.id === "vEnh" || t.id === "vRaw") { view = t.id === "vEnh" ? "enh" : t.id === "vRaw" ? "raw" : "orig"; renderViewer(st()); }
-  else if (t.id === "later") { hoursLater = hoursLater ? 0 : C.TTL_HOURS + 1; render(); }
-  else if (t.id === "recheck" && !busy) { busy = true; const c = INDEX.find((x) => x.key === key); await addPaper({ paperId: c.later.id, kind: c.later.kind, title: c.later.title + " (re-check)", role: "official", file: c.later.file, ref: "Bhoomi RTC (simulated), re-check", signals: false }); busy = false; sel = c.later.id; progress(""); render(); }
-  else if (t.id === "explain") { const open = C.flags(st(), now()).filter((f) => !f.cleared); $("#explainOut").innerHTML = `<p class="progress">Asking the explainer…</p>`;
-    const r = await agent("explainer", { flags: open.map((f) => ({ title: f.title, fix: f.fix })) }); log.push({ type: "agent", job: "explainer", component: r.component, out: r.out, by: "agent:explainer", at: now().toISOString() }); save();
-    $("#explainOut").innerHTML = `<p lang="kn" style="font-size:1.15em">${esc(r.out.kn)}</p><p>${esc(r.out.en)}</p><p class="hint">${esc(r.component)} · a draft for you to read first; it adds no facts.</p>`; renderAudit(); }
-  else if (t.id === "pdfBtn") { const b = new Blob([reportPdf(st(), now())], { type: "application/pdf" }); window.open(URL.createObjectURL(b), "_blank"); }
-  else if (t.id === "stBtn") selfTestDialog();
-  else if (t.id === "dlgClose") $("#dlg").close();
-});
-$("#casePick").addEventListener("change", async (e) => { if (e.target.value === "__reset") { await drop(key); e.target.value = key; return openCase(key); } if (e.target.value === "__new") { key = "new-" + Date.now().toString(36); log = [{ type: "open", caseId: key, real: true, at: now().toISOString(), by: who() }]; sel = null; images.clear(); await save(); render(); noticeDialog(); return; } openCase(e.target.value); });
-$("#addFile").addEventListener("change", async (e) => {
-  const f = e.target.files[0]; if (!f) return; const role = $("#addRole").value; const kind = $("#addKind").value;
-  const no = dpdpRefuse(st(), { type: "paper" }); if (no) { toast(no, true); e.target.value = ""; return; }
-  if (role === "official" && !$("#addRef").value.trim()) { toast("Write the portal reference for the official copy.", true); e.target.value = ""; return; }
-  const bytes = new Uint8Array(await f.arrayBuffer());
-  const file = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
-  const id = "u" + Date.now().toString(36);
-  // A photo of a family paper is straightened before it is read; an official copy is read as the portal gave it.
-  let st8 = null; if (role !== "official" && /^data:image\/(jpe?g|png|webp)/.test(file)) { progress("Straightening the photo (page corners, then text tilt)…"); try { st8 = await straighten(file); } catch (err) { st8 = { file: null, note: `not straightened (${err.message})` }; } }
-  await addPaper({ paperId: id, kind: role === "official" ? "official_rtc" : kind, title: (role === "official" ? KINDS.official_rtc : KINDS[kind]) + ` (${f.name.slice(0, 30)})`, role, file: st8?.file || file, ref: $("#addRef").value.trim() || null, bytes,
-    original: st8?.file ? file : null, clean: st8?.note || null });
-  if (st8) toast(`Photo: ${st8.note}.`);
-  sel = id; progress(""); render(); e.target.value = "";
-});
-$("#who").addEventListener("change", render);
+// ---------- small helpers ----------
+let toastT; function toast(m) { const t = $("#toast"); clearTimeout(toastT); t.innerHTML = esc(m); t.hidden = false; toastT = setTimeout(() => { t.hidden = true; }, 5000); }
+function wait(m) { const t = $("#toast"); clearTimeout(toastT); busy = m; t.innerHTML = m ? `<span class="spin"></span>${esc(m)}` : ""; t.hidden = !m; }
+const pdf = (bytes) => { if (!open(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), "_blank")) toast(S("Allow pop-ups to open the PDF.", "PDF ತೆರೆಯಲು ಪಾಪ್-ಅಪ್ ಅನುಮತಿಸಿ.")); };
+const answer = (k, v, src) => act({ type: "fact", key: k, value: v, source: src || QUESTIONS.find((q) => q.key === k)?.source || "operator" }, maker(), true);
+const curQ = () => { const s = st(), w = work(s); return ui.q || w.asks.find((q) => !ui.skipped?.[q.key])?.key; };
 
-async function selfTestDialog() {
-  const [{ selfTest }, ocrMap] = await Promise.all([import("../core/selftest.mjs"), fetch("data/ocr.json").then((r) => r.json())]);
-  const r = selfTest(ocrMap);
-  $("#dlgBody").innerHTML = `<h2 style="font-size:1.8em;margin-bottom:.4em">${r.pass ? "Self-test passed" : "Self-test FAILED"}</h2><p class="hint">Every demo case replayed through the same rules as this desk, with the OCR exactly as Tesseract read the synthetic papers, and scripted actions by an operator and a second reviewer. ${r.results.length} checks in ${r.ms} ms, in this browser.</p><ol>${r.results.map((x) => `<li class="${x.pass ? "pass" : "fail"}">${x.pass ? "PASS" : "FAIL"} [${esc(x.case)}] ${esc(x.name)}</li>`).join("")}</ol>`;
-  $("#dlg").showModal();
+// ---------- what each button does ----------
+const DO = {
+  home: () => home(), open: (d) => openCase(d.k), step: (d) => { ui.q = null; go(d.k); }, tocase: () => go(firstOpen()),
+  "to-papers": () => go("papers"), "to-questions": () => go("questions"), "to-family": () => go("family"), "to-second": () => go("second"), "to-result": () => go("result"), "to-file": () => go("file"),
+  newcase: async () => { key = "new-" + Date.now().toString(36); ui = {}; images.clear(); log = [{ type: "open", caseId: key, real: true, at: now().toISOString(), by: maker() }]; await save(); go("papers"); },
+  restart: async () => { const k = key; await drop(k); openCase(k, "papers"); },
+  notice: () => { const d = dpdpState(st()); if (confirm(S(`${d.last?.principal || ""} agreed on ${C.fmtIst(d.last?.at)}. Do they want to withdraw?`, `${d.last?.principal || ""} ${C.fmtIst(d.last?.at).replace(" IST", "")} ರಂದು ಒಪ್ಪಿದ್ದಾರೆ. ಹಿಂಪಡೆಯಬೇಕೇ?`))) act({ type: "dpdp", action: "withdrawn", principal: d.last.principal }, maker()); },
+  refuse: () => { toast(S("Nothing was taken. They can file at the Nadakacheri themselves: death certificate, family tree certificate, RTC.", "ಏನನ್ನೂ ಪಡೆದಿಲ್ಲ. ಅವರೇ ನಾಡಕಚೇರಿಯಲ್ಲಿ ಅರ್ಜಿ ಹಾಕಬಹುದು: ಮರಣ ಪ್ರಮಾಣಪತ್ರ, ವಂಶವೃಕ್ಷ, ಪಹಣಿ.")); drop(key); home(); },
+  erase: async () => { if (!confirm(S("Erase this case for good? It cannot be brought back.", "ಈ ಪ್ರಕರಣವನ್ನು ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೇ? ಮತ್ತೆ ತರಲು ಆಗದು."))) return; const d = dpdpState(st()); if (!act({ type: "dpdp", action: "erased", principal: d.last.principal }, maker(), true)) return; await sync(); let r = null;
+    try { r = await fetch(`api/cases/${encodeURIComponent(key)}/erase`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ by: maker() }) }).then((x) => x.json()); } catch {}
+    await drop(key); await home(); toast(r?.ok ? S("Erased here and on the server.", "ಇಲ್ಲಿಯೂ ಸರ್ವರ್‌ನಲ್ಲೂ ಅಳಿಸಿದೆ.") : S("Erased in this browser. The server did not confirm; erase it there too.", "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಅಳಿಸಿದೆ. ಸರ್ವರ್ ಖಚಿತಪಡಿಸಿಲ್ಲ; ಅಲ್ಲಿಯೂ ಅಳಿಸಿ.")); },
+  setlang: (d) => vamshaLang.set(d.k),
+  paper: (d) => { ui.paper = d.k; ui.view = ui.hot = ui.edit = null; ui.adding = false; if (step !== "papers") go("papers"); else redraw(true); },
+  nextpaper: () => { ui.paper = null; ui.view = ui.hot = null; redraw(true); }, passed: () => { const s = st(), id = curPaper(s, work(s)); (ui.passed ||= {})[id] = true; ui.view = null; const w = work(s); if (s.order.some((x) => w.papers[x].sug.length + w.papers[x].hand.length)) ui.paper = null; redraw(true); },
+  whole: () => { ui.whole = !ui.whole; redraw(); if (ui.whole) $(".pg")?.scrollIntoView({ block: "start", behavior: "smooth" }); }, view: (d) => { ui.view = ui.view === d.k ? null : d.k; redraw(); },
+  approveAll: () => { const s = st(), id = curPaper(s, work(s)); for (const f of work(s).papers[id].sug) act({ type: "field", paperId: id, key: f.key, action: "approve" }, maker(), true); afterField(id); },
+  edit: (d) => { const s = st(); ui.paper = curPaper(s, work(s)); ui.edit = ui.hot = d.k; redraw(true); setTimeout(() => $("#ty")?.focus(), 60); }, cancel: () => { ui.edit = ui.hot = null; redraw(true); },
+  reject: () => { const s = st(), id = curPaper(s, work(s)); const k = $("form[data-form=type]").dataset.k; if (act({ type: "field", paperId: id, key: k, action: "reject", reason: "not legible or not on the paper" }, maker(), true)) { ui.edit = null; afterField(id); } },
+  adding: () => { ui.adding = true; ui.kind = null; redraw(true); }, adding0: () => { ui.adding = false; redraw(true); }, kind: (d) => { ui.adding = true; ui.kind = d.k; redraw(true); }, kind0: () => { ui.kind = null; redraw(true); },
+  records: async () => { await go("behind"); const b = $("#bh2"); $("#bh1").open = false; b.open = true; b.scrollIntoView(); }, freshRtc: () => { ui.adding = true; ui.kind = "official_rtc"; go("papers"); },
+  live: async () => { const s = st(), id = curPaper(s, work(s)), p = s.papers[id]; wait(S("Reading the paper in this browser…", "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ದಾಖಲೆ ಓದುತ್ತಿದೆ…")); const t = performance.now(); let r;
+    try { const o = await ocr(images.get(id)); const a = o.lines.map((l) => l.text), b = p.ocr.lines.map((l) => l.text); const diff = Math.max(a.length, b.length) - a.filter((x, i) => x === b[i]).length; r = { lines: a.length, s: ((performance.now() - t) / 1000).toFixed(1), diff, same: !diff }; } catch { r = { err: true }; }
+    wait(""); (ui.live ||= {})[id] = r; ui.paper = id; redraw(); },
+  two: async () => { const s = st(), id = curPaper(s, work(s)); wait(S("Two readers are reading…", "ಎರಡು ಯಂತ್ರ ಓದುತ್ತಿವೆ…")); await twoReaders(id); wait(""); ui.paper = id; redraw(); },
+  askagents: async () => { const s = st(), id = curPaper(s, work(s)); wait(S("The helpers are looking at the paper…", "ಸಹಾಯಕರು ದಾಖಲೆ ನೋಡುತ್ತಿದ್ದಾರೆ…")); await askAgents(id); wait(""); save(); ui.paper = id; redraw(); },
+  q: (d) => { ui.q = d.k; redraw(true); }, skip: () => { (ui.skipped ||= {})[curQ()] = true; ui.q = null; redraw(true); },
+  answer: (d) => { const k = curQ(); if (answer(k, d.v)) { ui.q = null; redraw(true); } },
+  practiceAnswers: () => { const s = st(); for (const [k, v, src] of answersFor(s.order.some((id) => s.papers[id].kind === "will"))) if (!st().facts[k]) answer(k, v, src); ui.q = null; redraw(true); },
+  record: () => recordIdentity(), practiceId: () => act({ type: "identity", personId: "practice", name: "Applicant (Ravi bin Ramaiah)", order: ["left", "up", "right", "down"], phrase: "ಹಸಿರು ಹೊಲ ಏಳು ನದಿ", practice: true }, maker()),
+  nk: (d) => act({ type: "nk", action: d.k, ack: $("#nkAck").value.trim() }), affidavit: () => { const a = nkAffidavit(st(), { applicant: Object.values(st().identities).at(-1)?.name || null }); printPage("Affidavit draft", `<div class="draft">DRAFT for notarisation</div><pre style="white-space:pre-wrap;font:inherit">${esc(a.lines.join("\n"))}</pre>`, "en"); },
+  checking: () => { const i = $("#secondName"); if (i) { const n = i.value.trim(); if (!n) return toast(S("Write the second person's name.", "ಎರಡನೇ ವ್ಯಕ್ತಿಯ ಹೆಸರು ಬರೆಯಿರಿ.")); if (n.toLowerCase() === maker().toLowerCase()) return toast(S("It must be a different person.", "ಬೇರೆ ವ್ಯಕ್ತಿಯೇ ಆಗಬೇಕು.")); store.set("vamsha.desk.second", n); } $("#toast").hidden = true; ui.checking = true; redraw(true); },
+  tryMaker: () => { const c = work().cards[0]; act(c.t === "id" ? { type: "identity_review", personId: c.i.personId, mark: "match", note: "checked it myself" } : c.t === "will" ? { type: "will_mark", item: c.k, mark: "ok", note: "checked it myself" } : { type: "clear", flagId: c.f.id, evidence: c.f.evidence, reason: "checked it myself" }, maker(), true) && redraw(); },
+  idmark: (d) => { const c = work().cards[0]; if (act({ type: "identity_review", personId: c.i.personId, mark: d.k, note: d.k === "match" ? "face matches the photo ID; phrase read correctly" : d.k === "no_match" ? "face does not match the photo ID" : "see clip" }, checker(), true)) redraw(true); },
+  will: (d) => { if (act({ type: "will_mark", item: d.k, mark: d.m, note: d.v }, checker(), true)) redraw(true); },
+  clear: (d) => { const f = C.flags(st(), now()).find((x) => x.id === d.k); if (act({ type: "clear", flagId: d.k, evidence: f?.evidence, reason: d.v }, checker(), true)) redraw(true); }, own: (d) => { ui.own = d.k; redraw(); setTimeout(() => $("form[data-form=own] textarea")?.focus(), 60); },
+  later: () => { hoursLater = hoursLater ? 0 : C.TTL_HOURS + 1; go("result"); }, recheck: async () => { const c = INDEX.find((x) => x.key === key); demoPaper(c.later, true); images.set(c.later.id, await loadImg(c.later.file)); await save(); ui.paper = c.later.id; go("papers"); toast(S("The RTC was fetched again. Read it.", "ಪಹಣಿ ಮತ್ತೆ ತಂದಿದೆ. ಓದಿ.")); },
+  printResult, pdf: () => pdf(reportPdf(st(), now())), filing: () => pdf(filingPdf(st(), now())), lender: () => pdf(lenderPdf(st(), now(), lastRun?.hops.find((h) => h.job === "lender_writer")?.out.summary || null)),
+  explain: async () => { wait(S("Writing the note…", "ಚೀಟಿ ಬರೆಯುತ್ತಿದೆ…")); const open = C.flags(st(), now()).filter((f) => !f.cleared); const r = await agent("explainer", { flags: open.map((f) => ({ title: f.title, fix: f.fix })) }); wait(""); log.push({ type: "agent", job: "explainer", component: r.component, out: r.out, by: "agent:explainer", at: now().toISOString() }); save(); ui.note = { ...r.out, by: r.component }; redraw(); },
+  cs: (d) => { const docHash = sha256(new Uint8Array(filingPdf(st(), now()))), heir = d.h; const a = d.k;
+    if (a === "requested") { const r = consentRequest(heir, docHash, esignConfig({}), now()); act({ type: "consent", heir, action: "requested", mode: r.mode, txn: r.txn, docHash, label: r.label }); }
+    else if (a === "signed-sandbox") act({ type: "consent", heir, action: "signed", mode: "sandbox", txn: consentRequest(heir, docHash, { mode: "sandbox" }, now()).txn, docHash, label: SANDBOX_LABEL });
+    else if (a === "signed-in_person") act({ type: "consent", heir, action: "signed", mode: "in_person", docHash, note: "statement recorded at the desk" });
+    else if (a === "reviewed") act({ type: "consent", heir, action: "reviewed", note: "heard the statement and saw the photo ID" }, checker());
+    else act({ type: "consent", heir, action: "declined", docHash }); },
+  mic: () => listen(), sayKn: () => { const h = lastRun?.hops.find((x) => x.job === "law_router"); if (h) sayKn(h.out.kn); }, manager: () => managerRun(),
+  saveWords: () => { const v = $("#ixText").value.trim(); if (!v) return toast(S("Nothing is written yet.", "ಇನ್ನೂ ಏನೂ ಬರೆದಿಲ್ಲ.")); if (act({ type: "fact", key: "intakeTranscript", value: v, source: "the family, spoken or typed at the desk" }, maker())) toast(S("Saved.", "ಉಳಿಸಿದೆ.")); },
+  useIntake: () => { const h = lastRun?.hops.find((x) => x.job === "intake"); if (h && act({ type: "fact", key: "heirsDeclared", value: h.out.heirs, source: "intake draft, checked by the operator" }, maker())) toast(S("Saved as the family's list.", "ಕುಟುಂಬದ ಪಟ್ಟಿಯಾಗಿ ಉಳಿಸಿದೆ.")); },
+  rec: (d) => fetchRec(d.k),
+  // A live RTC becomes the case's official copy; every field on it still waits for a person (R2).
+  userec: (d) => { const r = st().records.find((x) => x.sha256 === d.k); if (!r?.ocr) return; const id = `live-${r.sha256.slice(0, 12)}`; log.push(C.addPaperEvent({ paperId: id, kind: "official_rtc", title: `${KINDS.official_rtc}: fetched live from Bhoomi (${C.fmtIst(r.fetchedAt)})`, role: "official", file: null, ocr: r.ocr, by: maker(), at: now().toISOString(), ref: `Bhoomi Service2, live · SHA-256 ${r.sha256}` })); save(); ui.paper = id; go("papers"); },
+};
+function afterField(id) { ui.hot = null; const s = st(), w = work(s); ui.paper = w.papers[id].sug.length + w.papers[id].hand.length || !s.order.some((x) => w.papers[x].sug.length + w.papers[x].hand.length) ? id : null; redraw(true); if ($("#ty")) setTimeout(() => $("#ty")?.focus({ preventScroll: true }), 80); }
+const FORM = {
+  type: (f) => { const s = st(), id = curPaper(s, work(s)); if (act({ type: "field", paperId: id, key: f.dataset.k, action: "correct", value: $("#ty").value, reason: "read from the paper by a person" }, maker(), true)) { ui.edit = null; afterField(id); } },
+  missed: (f) => { const s = st(), id = curPaper(s, work(s)); const k = f.elements.k.value; if (act({ type: "field", paperId: id, key: k, action: "correct", value: f.elements.v.value, reason: "typed by a person; not read by the machine", label: FIELD[k] || k }, maker())) toast(S("Added.", "ಸೇರಿಸಿದೆ.")); },
+  num: (f) => { const v = f.elements.v.value; if (v && answer(curQ(), v)) { ui.q = null; redraw(true); } },
+  own: (f) => { DO.clear({ k: ui.own, v: f.elements.v.value.trim() }); },
+  heirs: (f) => { const back = { ಹೆಂಡತಿ: "Wife", ಗಂಡ: "Husband", ಮಗ: "Son", ಮಗಳು: "Daughter", ತಾಯಿ: "Mother", ತಂದೆ: "Father" }; const h = parseHeirs(f.elements.v.value.replace(/^\s*([\u0C80-\u0CFF]+)\s*:/gm, (m, r) => (back[r] ? `${back[r]}:` : m))); if (!h.length) return toast(S("Write at least one person, like “Wife: Gowramma”.", "ಒಬ್ಬರನ್ನಾದರೂ ಬರೆಯಿರಿ, “ಹೆಂಡತಿ: ಗೌರಮ್ಮ” ಎಂಬಂತೆ.")); if (act({ type: "fact", key: "heirsDeclared", value: h, source: "family, at the desk" }, maker())) toast(S("Saved.", "ಉಳಿಸಿದೆ.")); },
+  track: (f) => { const stage = f.elements.k.value, note = f.elements.v.value.trim(); act({ type: "track", stage, ...(stage === "filed" ? { ack: note } : stage === "rejected" ? { reason: note } : { note }) }); },
+  value: (f) => { const sales = f.elements.v.value.split("\n").map((l) => l.split(",").map((x) => x.trim())).filter((a) => a.length >= 3 && a[0]).map(([date, extent, ...c]) => ({ date, extent, consideration: c.join("") })); act({ type: "fact", key: "valuation", value: { guidancePerAcre: +f.elements.g.value || null, guidanceSource: f.elements.s.value.trim() || null, sales }, source: "Kaveri guidance value and EC, typed by the operator" }, maker()); },
+  consent: (f) => { const e = f.elements; if (act({ type: "dpdp", action: "given", principal: e.p.value.trim(), lang, method: e.h.value, noticeVersion: NOTICE.version, noticeHash: noticeHash(), minorsFor: e.m.value.trim() || null, guardian: e.g.value.trim() || null }, maker(), true)) go("papers"); },
+};
+document.addEventListener("click", (ev) => { const b = ev.target.closest("[data-do]"); if (b && !busy) return DO[b.dataset.do]?.(b.dataset); const h = ev.target.closest("[data-hot]"); if (h) { ui.hot = h.dataset.hot; paint(st()); } });
+document.addEventListener("submit", (ev) => { const f = ev.target.closest("form[data-form]"); if (f) { ev.preventDefault(); FORM[f.dataset.form](f); } });
+document.addEventListener("change", async (ev) => {
+  if (ev.target.id !== "addFile") return; const f = ev.target.files[0]; if (!f) return; const kind = ui.kind, official = kind === "official_rtc", ref = $("#addRef")?.value.trim() || null;
+  const no = dpdpRefuse(st(), { type: "paper" }); if (no) return toast(K(no)); if (official && !ref) { ev.target.value = ""; return toast(S("First write the reference number on the copy.", "ಮೊದಲು ಪ್ರತಿಯ ಮೇಲಿನ ಸಂಖ್ಯೆ ಬರೆಯಿರಿ.")); }
+  wait(S("Reading the paper… This can take half a minute.", "ದಾಖಲೆ ಓದುತ್ತಿದೆ… ಅರ್ಧ ನಿಮಿಷ ಬೇಕಾಗಬಹುದು."));
+  try { const bytes = new Uint8Array(await f.arrayBuffer()); const file = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); const id = "u" + Date.now().toString(36);
+    // A photo of a family paper is straightened before it is read; an official copy is read as the portal gave it.
+    let flat = null; if (!official && /^data:image\/(jpe?g|png|webp)/.test(file)) try { flat = await straighten(file); } catch (err) { flat = { file: null, note: `not straightened (${err.message})` }; }
+    await addPaper({ paperId: id, kind, title: KINDS[kind], role: official ? "official" : "family", file: flat?.file || file, ref, bytes, original: flat?.file ? file : null, clean: flat?.note || null });
+    wait(""); ui.adding = false; ui.kind = null; ui.paper = id; redraw(true);
+  } catch { wait(""); toast(S("This picture could not be read. Take it again.", "ಈ ಚಿತ್ರ ಓದಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ತೆಗೆಯಿರಿ.")); }
+});
+addEventListener("vamsha:lang", (e) => { lang = e.detail; if (!key) home(false); else redraw(); });
+wide.addEventListener("change", () => key && draw());
+addEventListener("popstate", () => route());
+async function route() {
+  const [k, s] = location.hash.slice(1).split("/").map(decodeURIComponent); const q = new URLSearchParams(location.search).get("case");
+  if (!k && !q) return home(false); if (k && k === key && s) return go(s, false); return openCase(k || q, s);
 }
-function toast(msg, bad) { const t = document.createElement("div"); t.className = "toast" + (bad ? " toast--no" : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 4200); }
-function progress(msg) { const p = $("#prog"); if (p) p.textContent = msg; else if (msg) { $("#vImg").innerHTML = `<p class="progress" style="padding:1em" id="prog">${esc(msg)}</p>`; } }
-
-// ---------- boot ----------
 (async () => {
-  health();
-  INDEX = await fetch("papers/index.json").then((r) => r.json());
-  $("#addKind").innerHTML = Object.entries(KINDS).filter(([k]) => k !== "official_rtc").map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("");
-  $("#casePick").innerHTML = INDEX.map((c) => `<option value="${c.key}">${esc(c.label)}</option>`).join("") + `<option value="__new">New case: upload papers</option><option value="__reset">Start this case again</option>`;
-  const want = new URLSearchParams(location.search).get("case") || INDEX[0].key; $("#casePick").value = want;
-  await openCase(want);
+  [INDEX, OCR] = await Promise.all([fetch("papers/index.json").then((r) => r.json()), fetch("data/ocr.json").then((r) => r.json())]);
+  INDEX = INDEX.cases || INDEX; await route(); health();
 })();
+// The official copy needs its reference number: say so on the field, before they go looking for the picture.
+document.addEventListener("click", (e) => { const ref = $("#addRef"); if (e.target.id !== "addFile" || !ref) return; const miss = !ref.value.trim(); $("#refMiss").hidden = !miss; ref.toggleAttribute("aria-invalid", miss); if (miss) { e.preventDefault(); ref.focus(); } });

@@ -111,7 +111,7 @@ npm run build     # dist/: static site, used for GitHub Pages
 | `core/agents.mjs` | The four Lyzr agents and their safe built-in versions |
 | `core/papers.mjs`, `scripts/make-papers.mjs` | The synthetic test papers |
 | `core/ledger.mjs`, `chain.mjs`, `deed.mjs`, `glossary.mjs`, `tenure.mjs` | Extra checks (claim ledger, 30-year chain, deed s.57, old Kannada, tenure flags); not yet shown on the desk |
-| `web/` | Front page (`index.html`), scroll story (`story.html`), café desk (`cafe.html`), reviewer's desk (`app.html`) |
+| `web/` | Front page (`index.html`), scroll story (`story.html`), café desk (`cafe.html`), checking desk (`app.html`), self-test you can watch (`selftest.html`). All in Kannada or English, one switch |
 | `server.mjs` | Small Node server: site, desk, `/api/agent/*`, `/api/selftest` |
 | `test/`, `bench/` | Tests and benchmark |
 

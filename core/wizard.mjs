@@ -109,7 +109,7 @@ export const ROUTE_QS = {
   ],
   stuck: [
     { k: "kind", q: "What was applied for?", kn: "ಯಾವುದಕ್ಕೆ ಅರ್ಜಿ?", opts: [["pauti", "Inheritance (pauti)", "ಪೌತಿ"], ["sale", "Sale or gift mutation", "ಕ್ರಯ / ದಾನ"], ["other", "Something else", "ಬೇರೆ"]] },
-    { k: "appNo", input: "Application or MR number", kn: "ಅರ್ಜಿ ಅಥವಾ MR ಸಂಖ್ಯೆ", portal: "mutation" },
+    { k: "appNo", input: "Application or MR number", kn: "ಅರ್ಜಿ ಅಥವಾ ಎಂ.ಆರ್. ಸಂಖ್ಯೆ", portal: "mutation" },
     { k: "status", q: "What happened?", kn: "ಏನಾಯಿತು?", opts: [["pending", "Waiting too long", "ತುಂಬಾ ದಿನದಿಂದ ಬಾಕಿ"], ["rejected", "Rejected", "ತಿರಸ್ಕೃತ"], ["objection", "Someone objected", "ಆಕ್ಷೇಪ ಬಂದಿದೆ"]] },
     { k: "reason", input: "Reason written on the rejection", kn: "ತಿರಸ್ಕಾರಕ್ಕೆ ಬರೆದಿರುವ ಕಾರಣ", show: (a) => a.status === "rejected" },
   ],

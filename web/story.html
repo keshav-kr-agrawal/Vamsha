@@ -1,203 +1,75 @@
 <!doctype html>
-<html lang="en">
+<html lang="kn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vamsha — the family gets its name back</title>
-<meta name="description" content="Vamsha is a checking desk for land papers. It reads them, says what it cannot read, compares them with the government record, and lets nothing go forward until two people have checked it.">
+<title data-kn="ವಂಶದ ಕಥೆ" data-en="The story of Vamsha">ವಂಶದ ಕಥೆ</title>
+<meta name="description" content="One man's name, one family's land. The story behind Vamsha, a checking desk for land papers.">
+<meta name="theme-color" content="#f7c51e">
 <link rel="icon" href="img/mark.svg">
-<style>
-:root{--green:#123524;--deep:#0a2117;--amber:#e8a317;--paper:#f6f1e5;--ink:#10160f}
-*{margin:0;padding:0;box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{background:var(--deep);color:var(--paper);font-family:Georgia,'Times New Roman',serif;overflow-x:hidden}
-#bar{position:fixed;top:0;left:0;height:4px;width:0;background:var(--amber);z-index:60}
-#dots{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:60;display:flex;flex-direction:column;gap:12px}
-#dots a{width:9px;height:9px;border-radius:50%;background:rgba(246,241,229,.35);display:block;transition:.3s}
-#dots a.on{background:var(--amber);transform:scale(1.5)}
-header{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:18px 28px;color:#fff}
-header .logo{font-family:-apple-system,'Segoe UI',sans-serif;font-weight:800;letter-spacing:.35em;font-size:15px}
-header a{color:#fff;text-decoration:none;font-family:-apple-system,'Segoe UI',sans-serif;font-size:13px;font-weight:700;letter-spacing:.12em;background:var(--deep);border-radius:999px;padding:10px 20px}
-.ch{position:relative;height:220vh}
-.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:flex;align-items:center;justify-content:center}
-.stage img.bg{position:absolute;inset:0;width:100%;height:112%;object-fit:cover;will-change:transform,filter}
-.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,33,23,.25),rgba(10,33,23,.05) 40%,rgba(10,33,23,.72))}
-.shade.dark{background:linear-gradient(180deg,rgba(5,12,8,.55),rgba(5,12,8,.35) 45%,rgba(5,12,8,.88))}
-.txt{position:relative;z-index:3;text-align:center;padding:0 6vw;max-width:1100px}
-.kicker{font-family:-apple-system,'Segoe UI',sans-serif;letter-spacing:.45em;font-size:12px;font-weight:700;color:var(--amber);text-transform:uppercase;margin-bottom:22px}
-h1{font-size:clamp(64px,15vw,190px);line-height:.92;letter-spacing:.04em;font-weight:400}
-h2{font-size:clamp(40px,8.5vw,104px);line-height:1.02;font-weight:400}
-h2 em,h1 em{font-style:italic;color:var(--amber)}
-.sub{margin-top:26px;font-size:clamp(17px,2.4vw,25px);line-height:1.45;color:rgba(246,241,229,.92)}
-.line{display:block;opacity:0;transform:translateY(46px);transition:opacity .9s ease,transform .9s cubic-bezier(.16,1,.3,1)}
-.in .line{opacity:1;transform:none}
-.in .line:nth-child(2){transition-delay:.18s}.in .line:nth-child(3){transition-delay:.36s}.in .line:nth-child(4){transition-delay:.54s}
-.cue{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:4;text-align:center;font-family:-apple-system,'Segoe UI',sans-serif;font-size:11px;letter-spacing:.4em;color:rgba(246,241,229,.85)}
-.cue span{display:block;font-size:22px;letter-spacing:0;margin-top:6px;animation:bob 1.8s ease-in-out infinite}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(9px)}}
-.big{font-size:clamp(72px,16vw,210px);line-height:.95;color:var(--amber)}
-.rtc{margin:34px auto 0;max-width:460px;background:var(--paper);color:var(--ink);border-radius:6px;padding:22px 26px;text-align:left;transform:rotate(-2deg);box-shadow:0 30px 70px rgba(0,0,0,.55);font-family:-apple-system,'Segoe UI',sans-serif}
-.rtc .h{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.25em;font-weight:800;color:#7a6a45;border-bottom:1.5px solid #d8cba6;padding-bottom:10px}
-.rtc .row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px dashed #d8cba6;font-size:16px}
-.rtc .row b{font-size:18px}
-.rtc .dead{color:#b3261e;font-weight:800;letter-spacing:.15em}
-.vs{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin-top:36px}
-.vs .card{background:var(--paper);color:var(--ink);border-radius:8px;padding:20px 24px;width:290px;text-align:left;font-family:-apple-system,'Segoe UI',sans-serif;box-shadow:0 26px 60px rgba(0,0,0,.5)}
-.vs .card.fake{transform:rotate(-2.5deg)} .vs .card.real{transform:rotate(2deg)}
-.vs .tag{font-size:11px;font-weight:800;letter-spacing:.25em;margin-bottom:12px}
-.vs .fake .tag{color:#b3261e}.vs .real .tag{color:#1d6b3c}
-.vs .r{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #d8cba6;font-size:15px}
-.vs .flag{margin-top:14px;background:#b3261e;color:#fff;font-weight:800;text-align:center;border-radius:6px;padding:9px;font-size:13px;letter-spacing:.12em}
-.vs .ok{margin-top:14px;background:#1d6b3c;color:#fff;font-weight:800;text-align:center;border-radius:6px;padding:9px;font-size:13px;letter-spacing:.12em}
-.pills{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:34px}
-.pills span{font-family:-apple-system,'Segoe UI',sans-serif;font-weight:700;font-size:14px;letter-spacing:.08em;border:1.5px solid rgba(246,241,229,.7);border-radius:999px;padding:10px 20px;background:rgba(10,33,23,.35);backdrop-filter:blur(4px)}
-.cta{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:40px}
-.cta a{font-family:-apple-system,'Segoe UI',sans-serif;font-weight:800;letter-spacing:.06em;text-decoration:none;border-radius:999px;padding:16px 34px;font-size:16px;transition:.25s}
-.cta .go{background:var(--amber);color:var(--deep)} .cta .go:hover{transform:translateY(-3px)}
-.cta .ghost{border:2px solid var(--paper);color:var(--paper)}
-footer{background:var(--deep);text-align:center;padding:70px 6vw 90px}
-footer .f{font-family:-apple-system,'Segoe UI',sans-serif;font-size:13px;letter-spacing:.18em;color:rgba(246,241,229,.65);line-height:2.1}
-footer a{color:var(--amber);text-decoration:none}
-@media(max-width:640px){#dots{display:none}.ch{height:200vh}}
-@media(prefers-reduced-motion:reduce){.line{transition:none;opacity:1;transform:none}.cue span{animation:none}}
-</style>
+<script src="js/lang.js"></script>
+<link rel="preload" href="fonts/anek-kannada-kn.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/story.css">
 </head>
-<body>
+<body class="story">
 <div id="bar"></div>
-<nav id="dots" aria-label="Chapters"></nav>
-<header><a class="logo" href="./">VAMSHA</a><a href="cafe.html?demo=1">OPEN THE DESK →</a></header>
-
+<header class="top">
+  <a class="logo" href="./" data-label-kn="ವಂಶ, ಮುಖಪುಟ" data-label-en="Vamsha, front page"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5"/><text x="16" y="22" text-anchor="middle" font-size="18" font-weight="700">ವ</text></svg><span data-kn>ವಂಶ</span><span data-en>Vamsha</span></a>
+  <a class="top__a" href="cafe.html?demo=1"><span data-kn>ಕೆಫೆ ಮೇಜು</span><span data-en>Café desk</span></a>
+  <button class="lang" type="button" data-langtoggle></button>
+</header>
+<main>
 <section class="ch" data-ch><div class="stage">
-<img class="bg" src="img/story-hero.jpg" alt="Meena at her JanAI Café desk with a farmer's family">
+<img class="bg" style="--x:68%" src="img/story-hero.jpg" alt="ರೈತ ಕುಟುಂಬದೊಂದಿಗೆ ಜನಎಐ ಕೆಫೆ ಮೇಜಿನಲ್ಲಿ ಮೀನಾ" data-alt-kn="ರೈತ ಕುಟುಂಬದೊಂದಿಗೆ ಜನಎಐ ಕೆಫೆ ಮೇಜಿನಲ್ಲಿ ಮೀನಾ" data-alt-en="Meena at her JanAI Café desk with a farmer's family">
 <div class="shade"></div>
-<div class="txt">
-<div class="kicker line">Tech4Bharat 2026 · Real Estate &amp; Land</div>
-<h1><span class="line">VAM<em>SHA</em></span></h1>
-<p class="sub"><span class="line">One man's name. One family's land.</span><span class="line">Scroll. This is their story.</span></p>
-</div>
-<div class="cue">SCROLL<span>↓</span></div>
+<div class="txt"><h1 class="line"><span data-kn>ಒಬ್ಬರ ಹೆಸರು.<br>ಒಂದು ಕುಟುಂಬದ ಜಮೀನು.</span><span data-en>One man's name.<br>One family's land.</span></h1><p class="sub line"><span data-kn>ಕೆಳಗೆ ಸರಿಸಿ. ಇದು ಅವರ ಕಥೆ.</span><span data-en>Scroll down. This is their story.</span></p></div>
 </div></section>
-
 <section class="ch" data-ch><div class="stage">
-<img class="bg" src="img/story-field.jpg" alt="A farmer family in their Karnataka field">
+<img class="bg" style="--x:20%" src="img/story-field.jpg" alt="ಕರ್ನಾಟಕದ ಹೊಲದಲ್ಲಿ ರೈತ ಕುಟುಂಬ" data-alt-kn="ಕರ್ನಾಟಕದ ಹೊಲದಲ್ಲಿ ರೈತ ಕುಟುಂಬ" data-alt-en="A farmer family in their Karnataka field" loading="lazy">
 <div class="shade"></div>
-<div class="txt">
-<div class="kicker line">Chapter one · The land</div>
-<h2><span class="line">Rangappa worked</span><span class="line">this land <em>40 years.</em></span></h2>
-<p class="sub"><span class="line">His name on the record. His family on the field.</span></p>
-</div>
+<div class="txt"><h2 class="line"><span data-kn>ರಂಗಪ್ಪ ಈ ಜಮೀನಿನಲ್ಲಿ<br><em>40 ವರ್ಷ</em> ದುಡಿದರು.</span><span data-en>Rangappa worked<br>this land <em>40 years.</em></span></h2><p class="sub line"><span data-kn>ಪಹಣಿಯಲ್ಲಿ ಅವರ ಹೆಸರು. ಹೊಲದಲ್ಲಿ ಅವರ ಕುಟುಂಬ.</span><span data-en>His name on the record. His family in the field.</span></p></div>
 </div></section>
-
 <section class="ch" data-ch><div class="stage">
-<img class="bg" src="img/story-papers.jpg" alt="Old land papers" style="filter:brightness(.55) saturate(.7)">
-<div class="shade dark"></div>
-<div class="txt">
-<div class="kicker line">Chapter two · Then</div>
-<h2><span class="line">He died.</span><span class="line"><em>His name stayed.</em></span></h2>
-<div class="rtc line">
-<div class="h"><span>RTC · PAHANI</span><span>SURVEY 112/3</span></div>
-<div class="row"><span>Owner</span><b>Rangappa</b></div>
-<div class="row"><span>Status</span><span class="dead">DECEASED · STILL ON RECORD</span></div>
-<div class="row"><span>Family</span><b>Waiting</b></div>
-</div>
-</div>
+<img class="bg" src="img/story-papers.jpg" alt="ಹಳೆಯ ಜಮೀನು ದಾಖಲೆಗಳು" data-alt-kn="ಹಳೆಯ ಜಮೀನು ದಾಖಲೆಗಳು" data-alt-en="Old land papers" loading="lazy">
+<div class="shade shade--dark"></div>
+<div class="txt"><h2 class="line"><span data-kn>ಅವರು ತೀರಿಕೊಂಡರು.<br><em>ಹೆಸರು ಹಾಗೇ ಉಳಿಯಿತು.</em></span><span data-en>He died.<br><em>His name stayed.</em></span></h2><div class="line"><div class="paper"><p class="paper__t"><span data-kn>ಪಹಣಿ, ಸರ್ವೆ ನಂಬರ್ 112/3</span><span data-en>RTC (Pahani), survey 112/3</span></p><div class="r"><span><span data-kn>ಮಾಲೀಕರು</span><span data-en>Owner</span></span><b><span data-kn>ರಂಗಪ್ಪ</span><span data-en>Rangappa</span></b></div><div class="r"><span><span data-kn>ಸ್ಥಿತಿ</span><span data-en>Status</span></span><b class="no"><span data-kn>ತೀರಿಕೊಂಡಿದ್ದಾರೆ, ಹೆಸರು ಹಾಗೇ ಇದೆ</span><span data-en>Died, still on record</span></b></div><div class="r"><span><span data-kn>ಕುಟುಂಬ</span><span data-en>Family</span></span><b><span data-kn>ಕಾಯುತ್ತಿದೆ</span><span data-en>Waiting</span></b></div></div></div></div>
 </div></section>
-
 <section class="ch" data-ch><div class="stage">
-<img class="bg" src="img/story-bank.jpg" alt="A village bank counter">
-<div class="shade dark"></div>
-<div class="txt">
-<div class="kicker line">Chapter three · The wall</div>
-<h2><span class="line">No loan. No sale.</span><span class="line"><em>No schemes.</em></span></h2>
-<div class="big line">48–52 lakh</div>
-<p class="sub"><span class="line">dead landowners still on Karnataka's records.</span></p>
-</div>
+<img class="bg" src="img/story-bank.jpg" alt="ಹಳ್ಳಿಯ ಬ್ಯಾಂಕ್" data-alt-kn="ಹಳ್ಳಿಯ ಬ್ಯಾಂಕ್" data-alt-en="A village bank counter" loading="lazy">
+<div class="shade shade--dark"></div>
+<div class="txt"><h2 class="line"><span data-kn>ಸಾಲ ಇಲ್ಲ. ಮಾರಾಟ ಇಲ್ಲ.<br><em>ಯೋಜನೆಗಳೂ ಇಲ್ಲ.</em></span><span data-en>No loan. No sale.<br><em>No schemes.</em></span></h2><div class="line"><p class="big"><span data-kn>48 ರಿಂದ 52 ಲಕ್ಷ</span><span data-en>48 to 52 lakh</span></p></div><p class="sub line"><span data-kn>ತೀರಿಕೊಂಡ ಮಾಲೀಕರ ಹೆಸರು ಕರ್ನಾಟಕದ ದಾಖಲೆಗಳಲ್ಲಿ ಇನ್ನೂ ಇದೆ.</span><span data-en>landowners who have died are still on Karnataka's records.</span></p></div>
 </div></section>
-
 <section class="ch" data-ch><div class="stage">
-<img class="bg" src="img/story-desk.jpg" alt="Meena, the JanAI Café operator, checking papers with the family">
+<img class="bg" style="--x:12%" src="img/story-desk.jpg" alt="ಕುಟುಂಬದೊಂದಿಗೆ ದಾಖಲೆ ನೋಡುತ್ತಿರುವ ಮೀನಾ" data-alt-kn="ಕುಟುಂಬದೊಂದಿಗೆ ದಾಖಲೆ ನೋಡುತ್ತಿರುವ ಮೀನಾ" data-alt-en="Meena, the JanAI Café operator, checking papers with the family" loading="lazy">
 <div class="shade"></div>
-<div class="txt">
-<div class="kicker line">Chapter four · The desk</div>
-<h2><span class="line">Meet <em>Meena.</em></span></h2>
-<p class="sub"><span class="line">JanAI Café operator. The family brings its papers to her.</span><span class="line">Vamsha is her checking desk.</span></p>
-</div>
+<div class="txt"><h2 class="line"><span data-kn>ಇವರು <em>ಮೀನಾ.</em></span><span data-en>Meet <em>Meena.</em></span></h2><p class="sub line"><span data-kn>ಜನಎಐ ಕೆಫೆ ನಡೆಸುತ್ತಾರೆ. ಕುಟುಂಬ ದಾಖಲೆಗಳನ್ನು ಅವರ ಬಳಿ ತರುತ್ತದೆ. ವಂಶ ಅವರ ಪರಿಶೀಲನೆ ಮೇಜು.</span><span data-en>She runs the JanAI Café. The family brings its papers to her. Vamsha is her checking desk.</span></p></div>
 </div></section>
-
 <section class="ch" data-ch><div class="stage">
-<img class="bg" src="img/story-papers.jpg" alt="Old Kannada land papers, close up">
-<div class="shade dark"></div>
-<div class="txt">
-<div class="kicker line">Chapter five · The reading</div>
-<h2><span class="line">It reads. It doubts.</span><span class="line"><em>It never guesses.</em></span></h2>
-<div class="pills line"><span>0 WRONG OF 1,410 VALUES</span><span>225 SENT TO A PERSON</span><span>20/20 FADED PAGES HANDED OVER</span></div>
-</div>
+<img class="bg" src="img/story-papers.jpg" alt="ಹಳೆಯ ಕನ್ನಡ ಜಮೀನು ದಾಖಲೆಗಳು, ಹತ್ತಿರದಿಂದ" data-alt-kn="ಹಳೆಯ ಕನ್ನಡ ಜಮೀನು ದಾಖಲೆಗಳು, ಹತ್ತಿರದಿಂದ" data-alt-en="Old Kannada land papers, close up" loading="lazy">
+<div class="shade shade--dark"></div>
+<div class="txt"><h2 class="line"><span data-kn>ಓದುತ್ತದೆ. ಅನುಮಾನಿಸುತ್ತದೆ.<br><em>ಊಹಿಸುವುದಿಲ್ಲ.</em></span><span data-en>It reads. It doubts.<br><em>It never guesses.</em></span></h2><div class="line"><ul class="facts"><li><span data-kn>1,410 ವಿವರಗಳಲ್ಲಿ ಒಂದೂ ತಪ್ಪಿಲ್ಲ</span><span data-en>0 wrong of 1,410 values</span></li><li><span data-kn>225 ಮನುಷ್ಯರಿಗೆ ಹೋಯಿತು</span><span data-en>225 sent to a person</span></li><li><span data-kn>ಮಾಸಿದ 20 ರಲ್ಲಿ 20 ಪುಟ ಮನುಷ್ಯರಿಗೆ</span><span data-en>20 of 20 faded pages handed over</span></li></ul></div></div>
 </div></section>
-
 <section class="ch" data-ch><div class="stage">
-<img class="bg" src="img/story-bank.jpg" alt="" style="filter:brightness(.4) saturate(.6)">
-<div class="shade dark"></div>
-<div class="txt">
-<div class="kicker line">Chapter six · The fake</div>
-<h2><span class="line">A fake looks perfect.</span><span class="line"><em>It cannot match the record.</em></span></h2>
-<div class="vs line">
-<div class="card fake"><div class="tag">FAMILY'S COPY</div><div class="r"><span>Owner</span><b>Rangappa</b></div><div class="r"><span>Survey</span><b>112/3</b></div><div class="r"><span>Land</span><b>4.2 acres</b></div><div class="flag">✕ DOES NOT MATCH</div></div>
-<div class="card real"><div class="tag">OFFICIAL RTC · PORTAL</div><div class="r"><span>Owner</span><b>Rangappa</b></div><div class="r"><span>Survey</span><b>112/3</b></div><div class="r"><span>Land</span><b>2.1 acres</b></div><div class="ok">✓ THE RECORD DECIDES</div></div>
-</div>
-<p class="sub"><span class="line">30 of 30 fakes caught. 0 genuine copies wrongly flagged.</span></p>
-</div>
+<img class="bg" src="img/story-bank.jpg" alt="" data-alt-kn="" data-alt-en="" loading="lazy">
+<div class="shade shade--dark"></div>
+<div class="txt"><h2 class="line"><span data-kn>ನಕಲಿ ಸರಿಯಾಗೇ ಕಾಣುತ್ತದೆ.<br><em>ಸರ್ಕಾರಿ ದಾಖಲೆಗೆ ಹೊಂದುವುದಿಲ್ಲ.</em></span><span data-en>A fake looks perfect.<br><em>It cannot match the record.</em></span></h2><div class="line"><div class="vs"><div class="paper bad"><p class="paper__t"><span data-kn>ಕುಟುಂಬದ ಪ್ರತಿ</span><span data-en>Family's copy</span></p><div class="r"><span><span data-kn>ಮಾಲೀಕರು</span><span data-en>Owner</span></span><b><span data-kn>ರಂಗಪ್ಪ</span><span data-en>Rangappa</span></b></div><div class="r"><span><span data-kn>ಸರ್ವೆ</span><span data-en>Survey</span></span><b>112/3</b></div><div class="r"><span><span data-kn>ಜಮೀನು</span><span data-en>Land</span></span><b><span data-kn>4.2 ಎಕರೆ</span><span data-en>4.2 acres</span></b></div><p class="paper__f"><span data-kn>ಹೊಂದುವುದಿಲ್ಲ</span><span data-en>Does not match</span></p></div><div class="paper good"><p class="paper__t"><span data-kn>ಸರ್ಕಾರಿ ಪಹಣಿ</span><span data-en>Official RTC</span></p><div class="r"><span><span data-kn>ಮಾಲೀಕರು</span><span data-en>Owner</span></span><b><span data-kn>ರಂಗಪ್ಪ</span><span data-en>Rangappa</span></b></div><div class="r"><span><span data-kn>ಸರ್ವೆ</span><span data-en>Survey</span></span><b>112/3</b></div><div class="r"><span><span data-kn>ಜಮೀನು</span><span data-en>Land</span></span><b><span data-kn>2.1 ಎಕರೆ</span><span data-en>2.1 acres</span></b></div><p class="paper__f"><span data-kn>ಈ ದಾಖಲೆಯೇ ಅಂತಿಮ</span><span data-en>This record decides</span></p></div></div></div><p class="sub line"><span data-kn>ಪರೀಕ್ಷೆಯ 30 ನಕಲಿಗಳಲ್ಲಿ 30 ಸಿಕ್ಕಿಬಿದ್ದವು. ನಿಜವಾದ ಒಂದು ಪ್ರತಿಯನ್ನೂ ತಡೆಯಲಿಲ್ಲ.</span><span data-en>30 of 30 test fakes caught. No genuine copy was wrongly flagged.</span></p></div>
 </div></section>
-
 <section class="ch" data-ch><div class="stage">
-<img class="bg" src="img/story-hero.jpg" alt="Two people checking the papers together">
+<img class="bg" style="--x:62%" src="img/story-hero.jpg" alt="ದಾಖಲೆಗಳನ್ನು ಜೊತೆಯಾಗಿ ನೋಡುತ್ತಿರುವ ಇಬ್ಬರು" data-alt-kn="ದಾಖಲೆಗಳನ್ನು ಜೊತೆಯಾಗಿ ನೋಡುತ್ತಿರುವ ಇಬ್ಬರು" data-alt-en="Two people checking the papers together" loading="lazy">
 <div class="shade"></div>
-<div class="txt">
-<div class="kicker line">Chapter seven · The rule</div>
-<h2><span class="line">Two people.</span><span class="line"><em>Every time.</em></span></h2>
-<div class="pills line"><span>MAKER–CHECKER</span><span>VIDEO IDENTITY</span><span>WILLS READ BY PEOPLE</span><span>AI ONLY ADVISES</span></div>
-</div>
+<div class="txt"><h2 class="line"><span data-kn>ಇಬ್ಬರು ನೋಡುತ್ತಾರೆ.<br><em>ಪ್ರತಿ ಬಾರಿಯೂ.</em></span><span data-en>Two people.<br><em>Every time.</em></span></h2><p class="sub line"><span data-kn>ಉಯಿಲನ್ನು ಮನುಷ್ಯರೇ ಓದುತ್ತಾರೆ. ಗುರುತನ್ನು ವಿಡಿಯೋದಲ್ಲಿ ನೋಡುತ್ತಾರೆ. AI ಸಲಹೆ ಮಾತ್ರ ಕೊಡುತ್ತದೆ.</span><span data-en>People read the will. People check identity on video. AI only advises.</span></p></div>
 </div></section>
-
 <section class="ch" data-ch><div class="stage">
-<img class="bg" src="img/story-field.jpg" alt="The family back on their land">
+<img class="bg" style="--x:20%" src="img/story-field.jpg" alt="ತಮ್ಮ ಜಮೀನಿನಲ್ಲಿ ಕುಟುಂಬ" data-alt-kn="ತಮ್ಮ ಜಮೀನಿನಲ್ಲಿ ಕುಟುಂಬ" data-alt-en="The family back on their land" loading="lazy">
 <div class="shade"></div>
-<div class="txt">
-<div class="kicker line">Final chapter · True as of now · 72 hours</div>
-<h2><span class="line">Cleared.</span><span class="line"><em>The family gets its name back.</em></span></h2>
-<div class="cta line"><a class="go" href="cafe.html?demo=1">OPEN THE DESK →</a><a class="ghost" href="app.html">REVIEWER'S VIEW</a><a class="ghost" href="https://github.com/keshav-kr-agrawal/Vamsha">SEE THE CODE</a></div>
-</div>
+<div class="txt"><h2 class="line"><span data-kn>ದಾಖಲೆ ಸಿದ್ಧ.<br><em>ಜಮೀನು ಈಗ ಕುಟುಂಬದ ಹೆಸರಿಗೆ.</em></span><span data-en>Papers ready.<br><em>The family gets its name back.</em></span></h2><div class="line"><div class="cta"><a class="go" href="cafe.html?demo=1"><span data-kn>ಅಭ್ಯಾಸ ಮಾಡಿ ನೋಡಿ</span><span data-en>Try it with a practice family</span></a><a class="go go--b" href="selftest.html"><span data-kn>ಐದು ಪ್ರಕರಣ ನೋಡಿ</span><span data-en>Watch five cases</span></a></div></div></div>
 </div></section>
-
+</main>
 <footer>
-<div class="f">VAMSHA 2.0 · TECH4BHARAT 2026 · THEME 1 — REAL ESTATE &amp; LAND · AI PARTNER: LYZR<br>
-TEAM CODEKRAFTERS · <a href="cafe.html?demo=1">THE DESK</a> · <a href="app.html">REVIEWER'S VIEW</a> · <a href="https://github.com/keshav-kr-agrawal/Vamsha">GITHUB</a><br>
-EVERY PAPER ON THIS SITE IS SYNTHETIC TEST DATA</div>
+  <nav><a href="./"><span data-kn>ಮುಖಪುಟ</span><span data-en>Front page</span></a><a href="app.html"><span data-kn>ಪರಿಶೀಲನೆ ಮೇಜು</span><span data-en>The checking desk</span></a><a href="https://github.com/keshav-kr-agrawal/Vamsha"><span data-kn>ತಂತ್ರಾಂಶದ ಕೋಡ್</span><span data-en>Code</span></a></nav>
+  <p><span data-kn>ಇಲ್ಲಿರುವ ಪ್ರತಿ ದಾಖಲೆ, ವ್ಯಕ್ತಿ ಪರೀಕ್ಷೆಗಾಗಿ ತಯಾರಿಸಿದ್ದು. ಚಿತ್ರಗಳು ನಿಜವಾದ ಜನರದ್ದಲ್ಲ.</span><span data-en>Every paper and person here is made up for testing. The pictures do not show real people.</span></p>
 </footer>
-
-<script>
-const chapters=[...document.querySelectorAll('[data-ch]')];
-const dots=document.getElementById('dots');
-chapters.forEach((c,i)=>{const a=document.createElement('a');a.href='#';a.setAttribute('aria-label','Chapter '+(i+1));
-a.onclick=e=>{e.preventDefault();window.scrollTo({top:c.offsetTop+2,behavior:'smooth'})};dots.appendChild(a)});
-const dotEls=[...dots.children];
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.querySelector('.txt').classList.add('in')}),{threshold:.25});
-chapters.forEach(c=>io.observe(c));
-let ticking=false;
-function frame(){
-  const vh=innerHeight, max=document.documentElement.scrollHeight-vh;
-  document.getElementById('bar').style.width=(max>0?scrollY/max*100:0)+'%';
-  chapters.forEach((c,i)=>{
-    const r=c.getBoundingClientRect(), total=c.offsetHeight-vh;
-    const p=Math.min(1,Math.max(0,-r.top/Math.max(1,total)));
-    const img=c.querySelector('img.bg'), txt=c.querySelector('.txt');
-    if(img)img.style.transform='translateY('+(-6+p*6).toFixed(2)+'%) scale('+(1.14-p*0.14).toFixed(3)+')';
-    if(txt){const fade=p<.72?1:Math.max(0,1-(p-.72)/.28);txt.style.opacity=fade;txt.style.transform='translateY('+(-p*60).toFixed(1)+'px)'}
-    dotEls[i].classList.toggle('on',r.top<=vh*.5&&r.bottom>vh*.5);
-  });
-  ticking=false;
-}
-addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(frame)}},{passive:true});
-addEventListener('resize',frame);frame();
-</script>
+<script src="js/story.js"></script>
 </body>
 </html>

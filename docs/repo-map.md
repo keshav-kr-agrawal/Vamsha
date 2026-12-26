@@ -31,8 +31,10 @@ v2 has no voice input, no share computation, no valuation, no lender file, and n
 | `core/report.mjs`, `core/pdf.mjs` | Desk report PDF | Real |
 | `core/selftest.mjs`, `scripts/selftest.mjs`, `api/selftest.js` | 18-check self-test (good and bad cases) | Real |
 | `bench/benchmark.mjs` → `docs/benchmark.md` | 180 **synthetic** pages read by real OCR: 0 of 1,410 suggestions wrong, 30/30 forgeries flagged, 0/60 false flags | Real OCR, synthetic paper |
-| `web/app.html`, `web/js/desk.js` | The operator desk UI | Real |
-| `web/index.html`, `web/js/site.js` | Landing page, a pictorial scroll story | Real |
+| `web/app.html`, `web/js/desk.js` | The checking desk, six steps, two people | Real |
+| `web/selftest.html`, `web/js/selftest.js` | The self-test, played step by step from its real log | Real |
+| `web/js/lang.js`, `core/desk-kn.mjs` | One language at a time, one switch; Kannada for every text the rules produce | Kannada unchecked by a speaker |
+| `web/index.html`, `web/story.html` | Front page; the scroll story | Real |
 | `server.mjs`, `api/*.js`, `vercel.json`, `render.yaml`, `Dockerfile` | Static server, Vercel functions for Lyzr, deploy configs | Real |
 | `test/*.test.mjs` | 34 tests: rules, ledger, chain, deed, glossary, attest | Pass |
 | `docs/` | PROJECT.md (problem and mechanism), v2-design.md (rules R1–R8), sources.md (every figure, with URL), benchmark.md, positioning.md | Current to 15 Dec |

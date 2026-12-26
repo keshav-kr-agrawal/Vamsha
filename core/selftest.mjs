@@ -20,6 +20,11 @@ export function printed(paper, key) {
   return v;
 }
 
+// What the practice family answers. The desk offers the same answers on a demo case, so a judge need not type them.
+export const answersFor = (hasWill) => [["law", "hindu", "family"], ["deceasedSex", "male", "death certificate"], ["will", hasWill ? "exists" : "none", "family"], ...(hasWill ? [["willAccepted", "yes", "each heir, asked separately"]] : []),
+  ["ec", "no_transfer", "EC (operator's download)"], ["court", "none", "e-Chawadi RCCMS"], ["spouseAlive", "yes", "family"], ["motherAlive", "no", "family"], ["sonsSaid", "1", "family"], ["daughtersSaid", "1", "family, Kavya asked herself"],
+  ["predeceased", "no", "family"], ["heirMissing", "no", "family"], ["minors", "no", "family"]];
+
 function apply(log, e, now) { const why = refuse(log, e, now); if (why) return why; log.push(e); return null; }
 
 export function runScenario(c, OCR, { late = false, now = new Date(T0 + 60 * 60e3) } = {}) {
@@ -50,9 +55,7 @@ export function runScenario(c, OCR, { late = false, now = new Date(T0 + 60 * 60e
   }
   // The answers the operator records in the triage questions, from the family and from the EC and e-Chawadi checks.
   const hasWill = c.papers.some((p) => p.kind === "will");
-  for (const [k, v, src] of [["law", "hindu", "family"], ["deceasedSex", "male", "death certificate"], ["will", hasWill ? "exists" : "none", "family"], ...(hasWill ? [["willAccepted", "yes", "each heir, asked separately"]] : []),
-    ["ec", "no_transfer", "EC (operator's download)"], ["court", "none", "e-Chawadi RCCMS"], ["spouseAlive", "yes", "family"], ["motherAlive", "no", "family"], ["sonsSaid", "1", "family"], ["daughtersSaid", "1", "family, Kavya asked herself"],
-    ["predeceased", "no", "family"], ["heirMissing", "no", "family"], ["minors", "no", "family"]])
+  for (const [k, v, src] of answersFor(hasWill))
     apply(log, { type: "fact", key: k, value: v, source: src, by: MAKER, at: at(m++) }, now);
   if (c.later && late) { const p = c.later; log.push(addPaperEvent({ paperId: p.id, kind: p.kind, title: KINDS[p.kind] + " (re-check)", role: "official", file: `papers/${c.key}-${p.id}.png`, ocr: OCR[`${c.key}-${p.id}.png`], by: MAKER, at: at(m++), ref: "Bhoomi RTC (simulated), re-check" })); work(); }
   for (const f of flags(reduce(log), now)) if (f.clearable && !f.cleared) {

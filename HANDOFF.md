@@ -1,6 +1,14 @@
 # HANDOFF (keep current)
 
 
+## 26 Dec 2026, one language at a time, a checking desk with a flow, a self-test you can watch (branch `claude/peaceful-pascal-npjuz9`)
+- **Language.** Every page is fully Kannada or fully English, with one switch in the header that all pages and tabs share (`web/js/lang.js`, key `vamsha.lang`, Kannada first). Fixed text carries `data-kn` / `data-en`; `core/desk-kn.mjs` gives the Kannada for every text the rules produce (display only: rules, log and PDF stay English). Values read from a paper are never translated. `test/desk-kn.test.mjs` fails if a rule text has no Kannada; `test/pages.test.mjs` fails if a page misses one language or links to a missing file.
+- **Checking desk** (`/app`, was "Reviewer's view"). Rewritten: a list of cases, then six steps, one decision a screen: papers → questions → who must sign → second person → result → file and track. The computer is handed from Meena to Ravi on its own screen, and "See what happens if Meena tries" shows the rule refusing. Technical parts (Lyzr helpers, live records, hash chain, log) are behind "How Vamsha worked this out". Practice cases open with a saved Tesseract reading; "Read it again, live" runs it in the browser.
+- **Self-test** (`/selftest`). Runs `core/selftest.mjs` in the browser, then plays each case's real log slowly: who read, who confirmed, what was refused, the rules' questions, the answer, the 22 checks. Start, pause, one step, finish, only the result. No agent takes part in it, and the page says so.
+- **Front page and story** rebuilt in both languages; the story uses the site's type and colours.
+- **Not checked:** the Kannada is a draft and needs a Kannada speaker. No real phone or printer. Live Lyzr, Sarvam and Bhoomi were not run in this session. PDFs are English only.
+- **Unused now, left in place:** `web/js/site.js`, `web/css/{v2,app,site,desk}.css` and the libraries only they load.
+
 ## 25 Dec 2026, café desk rebuilt for the café worker (branch `claude/peaceful-pascal-npjuz9`)
 The desk at /cafe now fits its reader (a café worker in a taluk, Kannada first, cheap phone or shared laptop, a grieving family
 across the table), and the workflow is visible from the first question to the new RTC. /app is unchanged.
@@ -217,7 +225,7 @@ explainer) can only make a case stricter. No share calculation, no voice input, 
 | Landing page | done | `web/index.html`, `web/js/site.js`, `web/css/v2.css` |
 | Synthetic papers (23 page images) | done | `npm run papers` → `web/papers/`, `test/fixtures/ocr.json` |
 | Tests | 34 of 34 pass (19 v2 rules + 15 from Keshav's modules) | `npm test` |
-| Self-test | 18 of 18 pass, on the site and the desk | `npm run selftest` |
+| Self-test | 22 of 22 pass; watch it at `/selftest` | `npm run selftest` |
 | Benchmark (real OCR, 180 pages) | 0 of 1,410 suggestions wrong; 225 sent to a person; 30/30 forgeries; 0/60 false flags; 20/20 old pages gated | `npm run bench` → `docs/benchmark.md` |
 | Sources (every figure and legal claim) | done | `docs/sources.md` |
 | Deck (12 slides) | done | `submission/Vamsha-Tech4Bharat-2026.pdf`, source `submission/deck/deck.html`, `node scripts/deck.mjs` |

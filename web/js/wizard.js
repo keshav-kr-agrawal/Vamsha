@@ -4,6 +4,8 @@
 import { shares, verdict, heirsOf, nextAction, journey, REL, PROBLEMS, PLACES, visibleQs, knShares } from "../core/wizard.mjs";
 import { NOTICE as FULL_NOTICE } from "../core/dpdp.mjs";
 import { localAgent } from "../core/agents.mjs";
+import { kn as knOf } from "../core/desk-kn.mjs";
+import { knNames, smooth, printPage } from "./shared.js";
 import { toGrey, findPage, warp, estimateSkew } from "../core/dewarp.mjs";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -29,7 +31,7 @@ const GOV = {
   echawadi: { name: "e-Chawadi", kn: "ಇ-ಚಾವಡಿ", url: "https://rdservices.karnataka.gov.in/echawadi/", live: true, does: "Court cases and pending changes in the village", doesKn: "ಊರಿನ ಪ್ರಕರಣ, ಬಾಕಿ ಬದಲಾವಣೆ" },
   mutation: { name: "Bhoomi mutation", kn: "ಮ್ಯುಟೇಶನ್", url: "https://landrecords.karnataka.gov.in/Service11/", does: "Mutation extract and status", doesKn: "ಮ್ಯುಟೇಶನ್ ಪ್ರತಿ ಮತ್ತು ಸ್ಥಿತಿ" },
   rccms: { name: "Revenue courts", kn: "ಕಂದಾಯ ನ್ಯಾಯಾಲಯ", url: "https://rccms.karnataka.gov.in/rccms/", does: "Tahsildar / AC / DC cases", doesKn: "ತಹಶೀಲ್ದಾರ್ / AC / DC ಪ್ರಕರಣ" },
-  sevasindhu: { name: "Seva Sindhu · e-Janma", kn: "ಸೇವಾ ಸಿಂಧು", url: "https://sevasindhu.karnataka.gov.in/", does: "Death certificate download", doesKn: "ಮರಣ ಪ್ರಮಾಣಪತ್ರ" },
+  sevasindhu: { name: "Seva Sindhu, e-Janma", kn: "ಸೇವಾ ಸಿಂಧು", url: "https://sevasindhu.karnataka.gov.in/", does: "Death certificate download", doesKn: "ಮರಣ ಪ್ರಮಾಣಪತ್ರ" },
   nadakacheri: { name: "Nadakacheri", kn: "ನಾಡಕಚೇರಿ", url: "https://nadakacheri.karnataka.gov.in/", does: "Family tree certificate", doesKn: "ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರ" },
   kaveri: { name: "Kaveri Online", kn: "ಕಾವೇರಿ", url: "https://kaverionline.karnataka.gov.in/", does: "EC, registered will or sale", doesKn: "ಋಣಭಾರ ಪ್ರಮಾಣಪತ್ರ, ನೋಂದಾಯಿತ ಉಯಿಲು, ಕ್ರಯ" },
   ecourts: { name: "e-Courts", kn: "ಇ-ನ್ಯಾಯಾಲಯ", url: "https://services.ecourts.gov.in/", does: "Civil court case status", doesKn: "ಸಿವಿಲ್ ಪ್ರಕರಣದ ಸ್ಥಿತಿ" },
@@ -81,12 +83,11 @@ const PIC = {
 const picture = (k) => `<svg class="pic" viewBox="${k === "died" ? "18 -2 78 74" : "0 0 96 72"}" aria-hidden="true">${PIC[k] || PIC.check}</svg>`;
 
 // ---------- two languages ----------
-// The café worker reads Kannada first; English follows in small letters. One button swaps which leads.
-// T(): both, the chosen one large. S(): only the chosen one (long lines, placeholders). say(): the family can hear it.
+// One language on the screen at a time, all of it, picked with the button at the top and remembered on every page.
+// T(): a label. S(): plain text (long lines, placeholders). say(): the family can hear it.
 let lang = load(LS.lang, "kn");
 const S = (en, kn) => (lang === "kn" && kn) || en;
-const T = (en, kn) => { if (!kn || kn === en) return `<span class="t"><span class="t1">${en}</span></span>`; const k = lang === "kn";
-  return `<span class="t"><span class="t1" lang="${k ? "kn" : "en"}">${k ? kn : en}</span><span class="t2" lang="${k ? "en" : "kn"}">${k ? en : kn}</span></span>`; };
+const T = (en, kn) => `<span class="t"><span class="t1">${S(en, kn)}</span></span>`;
 const pair = (x, f = T) => Array.isArray(x) ? f(x[0], x[1]) : x || "";
 let voice = null; // read-aloud uses the device's own Kannada voice, and only for the desk's fixed questions
 const findVoice = () => { const v = globalThis.speechSynthesis?.getVoices().find((x) => /^kn/i.test(x.lang)); if (v && !voice) { voice = v; if (cur) render(); } };
@@ -110,10 +111,17 @@ async function api(path, body) { const r = await fetch(path, { method: "POST", h
 function logAct(who, what, how, found = "") { const c = C(); if (!c) return; (c.activity ||= []).unshift({ who, what, how, found: String(found).slice(0, 160), at: Date.now() }); c.activity.length = Math.min(c.activity.length, 30); saveCases(); const el = $("#acts"); if (el) el.outerHTML = actsPanel(c); }
 const WHO = { bhoo: ["Land checker", "ಜಮೀನು ಪರಿಶೀಲಕ"], skeptic: ["Paper checker", "ದಾಖಲೆ ಪರಿಶೀಲಕ"], kivi: ["Family listener", "ಕುಟುಂಬದ ಮಾತು"], daari: ["Route planner", "ದಾರಿ ಯೋಜಕ"], sandesha: ["Note writer", "ಚೀಟಿ ಬರಹಗಾರ"], reader: ["Paper reader", "ದಾಖಲೆ ಓದುಗ"] };
 const actsPanel = (c) => (c.activity || []).length ? `<details class="acts" id="acts" ${actsOpen ? "open" : ""}><summary>${S("What the helpers did", "ಸಹಾಯಕರು ಮಾಡಿದ ಕೆಲಸ")} (${c.activity.length})</summary>
-  ${c.activity.slice(0, 12).map((a) => `<div class="act"><b>${WHO[a.who] ? pair(WHO[a.who], S) : esc(a.who)}</b><span>${esc(a.what)}${a.found ? `<small>${esc(a.found)}</small>` : ""}</span><em class="${/live|Lyzr/.test(a.how) ? "on" : ""}">${esc(a.how)}</em></div>`).join("")}</details>` : `<div id="acts"></div>`;
+  ${c.activity.slice(0, 12).map((a) => `<div class="act"><b>${WHO[a.who] ? pair(WHO[a.who], S) : esc(a.who)}</b><span>${esc(logT(a.what))}${logT(a.found) ? `<small>${esc(logT(a.found))}</small>` : ""}</span><em class="${/live|Lyzr/.test(a.how) ? "on" : ""}">${esc(logT(a.how))}</em></div>`).join("")}</details>` : `<div id="acts"></div>`;
 let actsOpen = false;
 document.addEventListener("toggle", (e) => { if (e.target.id === "acts") actsOpen = e.target.open; if (e.target.classList?.contains("rail")) railOpen = e.target.open && !wide.matches; if (e.target.classList?.contains("slip")) slipOpen = e.target.open && !wide.matches; }, true);
 const JOBTXT = { intake: "Turned the family's words into a list", planner: "Planned the next steps", explainer: "Wrote a note for the family", consent: "Wrote a note for each heir", reader: "Found the fields on the paper", skeptic: "Listed what to check before trusting the paper" };
+// The activity log is kept in English; this is how it reads in Kannada.
+const LOGKN = { "Turned the family's words into a list": "ಕುಟುಂಬದ ಮಾತನ್ನು ಪಟ್ಟಿ ಮಾಡಿದೆ", "Planned the next steps": "ಮುಂದಿನ ಹೆಜ್ಜೆ ಯೋಜಿಸಿದೆ", "Wrote a note for the family": "ಕುಟುಂಬಕ್ಕೆ ಚೀಟಿ ಬರೆದಿದೆ", "Wrote a note for each heir": "ಪ್ರತಿ ವಾರಸುದಾರರಿಗೆ ಚೀಟಿ ಬರೆದಿದೆ", "Found the fields on the paper": "ದಾಖಲೆಯ ವಿವರ ಗುರುತಿಸಿದೆ", "Listed what to check before trusting the paper": "ನಂಬುವ ಮೊದಲು ನೋಡಬೇಕಾದ್ದನ್ನು ಪಟ್ಟಿ ಮಾಡಿದೆ",
+  "local backup": "ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ", "Lyzr agent, live": "Lyzr, ನೇರ", code: "ತಂತ್ರಾಂಶ", "code check": "ತಂತ್ರಾಂಶ ತಪಾಸಣೆ", "by a person": "ಒಬ್ಬ ವ್ಯಕ್ತಿ", "not read": "ಓದಿಲ್ಲ", "not reached": "ಸಿಗಲಿಲ್ಲ", "Straightened the photo": "ಫೋಟೋ ನೇರ ಮಾಡಿದೆ", "Tried to read a paper": "ದಾಖಲೆ ಓದಲು ಯತ್ನಿಸಿದೆ", "Set aside the agent's reading": "ದಾಖಲೆಯಲ್ಲಿ ಇಲ್ಲದ್ದನ್ನು ಬದಿಗಿಟ್ಟಿದೆ", "Compared the paper with Bhoomi": "ದಾಖಲೆಯನ್ನು ಭೂಮಿಯೊಂದಿಗೆ ಹೋಲಿಸಿದೆ", "Checked revenue court cases": "ಕಂದಾಯ ಪ್ರಕರಣ ನೋಡಿದೆ", "Cleared a name that differs only in spelling": "ಕಾಗುಣಿತ ಮಾತ್ರ ಬೇರೆ ಇರುವ ಹೆಸರನ್ನು ಒಪ್ಪಿದೆ",
+  "Bhoomi, live": "ಭೂಮಿ, ನೇರ", "Bhoomi, saved copy": "ಭೂಮಿ, ಉಳಿಸಿದ ಪ್ರತಿ", "e-Chawadi, live": "ಇ-ಚಾವಡಿ, ನೇರ", "e-Chawadi, saved copy": "ಇ-ಚಾವಡಿ, ಉಳಿಸಿದ ಪ್ರತಿ", "Sarvam Vision, live": "Sarvam, ನೇರ", "Bhashini, live": "Bhashini, ನೇರ", "matches the official record": "ಸರ್ಕಾರಿ ದಾಖಲೆಗೆ ಹೊಂದುತ್ತದೆ" };
+const logT = (x) => { if (lang !== "kn" || !x) return x; if (LOGKN[x]) return LOGKN[x]; let m;
+  if ((m = x.match(/^Read the official RTC for Sy\. No\. (.+), (.+)$/))) return `ಪಹಣಿ ಓದಿದೆ: ${m[2]}, ಸ.ನಂ. ${m[1]}`; if (/^Read the /.test(x)) return "ದಾಖಲೆ ಓದಿದೆ"; if ((m = x.match(/^(\d+) lines$/))) return `${m[1]} ಸಾಲು`; if ((m = x.match(/^(\d+) owner\(s\): (.+)$/))) return `${m[1]} ಮಾಲೀಕರು: ${m[2]}`; if ((m = x.match(/^(\d+) field\(s\) do not match/))) return `${m[1]} ವಿವರ ಹೊಂದುತ್ತಿಲ್ಲ`;
+  return knOf(x) ?? (/^[A-Z][\w. ]*$/.test(x) && x.split(" ").length < 4 ? x : ""); };
 async function agent(job, input, who, says) {
   agentSay(who, says, { working: true });
   const h = await health(); let res;
@@ -244,7 +252,7 @@ const QS = {
       { id: "consent", must: true, en: "Read this to them. Do they agree?", kn: "ಇದನ್ನು ಓದಿ ಹೇಳಿ. ಒಪ್ಪುತ್ತಾರೆಯೇ?", say: NOTICE[1], short: ["Consent", "ಒಪ್ಪಿಗೆ"], done: !!c.consent, sum: ["The family agreed", "ಕುಟುಂಬ ಒಪ್ಪಿದೆ"],
         body: `<blockquote class="read">${T(...NOTICE)}</blockquote>${c.problem === "died" ? `<details class="more"><summary>${S("The full notice", "ಪೂರ್ಣ ಸೂಚನೆ")}</summary>${(lang === "kn" ? FULL_NOTICE.kn : FULL_NOTICE.en).map((x) => `<p class="help">${esc(x)}</p>`).join("")}</details>` : ""}<div class="pick"><button type="button" class="yes ${c.consent ? "on" : ""}" data-consent="1">${T("Yes, they agree", "ಹೌದು, ಒಪ್ಪುತ್ತಾರೆ")}</button><button type="button" data-consent="0">${T("No", "ಇಲ್ಲ")}</button></div>
           ${c.consent === false && c.refused ? note("bad", ["Then stop here", "ಹಾಗಾದರೆ ಇಲ್ಲಿಗೆ ನಿಲ್ಲಿಸಿ"], ["Take no papers and no names. They can go straight to the Nadakacheri.", "ದಾಖಲೆ, ಹೆಸರು ಏನನ್ನೂ ಪಡೆಯಬೇಡಿ. ಅವರು ನೇರವಾಗಿ ನಾಡಕಚೇರಿಗೆ ಹೋಗಬಹುದು."]) : ""}` },
-      { id: "who", ok: true, en: "Who is sitting with you?", kn: "ನಿಮ್ಮ ಮುಂದೆ ಯಾರಿದ್ದಾರೆ?", say: "ನಿಮ್ಮ ಹೆಸರು ಮತ್ತು ಫೋನ್ ನಂಬರ್ ಹೇಳಿ.", done: !!A.name && !!A.relation, sum: `${esc(A.name || "")}, ${pair(sumOf(rel, A.relation), S)}${A.phone ? ` · ${esc(A.phone)}` : ""}`,
+      { id: "who", ok: true, en: "Who is sitting with you?", kn: "ನಿಮ್ಮ ಮುಂದೆ ಯಾರಿದ್ದಾರೆ?", say: "ನಿಮ್ಮ ಹೆಸರು ಮತ್ತು ಫೋನ್ ನಂಬರ್ ಹೇಳಿ.", done: !!A.name && !!A.relation, sum: `${esc(A.name || "")}, ${pair(sumOf(rel, A.relation), S)}${A.phone ? `, ${esc(A.phone)}` : ""}`,
         body: `<div class="row">${field("applicant.name", "Name", "ಹೆಸರು")}${field("applicant.phone", "Phone", "ಫೋನ್", { type: "tel" })}</div>${pick("applicant.relation", rel)}` },
     ]; },
 
@@ -252,23 +260,23 @@ const QS = {
     const src = L.source === "live" ? S(`Official record, Bhoomi, ${when(L.fetchedAt)}`, `ಅಧಿಕೃತ ದಾಖಲೆ, ಭೂಮಿ, ${when(L.fetchedAt)}`) : L.source === "saved" ? S(`Bhoomi, saved copy of ${when(L.fetchedAt)}`, `ಭೂಮಿ, ಉಳಿಸಿದ ಪ್ರತಿ, ${when(L.fetchedAt)}`) : L.source === "test" ? S("Practice record, not real", "ಅಭ್ಯಾಸದ ದಾಖಲೆ, ನಿಜವಲ್ಲ") : S("Typed from their copy, not official", "ಅವರ ಪ್ರತಿಯಿಂದ, ಅಧಿಕೃತವಲ್ಲ");
     const area = [L.hobli, L.taluk, L.district].filter(Boolean).map(esc).join(", ");
     const list = [
-      { id: "find", en: "Which village and survey number?", kn: "ಯಾವ ಊರು, ಸರ್ವೆ ನಂಬರ್ ಎಷ್ಟು?", short: ["Land record (RTC)", "ಪಹಣಿ"], done: own.length > 0, sum: `${esc(L.village || "")}${L.survey ? `, ${S("Sy.", "ಸ.ನಂ.")} ${esc(L.survey)}` : ""} · ${src}`,
+      { id: "find", en: "Which village and survey number?", kn: "ಯಾವ ಊರು, ಸರ್ವೆ ನಂಬರ್ ಎಷ್ಟು?", short: ["Land record (RTC)", "ಪಹಣಿ"], done: own.length > 0, sum: `${esc(L.village || "")}${L.survey ? `, ${S("Sy.", "ಸ.ನಂ.")} ${esc(L.survey)}` : ""}, ${src}`,
         help: ["The survey number is on any old land paper.", "ಸರ್ವೆ ನಂಬರ್ ಯಾವುದೇ ಹಳೆಯ ಜಮೀನು ದಾಖಲೆಯಲ್ಲಿ ಇರುತ್ತದೆ."],
         body: `<div class="row">${field("land.village", "Village", "ಊರು")}${field("land.survey", "Survey number", "ಸರ್ವೆ ನಂಬರ್", { ph: "6" })}</div>
-          <details class="more" ${!L.district || !L.taluk || !L.hobli ? "open" : ""}><summary>${area || S("Area", "ಪ್ರದೇಶ")} · ${S("change", "ಬದಲಿಸಿ")}</summary><div class="row">${field("land.district", "District", "ಜಿಲ್ಲೆ")}${field("land.taluk", "Taluk", "ತಾಲ್ಲೂಕು")}${field("land.hobli", "Hobli", "ಹೋಬಳಿ")}</div></details>
+          <details class="more" ${!L.district || !L.taluk || !L.hobli ? "open" : ""}><summary>${area || S("Area", "ಪ್ರದೇಶ")}, ${S("change", "ಬದಲಿಸಿ")}</summary><div class="row">${field("land.district", "District", "ಜಿಲ್ಲೆ")}${field("land.taluk", "Taluk", "ತಾಲ್ಲೂಕು")}${field("land.hobli", "Hobli", "ಹೋಬಳಿ")}</div></details>
           <button class="btn btn--go btn--wide" data-act="fetchRtc">${ic("land", 20)} ${S("Get the record from Bhoomi", "ಭೂಮಿಯಿಂದ ಪಹಣಿ ತನ್ನಿ")}</button>
           <div id="rtcMsg">${L.fetchMsg ? note(L.fetchMsg.kind, L.fetchMsg.title, L.fetchMsg.body) : ""}</div>
           ${L.choices?.length ? `<div class="pick pick--sm">${L.choices.map((ch) => `<button data-choice="${esc(ch)}">${esc(ch)}</button>`).join("")}</div>` : ""}
-          <p class="alt">${S("Bhoomi not answering?", "ಭೂಮಿ ಉತ್ತರಿಸುತ್ತಿಲ್ಲವೇ?")} <button class="link" data-act="typeOwner">${S("Type the owner from their copy", "ಅವರ ಪ್ರತಿಯಿಂದ ಮಾಲೀಕರ ಹೆಸರು ಬರೆಯಿರಿ")}</button>${practising(c) ? ` · <button class="link" data-act="testRtc">${S("Use a practice record", "ಅಭ್ಯಾಸದ ದಾಖಲೆ ಬಳಸಿ")}</button>` : ""}</p>` },
+          <p class="alt">${S("Bhoomi not answering?", "ಭೂಮಿ ಉತ್ತರಿಸುತ್ತಿಲ್ಲವೇ?")} <button class="link" data-act="typeOwner">${S("Type the owner from their copy", "ಅವರ ಪ್ರತಿಯಿಂದ ಮಾಲೀಕರ ಹೆಸರು ಬರೆಯಿರಿ")}</button>${practising(c) ? `, <button class="link" data-act="testRtc">${S("Use a practice record", "ಅಭ್ಯಾಸದ ದಾಖಲೆ ಬಳಸಿ")}</button>` : ""}</p>` },
       { id: "owner", en: died ? "Which of these owners died?" : "Which owner is this about?", kn: died ? "ಇವರಲ್ಲಿ ಯಾರು ತೀರಿಕೊಂಡರು?" : "ಯಾವ ಮಾಲೀಕರ ಬಗ್ಗೆ?", done: died ? !!L.ownerMatch : L.ownerIndex != null,
         sum: L.ownerMatch === "ancestor" ? ["A grandparent's name is on it", "ಅಜ್ಜ/ಅಜ್ಜಿ ಹೆಸರಿದೆ"] : L.ownerMatch === "other" ? ["None of them", "ಯಾರೂ ಅಲ್ಲ"] : esc(O?.name || ""),
-        body: `<div class="owners">${own.map((o, n) => `<button class="owner ${L.ownerMatch === "yes" && L.ownerIndex === n ? "on" : ""}" data-owner="${n}"><b>${esc(o.name)}</b><small>${esc([o.extent && `${o.extent} ${S("acres", "ಎಕರೆ")}`, o.category].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>
+        body: `<div class="owners">${own.map((o, n) => `<button class="owner ${L.ownerMatch === "yes" && L.ownerIndex === n ? "on" : ""}" data-owner="${n}"><b>${esc(o.name)}</b><small>${esc([o.extent && `${o.extent} ${S("acres", "ಎಕರೆ")}`, o.category].filter(Boolean).join(", "))}</small></button>`).join("")}</div>
           ${died ? pick("land.ownerMatch", [["ancestor", "A grandparent is on it", "ಅಜ್ಜ/ಅಜ್ಜಿ ಹೆಸರಿದೆ"], ["other", "None of them", "ಯಾರೂ ಅಲ್ಲ"]]) : ""}` },
     ];
     if (!died) list.push(tap("alive", "land.ownerAlive", `Is ${esc(O?.name || "that owner")} alive today?`, `${esc(O?.name || "ಆ ಮಾಲೀಕರು")} ಇಂದು ಬದುಕಿದ್ದಾರೆಯೇ?`, [["yes", "Alive", "ಬದುಕಿದ್ದಾರೆ"], ["no", "Has died", "ತೀರಿಕೊಂಡಿದ್ದಾರೆ"], ["unsure", "Not sure", "ಗೊತ್ತಿಲ್ಲ"]], { help: ["Ask. Never assume.", "ಕೇಳಿ. ಊಹೆ ಮಾಡಬೇಡಿ."] }));
     const K = L.court;
     list.push(tap("court", "land.courtCase", "Is there a court case on this land?", "ಈ ಜಮೀನಿನ ಮೇಲೆ ನ್ಯಾಯಾಲಯದ ಪ್ರಕರಣ ಇದೆಯೇ?", [["no", "No", "ಇಲ್ಲ"], ["yes", "Yes", "ಹೌದು"]], {
-      after: `${K ? K.status === "loading" ? `<p class="wait"><span class="spin"></span> ${S("Asking e-Chawadi…", "ಇ-ಚಾವಡಿಯನ್ನು ಕೇಳುತ್ತಿದೆ…")}</p>` : note(K.status === "fetched" ? "ok" : "warn", K.status === "fetched" ? [`e-Chawadi says: ${esc(K.summary)}`, `ಇ-ಚಾವಡಿ: ${esc(K.summary)}`] : ["e-Chawadi could not be checked", "ಇ-ಚಾವಡಿ ನೋಡಲು ಆಗಲಿಲ್ಲ"], K.status === "fetched" ? esc(K.from || "") : esc(K.reason || "")) : ""}
+      after: `${K ? K.status === "loading" ? `<p class="wait"><span class="spin"></span> ${S("Asking e-Chawadi…", "ಇ-ಚಾವಡಿಯನ್ನು ಕೇಳುತ್ತಿದೆ…")}</p>` : note(K.status === "fetched" ? "ok" : "warn", K.status === "fetched" ? [`e-Chawadi says: ${esc(K.summary)}`, `ಇ-ಚಾವಡಿ: ${esc(knOf(K.summary) ?? "ಉತ್ತರಿಸಿದೆ")}`] : ["e-Chawadi could not be checked", "ಇ-ಚಾವಡಿ ನೋಡಲು ಆಗಲಿಲ್ಲ"], K.status === "fetched" ? (Array.isArray(K.from) ? K.from.map(esc) : esc(K.from || "")) : [esc(K.reason || ""), esc(knOf(K.reason) ?? "ಜಾಲತಾಣ ಉತ್ತರಿಸಲಿಲ್ಲ. ನೀವೇ ನೋಡಿ ಉತ್ತರಿಸಿ.")]) : ""}
         ${govCard("rccms", "See if this survey number has a case.", "ಈ ಸರ್ವೆ ನಂಬರ್ ಮೇಲೆ ಪ್ರಕರಣ ಇದೆಯೇ ನೋಡಿ.")}` }));
     return list; },
 
@@ -277,7 +285,7 @@ const QS = {
     return tap(q.k, id, q.q, q.kn, q.opts, { after: q.portal ? govCard(q.portal, GOV[q.portal].does, GOV[q.portal].doesKn) : "" }); }),
 
   death: (c) => { const d = c.deceased; return [
-    { id: "name", ok: true, en: "Their name, and the day they died?", kn: "ತೀರಿಕೊಂಡವರ ಹೆಸರು, ದಿನಾಂಕ?", done: !!d.name && !!d.dod, sum: `${esc(d.name || "")}${d.dod ? ` · ${esc(new Date(d.dod).toLocaleDateString("en-IN"))}` : ""}`, help: ["The name as it is on the RTC.", "ಪಹಣಿಯಲ್ಲಿ ಇರುವಂತೆಯೇ ಹೆಸರು."],
+    { id: "name", ok: true, en: "Their name, and the day they died?", kn: "ತೀರಿಕೊಂಡವರ ಹೆಸರು, ದಿನಾಂಕ?", done: !!d.name && !!d.dod, sum: `${esc(d.name || "")}${d.dod ? `, ${esc(new Date(d.dod).toLocaleDateString("en-IN"))}` : ""}`, help: ["The name as it is on the RTC.", "ಪಹಣಿಯಲ್ಲಿ ಇರುವಂತೆಯೇ ಹೆಸರು."],
       body: `<div class="row">${field("deceased.name", "Name", "ಹೆಸರು")}${field("deceased.dod", "Date of death", "ಮರಣ ದಿನಾಂಕ", { type: "date" })}</div>` },
     tap("sex", "deceased.sex", "Man or woman?", "ಗಂಡೋ, ಹೆಣ್ಣೋ?", [["male", "Man", "ಗಂಡು"], ["female", "Woman", "ಹೆಣ್ಣು"]]),
     tap("religion", "deceased.religion", "Their religion?", "ಅವರ ಧರ್ಮ?", RELIGION, { help: ["The law of inheritance depends on it.", "ಪೌತಿಯ ಕಾನೂನು ಇದರ ಮೇಲೆ ನಿಂತಿದೆ."] }),
@@ -300,8 +308,8 @@ const QS = {
         body: `<div class="people">${familyRows(c)}</div>
           <div class="adds">${["spouse", "son", "daughter", "mother", "grandchild", "childSpouse"].map((r) => { const h = r === "spouse" ? (d.sex === "female" ? ["Husband", "ಗಂಡ"] : ["Wife", "ಹೆಂಡತಿ"]) : r === "childSpouse" ? ["Son's widow", "ಸೊಸೆ (ವಿಧವೆ)"] : [REL[r].en.split(" (")[0], REL[r].kn]; return `<button class="btn btn--sm" data-act="addM" data-rel="${r}">${ic("plus", 16)} ${S(...h)}</button>`; }).join("")}</div>
           <details class="more"><summary>${S("Or type it as they say it, and Vamsha makes the list", "ಅಥವಾ ಅವರು ಹೇಳಿದಂತೆ ಬರೆಯಿರಿ, ವಂಶ ಪಟ್ಟಿ ಮಾಡುತ್ತದೆ")}</summary>
-            <textarea id="said" rows="3" placeholder="Wife Gowramma, son Mahesh, daughter Lakshmi…">${esc(f.said || "")}</textarea><button class="btn btn--sm" data-act="intake">${S("Make the list", "ಪಟ್ಟಿ ಮಾಡಿ")}</button>
-            ${f.intakeAsk?.length ? note("warn", ["Also ask", "ಇದನ್ನೂ ಕೇಳಿ"], `<ul>${f.intakeAsk.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>`) : ""}</details>` },
+            <textarea id="said" rows="3" placeholder="${S("Wife Gowramma, son Mahesh, daughter Lakshmi…", "ಹೆಂಡತಿ ಗೌರಮ್ಮ, ಮಗ ಮಹೇಶ್, ಮಗಳು ಲಕ್ಷ್ಮಿ…")}">${esc(f.said || "")}</textarea><button class="btn btn--sm" data-act="intake">${S("Make the list", "ಪಟ್ಟಿ ಮಾಡಿ")}</button>
+            ${f.intakeAsk?.length ? note("warn", ["Also ask", "ಇದನ್ನೂ ಕೇಳಿ"], `<ul>${f.intakeAsk.map((a) => `<li>${esc(S(a, knOf(a) ?? a))}</li>`).join("")}</ul>`) : ""}</details>` },
       { id: "asked", en: "Did you ask these three?", kn: "ಈ ಮೂರನ್ನು ಕೇಳಿದ್ದೀರಾ?", say: "ಮದುವೆಯಾದ ಹೆಣ್ಣುಮಕ್ಕಳು ಇದ್ದಾರೆಯೇ? ತೀರಿಕೊಂಡವರ ತಾಯಿ ಬದುಕಿದ್ದಾರೆಯೇ? ಮೊದಲೇ ತೀರಿಕೊಂಡ ಮಕ್ಕಳು ಇದ್ದಾರೆಯೇ?", help: ["People left out here are the usual reason a case is stopped later.", "ಇಲ್ಲಿ ಹೆಸರು ಬಿಟ್ಟರೆ ಮುಂದೆ ಪ್ರಕರಣ ನಿಲ್ಲುತ್ತದೆ."], done: n3 === 3, sum: ["All three asked", "ಮೂರನ್ನೂ ಕೇಳಲಾಗಿದೆ"],
         body: `<div class="asks">${[["daughters", "All daughters, even married ones", "ಎಲ್ಲ ಹೆಣ್ಣುಮಕ್ಕಳು, ಮದುವೆಯಾದವರೂ"], ["mother", "Is the dead person's mother alive?", "ತೀರಿಕೊಂಡವರ ತಾಯಿ ಬದುಕಿದ್ದಾರೆಯೇ?"], ["predeceased", "Any child who died earlier, and their family", "ಮೊದಲೇ ತೀರಿಕೊಂಡ ಮಕ್ಕಳು, ಅವರ ಕುಟುಂಬ"]].map(([k, en, kn]) => `<label class="ask"><input type="checkbox" data-check="family.asked.${k}" ${f.asked?.[k] ? "checked" : ""}>${T(en, kn)}</label>`).join("")}</div>` },
     ];
@@ -312,7 +320,7 @@ const QS = {
   papers: (c) => { const p = c.papers; const sh = shareMap(c);
     const heirs = heirsOf(c).map((m) => { const minor = m.age && +m.age < 18; const nm = esc(relName(m));
       return { id: `h-${m.id}`, ok: true, short: [nm, nm], en: `Does ${nm} agree?`, kn: `${nm} ಒಪ್ಪುತ್ತಾರೆಯೇ?`, say: "ಜಮೀನನ್ನು ಎಲ್ಲ ವಾರಸುದಾರರ ಹೆಸರಿಗೆ ಮಾಡಲು ನೀವು ಒಪ್ಪುತ್ತೀರಾ?",
-        help: `${S(relEn(m), relKn(m))}${m.age ? ` · ${esc(m.age)}` : ""}${sh[m.id] ? ` · ${shareT(sh[m.id])}` : ""}. ${S("Ask them directly, not through a relative.", "ಅವರನ್ನೇ ಕೇಳಿ, ಬೇರೆಯವರ ಮೂಲಕ ಬೇಡ.")}`,
+        help: `${S(relEn(m), relKn(m))}${m.age ? `, ${esc(m.age)}` : ""}${sh[m.id] ? `, ${shareT(sh[m.id])}` : ""}. ${S("Ask them directly, not through a relative.", "ಅವರನ್ನೇ ಕೇಳಿ, ಬೇರೆಯವರ ಮೂಲಕ ಬೇಡ.")}`,
         done: (m.missing || (["agree", "disagree"].includes(m.consent) && m.idSeen)) && (!minor || !!m.guardian) && (!m.outside || !!m.outsideHow || m.missing),
         sum: m.missing ? ["Missing", "ಕಾಣೆಯಾಗಿದ್ದಾರೆ"] : m.consent === "disagree" ? ["Does not agree", "ಒಪ್ಪುತ್ತಿಲ್ಲ"] : ["Agrees, Aadhaar seen", "ಒಪ್ಪಿದ್ದಾರೆ, ಆಧಾರ್ ನೋಡಿದೆ"],
         body: `${pickM(m, "consent", [["agree", "Agrees", "ಒಪ್ಪುತ್ತಾರೆ"], ["disagree", "Does not agree", "ಒಪ್ಪುವುದಿಲ್ಲ"]])}
@@ -346,24 +354,27 @@ function familyRows(c) { const ms = c.family.members; if (!ms.length) return "";
 
 // ---------- screens ----------
 const practising = (c) => demo || c?.sample;
-const when = (x) => new Date(x).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const when = (x) => new Date(x).toLocaleString(S("en-IN", "kn-IN-u-nu-latn"), { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function chrome() {
-  document.documentElement.lang = lang; document.documentElement.dataset.lang = lang;
+  document.documentElement.lang = lang; document.documentElement.dataset.lang = lang; document.title = S("Vamsha café desk", "ವಂಶ ಕೆಫೆ ಮೇಜು");
+  $(".bar__logo span").textContent = S("Vamsha", "ವಂಶ"); $(".bar__logo").setAttribute("aria-label", S("Vamsha, all cases", "ವಂಶ, ಎಲ್ಲ ಪ್ರಕರಣ")); $("#langBtn").setAttribute("aria-label", S("Change language", "ಭಾಷೆ ಬದಲಿಸಿ"));
   $("#who").innerHTML = worker ? esc(worker.name) : S("Your name", "ನಿಮ್ಮ ಹೆಸರು");
   $("#langBtn").innerHTML = `<span class="${lang === "kn" ? "on" : ""}">ಕನ್ನಡ</span><span class="${lang === "en" ? "on" : ""}">English</span>`;
-  $("#tourBtn").textContent = S("How a case goes", "ಪ್ರಕರಣ ಹೇಗೆ ಸಾಗುತ್ತದೆ"); $("#moreLink").textContent = S("Reviewer's view", "ಪರಿಶೀಲಕರ ನೋಟ");
+  $("#tourBtn").textContent = S("How a case goes", "ಪ್ರಕರಣ ಹೇಗೆ ಸಾಗುತ್ತದೆ"); $("#moreLink").textContent = S("Checking desk", "ಪರಿಶೀಲನೆ ಮೇಜು");
   $("#runtime").textContent = !server ? S("Practice copy: no server, so Bhoomi cannot be read here.", "ಅಭ್ಯಾಸದ ಪ್ರತಿ: ಇಲ್ಲಿ ಭೂಮಿಯನ್ನು ಓದಲು ಆಗದು.") : server.agents === "lyzr" ? S("Connected. Helpers run on Lyzr; Bhoomi and e-Chawadi are read live.", "ಸಂಪರ್ಕದಲ್ಲಿದೆ. ಸಹಾಯಕರು Lyzr ನಲ್ಲಿ; ಭೂಮಿ, ಇ-ಚಾವಡಿ ನೇರವಾಗಿ.") : S("Helpers run on this server (no Lyzr key). Bhoomi and e-Chawadi are read live when they answer.", "ಸಹಾಯಕರು ಈ ಸರ್ವರ್‌ನಲ್ಲಿ (Lyzr ಕೀ ಇಲ್ಲ). ಭೂಮಿ, ಇ-ಚಾವಡಿ ಉತ್ತರಿಸಿದಾಗ ನೇರವಾಗಿ.");
 }
 function render() {
   chrome();
   if (!worker && demo) { worker = { name: "Meena", cafe: "JanAI Café, Holalkere", district: "Chitradurga", taluk: "Holalkere", hobli: "Talya", village: "Basavapura" }; localStorage.setItem(LS.worker, JSON.stringify(worker)); } // practice: a made-up worker, changed by tapping the name
   if (!worker) return profileModal(true);
-  if (!cur) return home();
-  caseView();
+  if (!cur) home(); else caseView();
 }
+// In Kannada the practice family's names are shown in Kannada letters too, wherever they land on the page.
+new MutationObserver(() => { if (lang === "kn") knNames(document.body, demo || !!C()?.sample); }).observe(document.body, { childList: true, subtree: true });
+addEventListener("storage", (e) => { if (e.key === LS.lang) { lang = load(LS.lang, "kn"); render(); } });
 // Go to a step (and a question on it). The first step holds until the family has agreed.
 function go(k, q = null) { const c = C(); if (k !== "start" && locked(c)) { k = "start"; q = null; toast("First the problem and the family's consent.", "ಮೊದಲು ಸಮಸ್ಯೆ ಮತ್ತು ಕುಟುಂಬದ ಒಪ್ಪಿಗೆ."); }
-  enter(k, q); render(); scrollTo({ top: 0 }); focusQ(); }
+  enter(k, q); smooth(() => { render(); scrollTo({ top: 0 }); focusQ(); }); }
 function focusQ() { const h = $("#openq h1"); if (h) { h.focus({ preventScroll: true }); const r = $("#openq").getBoundingClientRect(); if (r.top < 0 || r.top > innerHeight * .55) scrollTo({ top: scrollY + r.top - 24, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }
 // After an answer: keep the typed answers, fold what is now answered, open the next question.
 function answered() { const c = C(); const x = QS[step]?.(c).find((q) => q.id === edit); if (x && isDone(c, step, x) && !x.ok) edit = null; touch(); render(); focusQ(); }
@@ -378,13 +389,13 @@ function home() {
   <div class="pane">  <section class="reg"><h2>${T(`Cases in ${esc(worker.taluk)}`, `${esc(worker.taluk)} ಪ್ರಕರಣಗಳು`)}</h2>
     ${mine.length ? `<div class="cases">${mine.map((c) => { const v = verdict(c); const P = PROBLEMS[c.problem]; const n = nextAction(c, v);
       return `<button class="crow" data-open="${c.id}"><span class="crow__ic lv-${v.level}">${picture(P?.icon)}</span>
-        <span class="crow__t"><b>${esc(c.applicant.name || c.deceased.name || S("No name yet", "ಹೆಸರಿಲ್ಲ"))}</b><small>${S(esc(P?.en || "Problem not picked"), P?.kn || "ಸಮಸ್ಯೆ ಆರಿಸಿಲ್ಲ")}${c.land.village ? ` · ${esc(c.land.village)}${c.land.survey ? ` ${esc(c.land.survey)}` : ""}` : ""}${c.sample ? ` · ${S("practice", "ಅಭ್ಯಾಸ")}` : ""}</small></span>
+        <span class="crow__t"><b>${esc(c.applicant.name || c.deceased.name || S("No name yet", "ಹೆಸರಿಲ್ಲ"))}</b><small>${S(esc(P?.en || "Problem not picked"), P?.kn || "ಸಮಸ್ಯೆ ಆರಿಸಿಲ್ಲ")}${c.land.village ? `, ${esc(c.land.village)}${c.land.survey ? ` ${esc(c.land.survey)}` : ""}` : ""}${c.sample ? `, ${S("practice", "ಅಭ್ಯಾಸ")}` : ""}</small></span>
         <span class="crow__n"><small>${S("Next", "ಮುಂದಿನದು")}</small>${S(esc(n.en), esc(n.kn))}</span><span class="todo__go">${ic("go", 20)}</span></button>`; }).join("")}</div>`
     : `<p class="empty">${S("No cases yet. Tap the reason above when a family sits down.", "ಇನ್ನೂ ಪ್ರಕರಣಗಳಿಲ್ಲ. ಕುಟುಂಬ ಬಂದು ಕುಳಿತಾಗ ಮೇಲಿನ ಕಾರಣ ಒತ್ತಿ.")}</p>`}</section>
   <section class="fold"><details ${mine.length ? "" : "open"}><summary>${T("Practise with a made-up family", "ಕಾಲ್ಪನಿಕ ಕುಟುಂಬದೊಂದಿಗೆ ಅಭ್ಯಾಸ")}</summary>
       <div class="samples">${Object.entries(SAMPLES).map(([k, x]) => `<button class="btn" data-sample="${k}">${T(x.en, x.kn)}</button>`).join("")}</div>
       <label class="ask"><input type="checkbox" id="demoOn" ${demo ? "checked" : ""}>${T("Practice mode: show “fill with sample answers” on every case", "ಅಭ್ಯಾಸ ಕ್ರಮ: ಪ್ರತಿ ಪ್ರಕರಣದಲ್ಲಿ “ಮಾದರಿ ಉತ್ತರ” ತೋರಿಸಿ")}</label></details>
-    <details><summary>${T("Government websites", "ಸರ್ಕಾರಿ ಜಾಲತಾಣಗಳು")}</summary><div class="portals">${Object.values(GOV).map((g) => `<a class="portal" href="${g.url}" target="_blank" rel="noopener">${T(g.name, g.kn)}<small>${S(g.does, g.doesKn)}${g.live ? ` · ${S("Vamsha reads this for you", "ವಂಶ ಇದನ್ನು ಓದುತ್ತದೆ")}` : ""}</small></a>`).join("")}</div></details></section></div></div>`;
+    <details><summary>${T("Government websites", "ಸರ್ಕಾರಿ ಜಾಲತಾಣಗಳು")}</summary><div class="portals">${Object.values(GOV).map((g) => `<a class="portal" href="${g.url}" target="_blank" rel="noopener">${T(g.name, g.kn)}<small>${S(g.does, g.doesKn)}${g.live ? `, ${S("Vamsha reads this for you", "ವಂಶ ಇದನ್ನು ಓದುತ್ತದೆ")}` : ""}</small></a>`).join("")}</div></details></section></div></div>`;
 }
 
 const HEAD = {
@@ -484,7 +495,7 @@ const VIEWS = {
   // The answer first, one next action, then what is left grouped by where it gets done, then sign, print, and the road.
   result: (c, v) => { const lv = v.level, t = c.track || {}, died = c.problem === "died"; const n = nextAction(c, v);
     const so = c.signoff, stale = so && Date.now() > so.expires, needs2 = lv === "red" || lv === "stop";
-    const ist = (ms) => new Date(ms).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " IST";
+    const ist = (ms) => new Date(ms).toLocaleString(S("en-IN", "kn-IN-u-nu-latn"), { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) ;
     const act = { desk: `<button class="btn btn--go" data-go="${n.go}" ${n.q ? `data-q="${n.q}"` : ""}>${S("Do it now", "ಈಗಲೇ ಮಾಡಿ")}</button>`, stale: `<button class="btn btn--go" data-go="land" data-q="find">${S("Fetch again", "ಮತ್ತೆ ತನ್ನಿ")}</button>`,
       family: `<button class="btn btn--go" data-doc="bring">${ic("print", 20)} ${S("Print a slip for the family", "ಕುಟುಂಬಕ್ಕೆ ಚೀಟಿ ಮುದ್ರಿಸಿ")}</button>`, sign: `<a class="btn btn--go" href="#sign">${S("Go to signing", "ಸಹಿ ಮಾಡಲು")}</a>`, track: `<a class="btn btn--go" href="#road">${S("See the road", "ದಾರಿ ನೋಡಿ")}</a>` };
     act.office = act.print = act.family; act.blocked = act.sign;
@@ -499,21 +510,25 @@ const VIEWS = {
     <div class="next"><small>${S("Do this next", "ಈಗ ಇದನ್ನು ಮಾಡಿ")}${n.place ? `, ${S(n.place.en, n.place.kn)}` : ""}</small><b>${T(esc(n.en), esc(n.kn))}</b>${n.todo ? `<p>${esc(S(n.todo, n.todoKn))}</p>` : ""}${act[n.kind] || ""}</div></div>
     ${groups ? `<h2 class="sec">${T("What is left, and where", "ಏನು ಬಾಕಿ, ಎಲ್ಲಿ")}</h2>${groups}` : ""}
     <section class="box" id="sign"><h2>${T("A person checks and signs", "ಒಬ್ಬರು ಓದಿ ಸಹಿ ಮಾಡಬೇಕು")}</h2>
-      ${so ? `<p><b>${esc(so.by)}</b>${so.second ? ` + <b>${esc(so.second)}</b>` : ""} · ${S("true as of", "ಈ ಸಮಯಕ್ಕೆ ಸರಿ:")} ${ist(so.at)}</p><p class="help">${stale ? S("More than 72 hours old. Fetch the RTC and check again.", "72 ಗಂಟೆಗಿಂತ ಹಳೆಯದು. ಪಹಣಿ ತಂದು ಮತ್ತೆ ನೋಡಿ.") : S(`Good until ${ist(so.expires)}. Any change clears it.`, `${ist(so.expires)} ವರೆಗೆ ಮಾನ್ಯ. ಏನಾದರೂ ಬದಲಿಸಿದರೆ ಮತ್ತೆ ಸಹಿ ಬೇಕು.`)}</p><button class="link" data-act="unsign">${S("Clear the signature", "ಸಹಿ ತೆಗೆಯಿರಿ")}</button>`
+      ${so ? `<p><b>${esc(so.by)}</b>${so.second ? ` + <b>${esc(so.second)}</b>` : ""}, ${S("true as of", "ಈ ಸಮಯಕ್ಕೆ ಸರಿ:")} ${ist(so.at)}</p><p class="help">${stale ? S("More than 72 hours old. Fetch the RTC and check again.", "72 ಗಂಟೆಗಿಂತ ಹಳೆಯದು. ಪಹಣಿ ತಂದು ಮತ್ತೆ ನೋಡಿ.") : S(`Good until ${ist(so.expires)}. Any change clears it.`, `${ist(so.expires)} ವರೆಗೆ ಮಾನ್ಯ. ಏನಾದರೂ ಬದಲಿಸಿದರೆ ಮತ್ತೆ ಸಹಿ ಬೇಕು.`)}</p><button class="link" data-act="unsign">${S("Clear the signature", "ಸಹಿ ತೆಗೆಯಿರಿ")}</button>`
       : `<p class="help">${S("Vamsha decides nothing. Read every line above, then sign.", "ವಂಶ ಏನನ್ನೂ ತೀರ್ಮಾನಿಸುವುದಿಲ್ಲ. ಮೇಲಿನ ಪ್ರತಿ ಸಾಲು ಓದಿ, ನಂತರ ಸಹಿ ಮಾಡಿ.")}</p>${needs2 ? `<label class="f"><span class="fl">${T("A red result needs a second person. Their name:", "ಕೆಂಪು ಫಲಿತಾಂಶಕ್ಕೆ ಇನ್ನೊಬ್ಬರೂ ನೋಡಬೇಕು. ಅವರ ಹೆಸರು:")}</span><input type="text" id="second"></label>` : ""}<button class="btn ${n.kind === "sign" || n.sign ? "btn--go" : ""}" data-act="sign">${ic("ok", 20)} ${S(`I read it all: ${esc(worker.name)}`, `ಎಲ್ಲ ಓದಿದ್ದೇನೆ: ${esc(worker.name)}`)}</button>`}</section>
     <section class="box"><h2>${T("Print and explain", "ಮುದ್ರಿಸಿ, ವಿವರಿಸಿ")}</h2><div class="docs">${docs.map(([k, en, kn]) => `<button class="btn ${k === "form1" && ready ? "btn--go" : ""}" data-doc="${k}">${ic("print", 20)} ${S(en, kn)}${k === "form1" && !ready ? ` (${S("draft", "ಕರಡು")})` : ""}</button>`).join("")}</div>
       ${died && !ready ? `<p class="help">${S("Form-1 stays a draft until nothing is left and you have signed.", "ಏನೂ ಬಾಕಿ ಇಲ್ಲದೆ, ನೀವು ಸಹಿ ಮಾಡುವವರೆಗೆ ಫಾರಂ-1 ಕರಡು ಮಾತ್ರ.")}</p>` : ""}
-      ${c.explain ? `<blockquote class="read">${T(esc(c.explain.en), esc(c.explain.kn))}</blockquote>${say(c.explain.kn)}<p class="help">${esc(c.explain.src)}</p>` : `<button class="link" data-act="explain">${S("Write a few words to read to the family", "ಕುಟುಂಬಕ್ಕೆ ಓದಿ ಹೇಳಲು ಕೆಲವು ಮಾತು ಬರೆಯಿರಿ")}</button>`}
+      ${c.explain ? `<blockquote class="read">${T(esc(c.explain.en), esc(c.explain.kn))}</blockquote>${say(c.explain.kn)}<p class="help">${esc(srcT(c.explain.src))}</p>` : `<button class="link" data-act="explain">${S("Write a few words to read to the family", "ಕುಟುಂಬಕ್ಕೆ ಓದಿ ಹೇಳಲು ಕೆಲವು ಮಾತು ಬರೆಯಿರಿ")}</button>`}
       ${needs2 || c.problem === "dispute" ? govCard("kslsa", "A free lawyer, from the District Legal Services Authority.", "ಜಿಲ್ಲಾ ಕಾನೂನು ಸೇವಾ ಪ್ರಾಧಿಕಾರದಿಂದ ಉಚಿತ ವಕೀಲರು.") : ""}</section>
     <section class="box" id="road"><h2>${T(`From today to the new RTC`, "ಇಂದಿನಿಂದ ಹೊಸ ಪಹಣಿಯವರೆಗೆ")}</h2><p class="help">${S("Tick each office step when it happens.", "ಕಚೇರಿಯ ಪ್ರತಿ ಹಂತ ಆದಾಗ ಗುರುತಿಸಿ.")}</p>
       <ol class="road">${journey(c, v).map((s, i) => `<li class="road__s road--${s.state}">${s.tick ? `<label><input type="checkbox" data-check="track.${s.key}" ${t[s.key] ? "checked" : ""}><span>${T(s.en, s.kn)}<small>${S(s.hint, s.hintKn)}</small></span></label>` : `<span class="road__m">${s.state === "done" ? ic("ok", 16) : i + 1}</span><div>${T(s.en, s.kn)}<small>${S(s.hint, s.hintKn)}</small></div>`}</li>`).join("")}</ol>
-      ${["check", "dispute"].includes(c.problem) ? "" : `${field("track.ack", "Acknowledgement or MR number", "ಸ್ವೀಕೃತಿ ಅಥವಾ MR ಸಂಖ್ಯೆ")}<button class="link" data-act="objection">${t.objection ? S("Undo: nobody objected", "ಹಿಂತೆಗೆ: ಆಕ್ಷೇಪ ಇಲ್ಲ") : S("Someone filed an objection", "ಯಾರೋ ಆಕ್ಷೇಪಿಸಿದ್ದಾರೆ")}</button>`}</section>
+      ${["check", "dispute"].includes(c.problem) ? "" : `${field("track.ack", "Acknowledgement or MR number", "ಸ್ವೀಕೃತಿ ಅಥವಾ ಎಂ.ಆರ್. ಸಂಖ್ಯೆ")}<button class="link" data-act="objection">${t.objection ? S("Undo: nobody objected", "ಹಿಂತೆಗೆ: ಆಕ್ಷೇಪ ಇಲ್ಲ") : S("Someone filed an objection", "ಯಾರೋ ಆಕ್ಷೇಪಿಸಿದ್ದಾರೆ")}</button>`}</section>
     <details class="more"><summary>${S("The route planner's own notes", "ದಾರಿ ಯೋಜಕರ ಟಿಪ್ಪಣಿ")}</summary><div id="planOut">${c.plan ? planHtml(c.plan) : `<p class="help">…</p>`}</div></details>`; },
 };
 const SAMPLE_PAPERS = [["rtc", "papers/clean-rtc.png", "RTC copy", "ಪಹಣಿ ಪ್ರತಿ"], ["rtc", "papers/fake-rtc.png", "Edited RTC copy", "ತಿದ್ದಿದ ಪಹಣಿ"], ["death", "papers/clean-death.png", "Death certificate", "ಮರಣ ಪ್ರಮಾಣಪತ್ರ"], ["will", "papers/will-will.png", "Will", "ಉಯಿಲು"]];
 
 function shareMap(c) { const r = shares({ law: c.deceased.law, sex: c.deceased.sex, landType: c.family.landType, members: c.family.members }); const o = {}; if (c.will.has !== "yes") for (const x of r.rows || []) o[x.id] = x; return o; }
-const planHtml = (p) => `<ol class="plan">${p.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol><p class="help">${esc(p.src)}</p>`;
+// The planner answers in English. In Kannada the desk shows its own Kannada line for each step; a step the agent put in
+// its own words has none, so then the desk's list for this case is shown instead.
+const srcT = (x) => /^Lyzr/i.test(x || "") ? S(x, "Lyzr ಸಹಾಯಕ") : S("Written on this computer, without the online helper", "ಆನ್‌ಲೈನ್ ಸಹಾಯಕ ಇಲ್ಲದೆ ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಬರೆದದ್ದು");
+const planHtml = (p) => { let steps = p.steps; if (lang === "kn") { const items = verdict(C()).items; const k = steps.map((s) => items.find((x) => x.todo === s)?.todoKn || knOf(s)); steps = k.every(Boolean) ? k : items.slice(0, 5).map((x) => x.todoKn || x.kn); }
+  return `<ol class="plan">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol><p class="help">${esc(srcT(p.src))}</p>`; };
 
 function treeAndPlot(c) {
   const ms = c.family.members, d = c.deceased; if (!ms.length) return "";
@@ -558,143 +573,53 @@ async function demoFill(all = false) {
 }
 
 // ---------- printable papers ----------
+// Printed in the language on the screen. The office's own form is what gets filed; these are for checking and copying.
 function printDoc(kind) {
-  const c = C(); const d = c.deceased, L = c.land; const heirs = heirsOf(c); const v = verdict(c);
-  const owner = L.owners?.[L.ownerIndex ?? 0]?.name || d.name || "________";
+  const c = C(); const d = c.deceased, L = c.land; const heirs = heirsOf(c); const v = verdict(c); const line = "________";
+  const owner = L.owners?.[L.ownerIndex ?? 0]?.name || d.name || line;
   const draft = kind === "form1" && (v.level !== "ok" || !c.signoff || Date.now() > c.signoff.expires);
-  const place = [L.village, L.hobli, L.taluk, L.district].filter(Boolean).join(", ");
-  const link = `<link rel="stylesheet" href="${new URL("css/tokens.css", location.href)}">`;
-  const tbl = (rows, cols) => `<table><tr>${cols.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.join("")}</table>`;
-  const famRows = c.family.members.map((m) => `<tr><td>${esc(relName(m))}</td><td>${esc(REL[m.rel]?.en.split(" (")[0])}</td><td>${esc(m.age || "")}</td><td>${m.alive === false ? "Died" : "Alive"}</td><td>${m.idLast4 ? `XXXX XXXX ${esc(m.idLast4)}` : ""}</td></tr>`);
-  const sign = heirs.map((m) => `<div class="sig">${esc(relName(m))}<br><span>Signature / thumb</span></div>`).join("");
+  const place = [L.village, L.hobli, L.taluk, L.district].filter(Boolean).join(", ") || line;
+  const rel = (m) => esc(S(relEn(m), relKn(m)).split(" (")[0]); const day = (x) => x ? new Date(x).toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" }) : line;
+  const REL_A = { son: ["son", "ಮಗ"], daughter: ["daughter", "ಮಗಳು"], spouse: ["wife / husband", "ಹೆಂಡತಿ / ಗಂಡ"], owner: ["owner", "ಮಾಲೀಕರು"], buyer: ["buyer", "ಖರೀದಿದಾರರು"], family: ["owner's family", "ಮಾಲೀಕರ ಕುಟುಂಬ"], other: ["heir", "ವಾರಸುದಾರರು"] }[c.applicant.relation] || [line, line];
+  const tbl = (cols, rows) => `<table><tr>${cols.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</table>`;
+  const idc = (m) => m.idLast4 ? `XXXX XXXX ${esc(m.idLast4)}` : "";
+  const H = { name: S("Name", "ಹೆಸರು"), rel: S("Relation", "ಸಂಬಂಧ"), age: S("Age", "ವಯಸ್ಸು"), alive: S("Alive", "ಬದುಕಿದ್ದಾರೆಯೇ"), id: S("Aadhaar (last 4)", "ಆಧಾರ್ (ಕೊನೆಯ 4)") };
+  const sign = `<div class="sigs">${heirs.map((m) => `<div class="sig">${esc(relName(m))}<br><span>${S("Signature or thumb", "ಸಹಿ ಅಥವಾ ಹೆಬ್ಬೆಟ್ಟು")}</span></div>`).join("")}</div>`;
+  const wit = (n) => `<div class="sig">${S("Witness", "ಸಾಕ್ಷಿ")} ${n}<br><span>${S("Name, address, signature", "ಹೆಸರು, ವಿಳಾಸ, ಸಹಿ")}</span></div>`;
+  const cert = c.gov.deathCertNo ? esc(c.gov.deathCertNo) : line, dead = esc(d.name || line), land = `${S("survey no.", "ಸರ್ವೆ ನಂ.")} <b>${esc(L.survey || "____")}</b>, ${esc(place)}`;
   const bodies = {
-    statement: `<h1>Family statement for the family tree certificate</h1><p class="kn">ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರಕ್ಕಾಗಿ ಕುಟುಂಬದ ಹೇಳಿಕೆ</p>
-      <p>I, <b>${esc(c.applicant.name || "________")}</b>, ${esc(c.applicant.relation || "")} of the late <b>${esc(d.name || "________")}</b>, resident of ${esc(place || "________")}, state that he/she died on <b>${esc(d.dod || "________")}</b>${c.gov.deathCertNo ? ` (death certificate ${esc(c.gov.deathCertNo)})` : ""} and left behind the following family members:</p>
-      ${tbl(famRows, ["Name", "Relation", "Age", "Alive", "Aadhaar (last 4)"])}
-      <p>${c.will.has === "yes" ? "He/she left a will; a copy is attached." : "He/she did not leave any will, to the best of our knowledge."} No family member has been left out, including married daughters.</p>
-      <div class="sigs">${sign}</div><div class="sigs"><div class="sig">Witness 1<br><span>Name, address, signature</span></div><div class="sig">Witness 2<br><span>Name, address, signature</span></div></div>`,
-    form1: `<h1>Application for inheritance khata (pauti) — Form-1</h1><p class="kn">ಪೌತಿ ಖಾತೆಗಾಗಿ ಅರ್ಜಿ — ನಮೂನೆ-1</p>
-      <p>To the Village Accountant, ${esc(L.village || "________")} village, ${esc(L.taluk || "")} taluk.</p>
-      <p>The land at survey no. <b>${esc(L.survey || "____")}</b>, ${esc(place)}, stands in the name of <b>${esc(owner)}</b>, who died on ${esc(d.dod || "________")}. We, the legal heirs, request that the land record be changed to our names.</p>
-      ${tbl(heirs.map((m) => `<tr><td>${esc(relName(m))}</td><td>${esc(REL[m.rel]?.en.split(" (")[0])}</td><td>${esc(m.age || "")}</td><td>${m.idLast4 ? `XXXX ${esc(m.idLast4)}` : ""}</td></tr>`), ["Heir", "Relation", "Age", "Aadhaar (last 4)"])}
-      <p><b>Enclosed:</b> death certificate${c.gov.deathCertNo ? ` (${esc(c.gov.deathCertNo)})` : ""}; family tree certificate${c.gov.treeNo ? ` (${esc(c.gov.treeNo)})` : ""}; RTC copy; ID of each heir${c.will.has === "yes" ? "; copy of the will" : ""}.</p>
-      <div class="sigs">${sign}</div>`,
-    summary: `<h1>Case summary</h1><p class="kn">ಪ್ರಕರಣದ ಸಾರಾಂಶ</p>
-      <p><b>Problem:</b> ${esc(PROBLEMS[c.problem]?.en || "")}<br><b>Land:</b> survey no. ${esc(L.survey || "____")}, ${esc(place)}<br><b>Owner on RTC:</b> ${esc(owner)}${L.ownerAlive ? ` (${L.ownerAlive === "yes" ? "alive" : L.ownerAlive === "no" ? "died" : "not known"})` : ""}<br><b>Asked by:</b> ${esc(c.applicant.name || "")} (${esc(c.applicant.relation || "")})</p>
-      ${tbl(visibleQs(c.problem, c.answers || {}).map((q) => `<tr><td>${esc(q.q || q.input)}</td><td>${esc((q.opts?.find((o) => o[0] === c.answers?.[q.k]) || [])[1] || c.answers?.[q.k] || "not answered")}</td></tr>`), ["Question", "Answer"])}
-      <p><b>Result:</b> ${esc(v.headline)}</p><ol>${v.items.map((x) => `<li><b>${esc(x.title)}</b> ${esc(x.todo)}</li>`).join("")}</ol>
-      ${c.signoff ? `<p>Checked by ${esc(c.signoff.by)}${c.signoff.second ? ` and ${esc(c.signoff.second)}` : ""}, true as of ${new Date(c.signoff.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Vamsha decides nothing; the office decides.</p>` : "<p>Not signed by a person yet.</p>"}`,
-    // The slip goes home with the family: Kannada first, grouped by where each thing gets done.
-    bring: `<h1 lang="kn">ಏನು ಮಾಡಬೇಕು, ಎಲ್ಲಿ ಹೋಗಬೇಕು</h1><p class="kn">What to do, and where to go</p>
-      <p><b>${esc(c.applicant.name || "")}</b> · ${esc(L.village || "")} · ಸರ್ವೆ ನಂ. ${esc(L.survey || "____")}</p>
-      ${Object.entries(PLACES).map(([k, p]) => { const its = v.items.filter((x) => (x.at || "desk") === k); return its.length ? `<h2>${k === "desk" ? `ಈ ಕೆಫೆಯಲ್ಲಿ <small>At this café</small>` : `${p.kn} <small>${p.en}</small>`}</h2><ul class="tick">${its.map((x) => `<li><b>${esc(x.kn || x.title)}</b><br>${esc(x.todoKn || x.todo)}<br><small>${esc(x.title)}</small></li>`).join("")}</ul>` : ""; }).join("") || `<p><b>ಏನೂ ಬಾಕಿ ಇಲ್ಲ.</b> ${c.problem === "died" ? "ಗ್ರಾಮ ಲೆಕ್ಕಾಧಿಕಾರಿಗೆ ಫಾರಂ-1 ಸಲ್ಲಿಸಿ." : ""}<br><small>Nothing is left. ${c.problem === "died" ? "File Form-1 with the Village Accountant." : ""}</small></p>`}
-      <h2>ಯಾವಾಗಲೂ ತನ್ನಿ <small>Always bring</small></h2><p>${c.problem === "died" ? "ಪ್ರತಿ ವಾರಸುದಾರರ ಆಧಾರ್, ಮರಣ ಪ್ರಮಾಣಪತ್ರ, ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರ, ಪಹಣಿ<br><small>Aadhaar of every heir, death certificate, family tree certificate, RTC</small>" : "ಅರ್ಜಿದಾರರ ಆಧಾರ್, ಪತ್ರ ಅಥವಾ ಆದೇಶ, ಋಣಭಾರ ಪ್ರಮಾಣಪತ್ರ, ಪಹಣಿ<br><small>Applicant's Aadhaar, the deed or order, EC, RTC</small>"}</p>`,
+    statement: () => `<h1>${S("Family statement for the family tree certificate", "ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರಕ್ಕಾಗಿ ಕುಟುಂಬದ ಹೇಳಿಕೆ")}</h1>
+      <p>${S(`I, <b>${esc(c.applicant.name || line)}</b>, ${REL_A[0]} of the late <b>${dead}</b>, of ${esc(place)}, state that the above person died on <b>${day(d.dod)}</b> (death certificate ${cert}) and left behind these family members:`,
+        `ನಾನು, <b>${esc(c.applicant.name || line)}</b>, ದಿವಂಗತ <b>${dead}</b> ಅವರ ${REL_A[1]}, ವಾಸ ${esc(place)}. ಅವರು <b>${day(d.dod)}</b> ರಂದು ತೀರಿಕೊಂಡರು (ಮರಣ ಪ್ರಮಾಣಪತ್ರ ${cert}). ಅವರ ಕುಟುಂಬದವರು:`)}</p>
+      ${tbl([H.name, H.rel, H.age, H.alive, H.id], c.family.members.map((m) => [esc(relName(m)), rel(m), esc(m.age || ""), m.alive === false ? S("Died", "ತೀರಿಕೊಂಡಿದ್ದಾರೆ") : S("Alive", "ಬದುಕಿದ್ದಾರೆ"), idc(m)]))}
+      <p>${c.will.has === "yes" ? S("There is a will; a copy is attached.", "ಉಯಿಲು ಇದೆ; ಪ್ರತಿ ಲಗತ್ತಿಸಿದೆ.") : S("To the best of our knowledge there is no will.", "ನಮಗೆ ತಿಳಿದ ಮಟ್ಟಿಗೆ ಉಯಿಲು ಇಲ್ಲ.")} ${S("No family member has been left out, including married daughters.", "ಮದುವೆಯಾದ ಹೆಣ್ಣುಮಕ್ಕಳೂ ಸೇರಿ ಯಾರ ಹೆಸರನ್ನೂ ಬಿಟ್ಟಿಲ್ಲ.")}</p>${sign}<div class="sigs">${wit(1)}${wit(2)}</div>`,
+    form1: () => `<h1>${S("Application for inheritance khata (pauti), Form-1", "ಪೌತಿ ಖಾತೆಗಾಗಿ ಅರ್ಜಿ, ನಮೂನೆ-1")}</h1>
+      <p>${S(`To the Village Accountant, ${esc(L.village || line)} village, ${esc(L.taluk || line)} taluk.`, `ಗ್ರಾಮ ಲೆಕ್ಕಾಧಿಕಾರಿಗಳಿಗೆ, ${esc(L.village || line)} ಗ್ರಾಮ, ${esc(L.taluk || line)} ತಾಲ್ಲೂಕು.`)}</p>
+      <p>${S(`The land at ${land}, stands in the name of <b>${esc(owner)}</b>, who died on ${day(d.dod)}. We, the legal heirs, request that the land record be changed to our names.`, `${land}: ಈ ಜಮೀನು <b>${esc(owner)}</b> ಅವರ ಹೆಸರಿನಲ್ಲಿದೆ. ಅವರು ${day(d.dod)} ರಂದು ತೀರಿಕೊಂಡರು. ವಾರಸುದಾರರಾದ ನಮ್ಮ ಹೆಸರಿಗೆ ಖಾತೆ ಬದಲಿಸಿಕೊಡಬೇಕೆಂದು ಕೋರುತ್ತೇವೆ.`)}</p>
+      ${tbl([S("Heir", "ವಾರಸುದಾರರು"), H.rel, H.age, H.id], heirs.map((m) => [esc(relName(m)), rel(m), esc(m.age || ""), idc(m)]))}
+      <p><b>${S("Enclosed:", "ಲಗತ್ತು:")}</b> ${S("death certificate", "ಮರಣ ಪ್ರಮಾಣಪತ್ರ")} (${cert}), ${S("family tree certificate", "ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರ")} (${esc(c.gov.treeNo || line)}), ${S("RTC copy, ID of each heir", "ಪಹಣಿ ಪ್ರತಿ, ಪ್ರತಿ ವಾರಸುದಾರರ ಗುರುತಿನ ಚೀಟಿ")}${c.will.has === "yes" ? S(", copy of the will", ", ಉಯಿಲಿನ ಪ್ರತಿ") : ""}.</p>${sign}`,
+    summary: () => `<h1>${S("Case summary", "ಪ್ರಕರಣದ ಸಾರಾಂಶ")}</h1>
+      <p><b>${S("Problem", "ಸಮಸ್ಯೆ")}:</b> ${esc(S(PROBLEMS[c.problem]?.en || "", PROBLEMS[c.problem]?.kn || ""))}<br><b>${S("Land", "ಜಮೀನು")}:</b> ${land}<br><b>${S("Owner on the RTC", "ಪಹಣಿಯ ಮಾಲೀಕರು")}:</b> ${esc(owner)}${L.ownerAlive ? ` (${{ yes: S("alive", "ಬದುಕಿದ್ದಾರೆ"), no: S("died", "ತೀರಿಕೊಂಡಿದ್ದಾರೆ") }[L.ownerAlive] || S("not known", "ಗೊತ್ತಿಲ್ಲ")})` : ""}<br><b>${S("Asked by", "ಕೇಳಿದವರು")}:</b> ${esc(c.applicant.name || "")} (${S(...REL_A)})</p>
+      ${tbl([S("Question", "ಪ್ರಶ್ನೆ"), S("Answer", "ಉತ್ತರ")], visibleQs(c.problem, c.answers || {}).map((q) => { const o = q.opts?.find((x) => x[0] === c.answers?.[q.k]); return [esc(S(q.q || q.input, q.kn)), esc(o ? S(o[1], o[2]) : c.answers?.[q.k] || S("not answered", "ಉತ್ತರ ಇಲ್ಲ"))]; }))}
+      <p><b>${S("Result", "ಫಲಿತಾಂಶ")}:</b> ${esc(S(v.headline, v.kn))}</p><ol>${v.items.map((x) => `<li><b>${esc(S(x.title, x.kn))}</b> ${esc(S(x.todo, x.todoKn))}</li>`).join("")}</ol>
+      <p>${c.signoff ? `${S("Read and signed by", "ಓದಿ ಸಹಿ ಮಾಡಿದವರು")} ${esc(c.signoff.by)}${c.signoff.second ? `, ${esc(c.signoff.second)}` : ""}, ${when(c.signoff.at)}. ${S("Vamsha decides nothing; the office decides.", "ವಂಶ ಏನನ್ನೂ ತೀರ್ಮಾನಿಸುವುದಿಲ್ಲ; ಕಚೇರಿ ತೀರ್ಮಾನಿಸುತ್ತದೆ.")}` : S("Not signed by a person yet.", "ಇನ್ನೂ ಯಾರೂ ಸಹಿ ಮಾಡಿಲ್ಲ.")}</p>`,
+    // The slip goes home with the family, grouped by where each thing gets done.
+    bring: () => `<h1>${S("What to do, and where to go", "ಏನು ಮಾಡಬೇಕು, ಎಲ್ಲಿ ಹೋಗಬೇಕು")}</h1><p><b>${esc(c.applicant.name || "")}</b>, ${esc(L.village || "")}, ${S("survey no.", "ಸರ್ವೆ ನಂ.")} ${esc(L.survey || "____")}</p>
+      ${Object.entries(PLACES).map(([k, p]) => { const its = v.items.filter((x) => (x.at || "desk") === k); return its.length ? `<h2>${k === "desk" ? S("At this café", "ಈ ಕೆಫೆಯಲ್ಲಿ") : S(p.en, p.kn)}</h2><ul class="tick">${its.map((x) => `<li><b>${esc(S(x.title, x.kn || x.title))}</b><br>${esc(S(x.todo, x.todoKn || x.todo))}</li>`).join("")}</ul>` : ""; }).join("") || `<p><b>${S("Nothing is left.", "ಏನೂ ಬಾಕಿ ಇಲ್ಲ.")}</b> ${died(c) ? S("File Form-1 with the Village Accountant.", "ಗ್ರಾಮ ಲೆಕ್ಕಾಧಿಕಾರಿಗೆ ಫಾರಂ-1 ಸಲ್ಲಿಸಿ.") : ""}</p>`}
+      <h2>${S("Always bring", "ಯಾವಾಗಲೂ ತನ್ನಿ")}</h2><p>${died(c) ? S("Aadhaar of every heir, death certificate, family tree certificate, RTC", "ಪ್ರತಿ ವಾರಸುದಾರರ ಆಧಾರ್, ಮರಣ ಪ್ರಮಾಣಪತ್ರ, ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರ, ಪಹಣಿ") : S("Applicant's Aadhaar, the deed or order, encumbrance certificate, RTC", "ಅರ್ಜಿದಾರರ ಆಧಾರ್, ಪತ್ರ ಅಥವಾ ಆದೇಶ, ಋಣಭಾರ ಪ್ರಮಾಣಪತ್ರ, ಪಹಣಿ")}</p>`,
   };
-  const w = open("", "_blank"); if (!w) return toast("Allow pop-ups to print.", "ಮುದ್ರಿಸಲು ಪಾಪ್-ಅಪ್ ಅನುಮತಿಸಿ.");
-  w.document.write(`<!doctype html><meta charset="utf-8">${link}<title>${kind} · ${c.id}</title><style>body{font:15px/1.5 "Anek Kannada",system-ui;max-width:760px;margin:30px auto;padding:0 20px;color:#1c2b22}h1{font-size:22px;margin:0}.kn{color:#666;margin-top:2px}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid #999;padding:6px 8px;text-align:left}h2{font-size:17px;margin:20px 0 4px}h2 small,li small,p small{color:#666;font-weight:400}ul.tick{list-style:none;padding:0}ul.tick li{padding:6px 0 6px 30px;position:relative}ul.tick li::before{content:"";position:absolute;left:0;top:9px;width:15px;height:15px;border:1.5px solid #333}.sigs{display:flex;flex-wrap:wrap;gap:18px;margin-top:28px}.sig{width:200px;border-top:1px solid #333;padding-top:4px;font-size:14px}.sig span{color:#777;font-size:12px}.draft{border:2px solid #b8893a;color:#8a6420;padding:8px 12px;margin-bottom:16px;font-weight:600}.foot{margin-top:30px;font-size:12px;color:#777}</style>
-    ${draft ? `<div class="draft">DRAFT — not ready to file: ${esc(v.headline)}</div>` : ""}${c.sample ? `<div class="draft">SAMPLE FAMILY — practice only</div>` : ""}
-    ${bodies[kind]}<p class="foot">Prepared at ${esc(worker.cafe || "the JanAI Café")} by ${esc(worker.name)} on ${new Date().toLocaleDateString()} · case ${c.id}. Check the current form and format at the office.</p><script>onload=()=>print()<\/script>`);
-  w.document.close();
+  const html = `${draft ? `<div class="draft">${S("DRAFT, not ready to file", "ಕರಡು, ಸಲ್ಲಿಸಲು ಸಿದ್ಧವಿಲ್ಲ")}: ${esc(S(v.headline, v.kn))}</div>` : ""}${c.sample ? `<div class="draft">${S("SAMPLE FAMILY, practice only", "ಮಾದರಿ ಕುಟುಂಬ, ಅಭ್ಯಾಸಕ್ಕೆ ಮಾತ್ರ")}</div>` : ""}${bodies[kind]()}
+    <p class="foot">${S(`Prepared at ${esc(worker.cafe || "the JanAI Café")} by ${esc(worker.name)} on ${day(Date.now())}, case ${c.id}. Check the current form at the office.`, `ಸಿದ್ಧಪಡಿಸಿದ್ದು ${esc(worker.name)}, ${esc(worker.cafe || "JanAI ಕೆಫೆ")}, ${day(Date.now())}, ಪ್ರಕರಣ ${c.id}. ಈಗಿನ ಫಾರಂ ಕಚೇರಿಯಲ್ಲಿ ಖಚಿತಪಡಿಸಿ.`)}</p>`;
+  if (!printPage(S({ statement: "Family statement", form1: "Form-1", summary: "Case summary", bring: "What to do" }[kind], { statement: "ಕುಟುಂಬದ ಹೇಳಿಕೆ", form1: "ಫಾರಂ-1", summary: "ಸಾರಾಂಶ", bring: "ಏನು ಮಾಡಬೇಕು" }[kind]), html, lang, (doc) => { if (lang === "kn") knNames(doc.body, !!c.sample); })) toast("Allow pop-ups to print.", "ಮುದ್ರಿಸಲು ಪಾಪ್-ಅಪ್ ಅನುಮತಿಸಿ.");
 }
-
-// ---------- papers: photo -> straighten -> read (Sarvam) -> fields (Lyzr reader) -> compare with Bhoomi -> checks (Lyzr skeptic) ----------
-const normName = (x) => String(x || "").toUpperCase().replace(/[^A-Z\u0C80-\u0CFF ]/g, " ").replace(/\b(BIN|W\/O|S\/O|D\/O|WIFE OF|SON OF)\b/g, " ").replace(/\s+/g, " ").trim();
-const nameHit = (a, b) => { const A = normName(a).split(" ").filter((w) => w.length > 2), B = new Set(normName(b).split(" ")); return A.length && A.filter((w) => B.has(w)).length >= Math.min(2, A.length); };
-function compareRows(c, p) {
-  const f = Object.fromEntries((p.fields || []).map((x) => [x.key, x.value])); const L = c.land; const rows = [];
-  if (p.kind === "rtc") {
-    if (f.owner) rows.push(["Owner", f.owner, L.owners?.length ? L.owners.map((o) => o.name).join("; ") : null, L.owners?.length ? L.owners.some((o) => nameHit(f.owner, o.name) || nameHit(o.name, f.owner)) : null]);
-    if (f["survey number"]) rows.push(["Survey no.", f["survey number"], L.survey || null, L.survey ? String(f["survey number"]).replace(/\s/g, "").startsWith(String(L.survey).replace(/\s/g, "")) : null]);
-    if (f.village) rows.push(["Village", f.village, L.village || null, L.village ? normName(f.village).includes(normName(L.village)) || normName(L.village).includes(normName(f.village)) : null]);
-    if (f.extent) rows.push(["Extent", f.extent, L.owners?.[L.ownerIndex ?? 0]?.extent || null, null]);
-  } else if (p.kind === "death") {
-    if (f["name of the deceased"]) rows.push(["Name", f["name of the deceased"], c.deceased.name || L.owners?.[L.ownerIndex ?? 0]?.name || null, (c.deceased.name || L.owners?.length) ? nameHit(f["name of the deceased"], c.deceased.name || L.owners[L.ownerIndex ?? 0]?.name) : null]);
-    if (f["date of death"]) rows.push(["Date of death", f["date of death"], c.deceased.dod || null, null]);
-  } else for (const [k, v] of Object.entries(f)) rows.push([k, v, null, null]);
-  return rows;
-}
-// Rows that differ from the official record. A person may clear a NAME that differs only in spelling or script;
-// a survey number or a village that differs can never be cleared here (rule R3).
-const badRows = (c, p) => compareRows(c, p).filter((r) => r[3] === false && !(p.looked && (r[0] === "Owner" || r[0] === "Name")));
-const ROWKN = { Owner: "ಮಾಲೀಕರು", "Survey no.": "ಸರ್ವೆ ನಂ.", Village: "ಊರು", Extent: "ವಿಸ್ತೀರ್ಣ", Name: "ಹೆಸರು", "Date of death": "ಮರಣ ದಿನಾಂಕ" };
-function paperCard(c, p, i) {
-  const rows = compareRows(c, p); const bad = badRows(c, p); const onlyName = bad.length && bad.every((r) => r[0] === "Owner" || r[0] === "Name");
-  return `<div class="pcard"><div class="pcard__h">${p.thumb ? `<img src="${p.thumb}" alt="">` : ""}<div>
-      ${p.status === "reading" ? `<p class="wait"><span class="spin"></span> ${esc(pair(p.stage || ["Reading…", "ಓದುತ್ತಿದೆ…"], S))}</p>` : ""}
-      ${p.sample ? `<p class="help">${S("Made-up page", "ಕಾಲ್ಪನಿಕ ಪುಟ")}</p>` : ""}<button class="link" data-delpaper="${i}">${S("Remove", "ತೆಗೆಯಿರಿ")}</button></div></div>
-      ${p.status === "failed" ? note("warn", ["Could not read this photo", "ಈ ಫೋಟೋ ಓದಲು ಆಗಲಿಲ್ಲ"], [`Take it again, flat and bright, or type the details on the other steps. (${esc(p.why || "")})`, `ಬೆಳಕಿನಲ್ಲಿ ಮತ್ತೆ ತೆಗೆಯಿರಿ, ಅಥವಾ ವಿವರವನ್ನು ಬೇರೆ ಹಂತಗಳಲ್ಲಿ ಬರೆಯಿರಿ. (${esc(p.why || "")})`]) : ""}
-      ${rows.length ? `<table class="cmp"><tr><th></th><th>${S("This paper", "ಈ ದಾಖಲೆ")}</th><th>${S("Government", "ಸರ್ಕಾರಿ")}</th><th></th></tr>${rows.map(([k, a, b, ok]) => `<tr class="${ok === false ? "bad" : ok ? "ok" : ""}"><th>${S(esc(k), ROWKN[k])}</th><td>${esc(a)}</td><td>${b == null ? "—" : esc(b)}</td><td>${ok === false ? S("Different", "ಬೇರೆ") : ok ? S("Same", "ಒಂದೇ") : ""}</td></tr>`).join("")}</table>` : ""}
-      ${bad.length ? note("bad", ["This paper differs from the government record", "ಈ ದಾಖಲೆ ಸರ್ಕಾರಿ ದಾಖಲೆಗಿಂತ ಬೇರೆ ಇದೆ"], ["Trust the government copy. Ask where this paper came from.", "ಸರ್ಕಾರಿ ಪ್ರತಿಯನ್ನೇ ನಂಬಿ. ಈ ದಾಖಲೆ ಎಲ್ಲಿಂದ ಬಂತು ಎಂದು ಕೇಳಿ."]) + (onlyName ? `<button class="btn btn--sm" data-looked="${i}">${S("I looked: same person, only the spelling differs", "ನೋಡಿದೆ: ಅದೇ ವ್ಯಕ್ತಿ, ಕಾಗುಣಿತ ಮಾತ್ರ ಬೇರೆ")}</button>` : "")
-        : p.looked ? note("ok", [`${esc(p.looked)} looked: same person, different spelling`, `${esc(p.looked)} ನೋಡಿದ್ದಾರೆ: ಅದೇ ವ್ಯಕ್ತಿ, ಕಾಗುಣಿತ ಬೇರೆ`]) : rows.some((r) => r[3]) ? note("ok", ["Same as the government record", "ಸರ್ಕಾರಿ ದಾಖಲೆಯಂತೆಯೇ ಇದೆ"]) : ""}
-      ${p.checks?.length ? `<div class="checks"><b>${S("Look at these before trusting it", "ನಂಬುವ ಮೊದಲು ಇವನ್ನು ನೋಡಿ")}</b>${p.checks.map((x) => `<p>${esc(x.title)} <small>${esc(x.why)}</small></p>`).join("")}</div>` : ""}
-      ${p.rejected?.length ? note("warn", ["Set aside: the reader wrote something that is not on the paper", "ದಾಖಲೆಯಲ್ಲಿ ಇಲ್ಲದ್ದನ್ನು ಬದಿಗಿಡಲಾಗಿದೆ"], p.rejected.map((x) => `${esc(x.key)}: “${esc(x.value)}”`).join("<br>")) : ""}
-      ${p.lines?.length ? `<details class="more"><summary>${S("Everything that was read", "ಓದಿದ್ದೆಲ್ಲ")} (${p.lines.length})</summary><pre>${esc(p.lines.join("\n"))}</pre></details>` : ""}</div>`;
-}
-const loadImg = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
-async function prepare(src) {
-  const img = await loadImg(src); const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
-  let cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
-  let x = cv.getContext("2d"); x.drawImage(img, 0, 0, cv.width, cv.height); const did = [];
-  try { let px = x.getImageData(0, 0, cv.width, cv.height); const page = findPage(toGrey(px.data, cv.width, cv.height), cv.width, cv.height);
-    if (page?.ok) { const out = warp(px.data, cv.width, cv.height, page.quad, { maxSide: 2000 }); if (out) { cv = document.createElement("canvas"); cv.width = out.w; cv.height = out.h; x = cv.getContext("2d"); x.putImageData(new ImageData(out.rgba, out.w, out.h), 0, 0); did.push("page corners found, angle undone"); } }
-    px = x.getImageData(0, 0, cv.width, cv.height); const sk = estimateSkew(toGrey(px.data, cv.width, cv.height), cv.width, cv.height);
-    if (sk.confident && Math.abs(sk.angle) >= 0.5) { const r = (-sk.angle * Math.PI) / 180, W = cv.width, H = cv.height; const R2 = document.createElement("canvas");
-      R2.width = Math.round(Math.abs(W * Math.cos(r)) + Math.abs(H * Math.sin(r))); R2.height = Math.round(Math.abs(W * Math.sin(r)) + Math.abs(H * Math.cos(r)));
-      const y = R2.getContext("2d"); y.fillStyle = "#fff"; y.fillRect(0, 0, R2.width, R2.height); y.translate(R2.width / 2, R2.height / 2); y.rotate(r); y.drawImage(cv, -W / 2, -H / 2); cv = R2; did.push(`text levelled ${Math.abs(sk.angle)}°`); } } catch {}
-  const t = document.createElement("canvas"); const tk = 320 / Math.max(cv.width, cv.height); t.width = Math.round(cv.width * tk); t.height = Math.round(cv.height * tk); t.getContext("2d").drawImage(cv, 0, 0, t.width, t.height);
-  return { jpeg: cv.toDataURL("image/jpeg", 0.85), thumb: t.toDataURL("image/jpeg", 0.7), did };
-}
-// Fields when the reader agent is not reachable: the label before a colon, in the paper's own words.
-function quickFields(kind, lines) {
-  const find = (re) => { for (const l of lines) { const m = l.match(re); if (m) return m[1].split(" / ").pop().trim(); } return null; };
-  const f = kind === "rtc" ? { owner: find(/(?:Khatedar|Owner)[^:]*:\s*(.+)/i), "survey number": find(/Survey No[^:]*:\s*([\w\/-]+)/i), village: find(/Village[^:]*:\s*(.+)/i), extent: find(/(?:Total extent|extent)[^:]*:\s*([\d.-]+)/i) }
-    : kind === "death" ? { "name of the deceased": find(/(?:Name of the deceased|Name)[^:]*:\s*(.+)/i), "date of death": find(/Date of death[^:]*:\s*([\d\/.-]+)/i) }
-    : kind === "will" ? { testator: find(/Testator[^:]*:\s*(.+)/i), "date of will": find(/Date of will[^:]*:\s*(.+)/i) } : {};
-  if (kind === "rtc") { // Kannada-only labels, as on old pahani and patta papers
-    f.owner ||= find(/(?:ಮಾಲೀಕರ ಹೆಸರು|ಸ್ವಾಮಿಯ ಹೆಸರು|ಖಾತೆದಾರ[^:]*)\s*:\s*(.+)/);
-    f["survey number"] ||= find(/ಸರ್ವ[ೆೇ]\s*(?:ನಂ\.?|ಸಂಖ್ಯೆ)\s*:?\s*([\d][\d\/-]*)/);
-    f.village ||= find(/ಗ್ರಾಮ(?:ದ ಹೆಸರು)?\s*:\s*(.+)/);
-    f.extent ||= find(/ವಿಸ್ತೀರ್ಣ\s*:\s*(.+)/);
-    const h = lines.findIndex((l) => /ಸರ್ವ[ೆೇ] ಸಂಖ್ಯೆ/.test(l) && /ವಿಸ್ತೀರ್ಣ/.test(l)); // table: "1. 287 2.17 ಎಕರೆ" under its header
-    const row = h >= 0 && lines[h + 1]?.match(/^\s*\d+\.?\s+([\d\/-]+)\s+(?:.*?\s)?([\d.]+\s*(?:ಎಕರೆ|ಗುಂಟೆ).*)$/);
-    if (row) { f["survey number"] ||= row[1]; f.extent ||= row[2]; }
-  }
-  return Object.entries(f).filter(([, v]) => v).map(([key, value]) => ({ key, value }));
-}
-async function addPhoto(src, sample = false) {
-  const c = C(); const kind = c.nextKind || "rtc"; const p = { kind, status: "reading", stage: ["Straightening the photo…", "ಫೋಟೋ ನೇರ ಮಾಡುತ್ತಿದೆ…"], sample, at: Date.now() };
-  (c.photos ||= []).push(p); touch(); render();
-  const prep = await prepare(src); p.thumb = prep.thumb; if (prep.did.length) logAct("reader", "Straightened the photo", "code", prep.did.join(", ")); p.stage = ["Reading the paper…", "ದಾಖಲೆ ಓದುತ್ತಿದೆ…"]; touch(); render();
-  agentSay("reader", ["is reading the paper…", "ದಾಖಲೆ ಓದುತ್ತಿದೆ…"], { working: true });
-  let r = null; try { r = (await health()) ? await api("api/read", { image: prep.jpeg.split(",")[1] }) : null; } catch (e) { p.why = e.message; }
-  const lines = r?.a?.lines || r?.b?.lines || [];
-  if (!lines.length) { p.status = "failed"; p.why ||= r?.reason || "no server"; logAct("reader", "Tried to read a paper", "not read", p.why); agentSay("reader", ["could not read that one.", "ಓದಲು ಆಗಲಿಲ್ಲ."], { hold: 6000 }); touch(); return render(); }
-  p.lines = lines; logAct("reader", `Read the ${KINDS[kind].toLowerCase()}`, r.a ? "Sarvam Vision, live" : "Bhashini, live", `${lines.length} lines`);
-  p.stage = ["Finding the name and numbers…", "ಹೆಸರು, ಸಂಖ್ಯೆ ಹುಡುಕುತ್ತಿದೆ…"]; touch(); render();
-  const fr = await agent("reader", { kind, lines, keys: FIELDS[kind] }, "reader", ["is finding the name and numbers…", "ಹೆಸರು, ಸಂಖ್ಯೆ ಹುಡುಕುತ್ತಿದೆ…"]);
-  // Code gate: keep an agent's value only if it is printed on the paper; anything else is set aside and named.
-  // Whole value only: "17 ಎಕರೆ" cut from "2.17 ಎಕರೆ" does not count.
-  const onPaper = (v) => { const n = (x) => String(x).replace(/\s+/g, " ").trim(); const e = n(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(`(^|[^\\d./])${e}($|[^\\d./])`); return !!n(v) && lines.some((l) => re.test(n(l))); };
-  const said = fr.out?.fields?.filter((x) => x.value) || [];
-  p.fields = said.filter((x) => onPaper(x.value)); p.rejected = said.filter((x) => !onPaper(x.value));
-  for (const q of quickFields(kind, lines)) if (!p.fields.some((x) => x.key === q.key)) p.fields.push(q);
-  if (p.rejected.length) logAct("reader", "Set aside the agent's reading", "code check", p.rejected.map((x) => `${x.key}: "${x.value}" is not on the paper`).join("; "));
-  p.stage = ["Comparing with Bhoomi…", "ಭೂಮಿಯೊಂದಿಗೆ ಹೋಲಿಸುತ್ತಿದೆ…"]; touch(); render();
-  const ck = await agent("skeptic", { kind: KINDS[kind], fields: Object.fromEntries(p.fields.map((x) => [x.key, x.value])) }, "skeptic", ["is looking for what to doubt…", "ಅನುಮಾನದ ಅಂಶ ನೋಡುತ್ತಿದೆ…"]);
-  p.checks = ck.out?.checks || [];
-  const bad = compareRows(c, p).filter((x) => x[3] === false).length;
-  if (bad) logAct("skeptic", "Compared the paper with Bhoomi", "code check", `${bad} field(s) do not match the official record`);
-  else if (compareRows(c, p).some((x) => x[3])) logAct("skeptic", "Compared the paper with Bhoomi", "code check", "matches the official record");
-  agentSay("skeptic", bad ? ["This paper differs from Bhoomi. Look closely.", "ಈ ದಾಖಲೆ ಭೂಮಿಗಿಂತ ಬೇರೆ ಇದೆ. ಗಮನಿಸಿ."] : ["Read. Check the table.", "ಓದಿದೆ. ಪಟ್ಟಿ ನೋಡಿ."], { hold: 7000 });
-  p.status = "read"; delete p.stage; touch(); render();
-}
+const died = (c) => c.problem === "died";
 
 // ---------- actions ----------
 // Where a record came from, said plainly: live now, or the last real answer this desk got from the portal.
 function fromWhere(r, portal) {
-  const t = (x) => x ? new Date(x).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-  return r.source === "saved" ? `${portal} is slow right now, so this is the desk's last copy from ${portal}, fetched ${t(r.savedAt)}. Fetch again before filing.` : `Live from ${portal}, ${t(r.fetchedAt)}.`;
+  const t = (x) => x ? new Date(x).toLocaleString(S("en-IN", "kn-IN-u-nu-latn"), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  const pk = portal === "Bhoomi" ? "ಭೂಮಿ" : "ಇ-ಚಾವಡಿ";
+  return r.source === "saved" ? [`${portal} is slow right now, so this is the desk's last copy from ${portal}, fetched ${t(r.savedAt)}. Fetch again before filing.`, `${pk} ಈಗ ನಿಧಾನವಾಗಿದೆ. ಇದು ${t(r.savedAt)} ರಂದು ತಂದ ಪ್ರತಿ. ಅರ್ಜಿಗೆ ಮೊದಲು ಮತ್ತೆ ತನ್ನಿ.`] : [`Live from ${portal}, ${t(r.fetchedAt)}.`, `${pk}ಯಿಂದ ಈಗಷ್ಟೇ, ${t(r.fetchedAt)}.`];
 }
 async function fetchRtc() {
   const c = C(), L = c.land;
@@ -766,7 +691,7 @@ async function consentMsgs() {
 
 
 // ---------- first run, and "How a case goes" ----------
-function langPick() { return `<div class="langs" role="group" aria-label="Language · ಭಾಷೆ"><button type="button" class="${lang === "kn" ? "on" : ""}" data-lang="kn">ಕನ್ನಡ</button><button type="button" class="${lang === "en" ? "on" : ""}" data-lang="en">English</button></div>`; }
+function langPick() { return `<div class="langs" role="group" aria-label="${S("Language", "ಭಾಷೆ")}"><button type="button" class="${lang === "kn" ? "on" : ""}" data-lang="kn">ಕನ್ನಡ</button><button type="button" class="${lang === "en" ? "on" : ""}" data-lang="en">English</button></div>`; }
 function profileModal(first = false) {
   const w = worker || {};
   const f = (k, en, kn, req) => `<label class="f"><span class="fl">${T(en, kn)}</span><input type="text" name="${k}" value="${esc(w[k] || "")}" ${req ? "required" : ""}></label>`;
@@ -787,7 +712,7 @@ let tourOf = "died";
 function tour() {
   const c = { problem: tourOf, answers: {}, papers: {}, track: {} };
   $("#modal").innerHTML = `<div class="modal"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="th"><h1 id="th">${T("How a case goes", "ಪ್ರಕರಣ ಹೇಗೆ ಸಾಗುತ್ತದೆ")}</h1>
-    <h2>${T("At this desk", "ಈ ಮೇಜಿನಲ್ಲಿ")}</h2><ol class="road road--plain">${phasesFor(c).map(([en, kn, ks], i) => `<li class="road__s"><span class="road__m">${i + 1}</span><div>${T(en, kn)}<small>${ks.map((k) => S(STEP[k].en, STEP[k].kn)).join(" · ")}</small></div></li>`).join("")}</ol>
+    <h2>${T("At this desk", "ಈ ಮೇಜಿನಲ್ಲಿ")}</h2><ol class="road road--plain">${phasesFor(c).map(([en, kn, ks], i) => `<li class="road__s"><span class="road__m">${i + 1}</span><div>${T(en, kn)}<small>${ks.map((k) => S(STEP[k].en, STEP[k].kn)).join(", ")}</small></div></li>`).join("")}</ol>
     <h2>${T("From today to the new RTC", "ಇಂದಿನಿಂದ ಹೊಸ ಪಹಣಿಯವರೆಗೆ")}</h2>
     <label class="f"><span class="fl">${T("Why they came", "ಯಾಕೆ ಬಂದಿದ್ದಾರೆ")}</span><select id="tourSel">${Object.entries(PROBLEMS).map(([k, p]) => `<option value="${k}" ${k === tourOf ? "selected" : ""}>${S(p.en, p.kn)}</option>`).join("")}</select></label>
     ${road(c, { items: [{ at: "desk" }] })}
