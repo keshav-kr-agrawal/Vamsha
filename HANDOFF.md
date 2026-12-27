@@ -6,7 +6,10 @@ A box that carries a café's cases, encrypted, and opens only when two people ea
   `VAMSHA_BOX=1` and only over HTTPS, `web/box.html` for phones, `/box?screen=1` for the big screen, `scripts/pi-setup.sh` for the Pi.
 - **In box mode** the server has no API keys, no case store and no record fetching, so nothing about a family reaches the card unencrypted.
 - **Tested in the cloud session:** `npm test` (138), and a browser walk with two phones, a big screen and an onlooker, in both languages:
-  one code, two codes, wrong code, lock, adding a case, a killed server. **NOT tested there:** the setup script, the Wi-Fi and the speed on a real Pi.
+  one code, two codes, wrong code, lock, adding a case, a killed server.
+- **Tested on the real Pi 3B (27 Dec, reported by the team):** the installer ran through, key work took 381 ms, it rejoined the phone's hotspot after a
+  restart with swap off, `vamsha.local` opened on a Samsung M17, one code kept it locked and two opened it on both phones.
+  **Not yet confirmed:** the hotspot turned off and on, the Pi's own backup Wi-Fi, a long run. Power reads WEAK with the cable in use.
 - **Limits:** 6-digit codes can be tried one by one by someone holding the card and enough computers; one person who knows both codes can
   enter both; a forgotten code can't be recovered; the certificate is self-made, so each phone warns once. The Kannada is a draft.
 - **Deck:** `node scripts/deck.mjs` now writes `submission/Vamsha-Finale.pdf`; the submitted PDF is unchanged.
