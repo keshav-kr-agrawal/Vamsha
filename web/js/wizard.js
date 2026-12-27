@@ -4,6 +4,7 @@
 import { shares, verdict, heirsOf, nextAction, journey, REL, PROBLEMS, PLACES, visibleQs, knShares } from "../core/wizard.mjs";
 import { NOTICE as FULL_NOTICE } from "../core/dpdp.mjs";
 import { localAgent } from "../core/agents.mjs";
+import { doubts } from "../core/doubts.mjs";
 import { kn as knOf } from "../core/desk-kn.mjs";
 import { knNames, smooth, printPage } from "./shared.js";
 import { readAloud, speaking, hush } from "./speak.js";
@@ -118,7 +119,7 @@ document.addEventListener("toggle", (e) => { if (e.target.id === "acts") actsOpe
 const JOBTXT = { intake: "Turned the family's words into a list", planner: "Planned the next steps", explainer: "Wrote a note for the family", consent: "Wrote a note for each heir", reader: "Found the fields on the paper", skeptic: "Listed what to check before trusting the paper" };
 // The activity log is kept in English; this is how it reads in Kannada.
 const LOGKN = { "Turned the family's words into a list": "ಕುಟುಂಬದ ಮಾತನ್ನು ಪಟ್ಟಿ ಮಾಡಿದೆ", "Planned the next steps": "ಮುಂದಿನ ಹೆಜ್ಜೆ ಯೋಜಿಸಿದೆ", "Wrote a note for the family": "ಕುಟುಂಬಕ್ಕೆ ಚೀಟಿ ಬರೆದಿದೆ", "Wrote a note for each heir": "ಪ್ರತಿ ವಾರಸುದಾರರಿಗೆ ಚೀಟಿ ಬರೆದಿದೆ", "Found the fields on the paper": "ದಾಖಲೆಯ ವಿವರ ಗುರುತಿಸಿದೆ", "Listed what to check before trusting the paper": "ನಂಬುವ ಮೊದಲು ನೋಡಬೇಕಾದ್ದನ್ನು ಪಟ್ಟಿ ಮಾಡಿದೆ",
-  "local backup": "ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ", "Lyzr agent, live": "Lyzr, ನೇರ", code: "ತಂತ್ರಾಂಶ", "code check": "ತಂತ್ರಾಂಶ ತಪಾಸಣೆ", "by a person": "ಒಬ್ಬ ವ್ಯಕ್ತಿ", "not read": "ಓದಿಲ್ಲ", "not reached": "ಸಿಗಲಿಲ್ಲ", "Straightened the photo": "ಫೋಟೋ ನೇರ ಮಾಡಿದೆ", "Tried to read a paper": "ದಾಖಲೆ ಓದಲು ಯತ್ನಿಸಿದೆ", "Set aside the agent's reading": "ದಾಖಲೆಯಲ್ಲಿ ಇಲ್ಲದ್ದನ್ನು ಬದಿಗಿಟ್ಟಿದೆ", "Compared the paper with Bhoomi": "ದಾಖಲೆಯನ್ನು ಭೂಮಿಯೊಂದಿಗೆ ಹೋಲಿಸಿದೆ", "Checked revenue court cases": "ಕಂದಾಯ ಪ್ರಕರಣ ನೋಡಿದೆ", "Cleared a name that differs only in spelling": "ಕಾಗುಣಿತ ಮಾತ್ರ ಬೇರೆ ಇರುವ ಹೆಸರನ್ನು ಒಪ್ಪಿದೆ",
+  "local backup": "ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ", "Lyzr agent, live": "Lyzr, ನೇರ", code: "ತಂತ್ರಾಂಶ", "code check": "ತಂತ್ರಾಂಶ ತಪಾಸಣೆ", "by a person": "ಒಬ್ಬ ವ್ಯಕ್ತಿ", "saved reading": "ಉಳಿಸಿದ ಓದು", "not read": "ಓದಿಲ್ಲ", "not reached": "ಸಿಗಲಿಲ್ಲ", "Straightened the photo": "ಫೋಟೋ ನೇರ ಮಾಡಿದೆ", "Tried to read a paper": "ದಾಖಲೆ ಓದಲು ಯತ್ನಿಸಿದೆ", "Set aside the agent's reading": "ದಾಖಲೆಯಲ್ಲಿ ಇಲ್ಲದ್ದನ್ನು ಬದಿಗಿಟ್ಟಿದೆ", "Compared the paper with Bhoomi": "ದಾಖಲೆಯನ್ನು ಭೂಮಿಯೊಂದಿಗೆ ಹೋಲಿಸಿದೆ", "Checked revenue court cases": "ಕಂದಾಯ ಪ್ರಕರಣ ನೋಡಿದೆ", "Cleared a name that differs only in spelling": "ಕಾಗುಣಿತ ಮಾತ್ರ ಬೇರೆ ಇರುವ ಹೆಸರನ್ನು ಒಪ್ಪಿದೆ",
   "Bhoomi, live": "ಭೂಮಿ, ನೇರ", "Bhoomi, saved copy": "ಭೂಮಿ, ಉಳಿಸಿದ ಪ್ರತಿ", "e-Chawadi, live": "ಇ-ಚಾವಡಿ, ನೇರ", "e-Chawadi, saved copy": "ಇ-ಚಾವಡಿ, ಉಳಿಸಿದ ಪ್ರತಿ", "Sarvam Vision, live": "Sarvam, ನೇರ", "Bhashini, live": "Bhashini, ನೇರ", "matches the official record": "ಸರ್ಕಾರಿ ದಾಖಲೆಗೆ ಹೊಂದುತ್ತದೆ" };
 const logT = (x) => { if (lang !== "kn" || !x) return x; if (LOGKN[x]) return LOGKN[x]; let m;
   if ((m = x.match(/^Read the official RTC for Sy\. No\. (.+), (.+)$/))) return `ಪಹಣಿ ಓದಿದೆ: ${m[2]}, ಸ.ನಂ. ${m[1]}`; if (/^Read the /.test(x)) return "ದಾಖಲೆ ಓದಿದೆ"; if ((m = x.match(/^(\d+) lines$/))) return `${m[1]} ಸಾಲು`; if ((m = x.match(/^(\d+) owner\(s\): (.+)$/))) return `${m[1]} ಮಾಲೀಕರು: ${m[2]}`; if ((m = x.match(/^(\d+) field\(s\) do not match/))) return `${m[1]} ವಿವರ ಹೊಂದುತ್ತಿಲ್ಲ`;
@@ -476,16 +477,20 @@ const KINDS_KN = { rtc: "ಕುಟುಂಬದ ಪಹಣಿ ಪ್ರತಿ", de
 const kindT = (c, k) => k === "other" && c.problem !== "died" ? ["Deed, order or other paper", "ಪತ್ರ, ಆದೇಶ ಅಥವಾ ಬೇರೆ ದಾಖಲೆ"] : [KINDS[k], KINDS_KN[k]];
 const wanted = (c) => c.problem === "died" ? ["rtc", "death", ...(c.will.has === "yes" ? ["will"] : []), "tree", "other"] : ["rtc", "other"];
 // Real family papers kept on this machine (served by the desk's own server from local-records/papers, never in git).
-let LOCAL_PAPERS = null;
+// For practice there are also two photographed old papers that come with the desk (papers/photos.json). They are too worn to
+// be read without the online reader, so each carries a saved reading; the card says so when that is what is shown.
+let LOCAL_PAPERS = null, DEMO_PHOTOS = [];
 async function loadLocalPapers() { if (LOCAL_PAPERS) return; LOCAL_PAPERS = [];
-  try { if (await health()) { const r = await fetch("api/local-papers"); if (r.ok) LOCAL_PAPERS = (await r.json()).papers || []; } } catch {}
-  if (LOCAL_PAPERS.length && step === "photos" && cur) render(); }
+  try { DEMO_PHOTOS = (await (await fetch("papers/photos.json")).json()).map((x) => ({ ...x, src: `papers/${x.file}` })); } catch {}
+  try { if (await health()) { const r = await fetch("api/local-papers"); if (r.ok) LOCAL_PAPERS = ((await r.json()).papers || []).map((x) => ({ ...x, en: x.name, kn: x.name, src: `local-papers/${encodeURIComponent(x.file)}` })); } } catch {}
+  if (step === "photos" && cur && photographed(C()).length) render(); }
+const photographed = (c) => [...(LOCAL_PAPERS || []), ...(practising(c) ? DEMO_PHOTOS : [])];
 const VIEWS = {
   // One row per paper this family needs, so the worker sees what is still to be photographed.
   photos: (c) => { const P = c.photos || []; loadLocalPapers(); for (const p of P) if (p.status === "reading" && p.at < LOADED) { p.status = "failed"; delete p.stage; }
     return `<p class="help">${S("Lay it flat, all four corners in view. Vamsha reads it and compares it with the government record. No paper today? Go on; you can add it later.", "ಸಮತಟ್ಟಾಗಿ ಇಟ್ಟು ನಾಲ್ಕೂ ಮೂಲೆ ಕಾಣುವಂತೆ ತೆಗೆಯಿರಿ. ವಂಶ ಅದನ್ನು ಓದಿ ಸರ್ಕಾರಿ ದಾಖಲೆಯೊಂದಿಗೆ ಹೋಲಿಸುತ್ತದೆ. ಇಂದು ದಾಖಲೆ ಇಲ್ಲವೇ? ಮುಂದೆ ಹೋಗಿ; ನಂತರ ಸೇರಿಸಬಹುದು.")}</p>
     ${!c.land.owners?.length ? note("warn", ["Get the land record first", "ಮೊದಲು ಪಹಣಿ ತನ್ನಿ"], ["Without it there is nothing to compare with.", "ಅದಿಲ್ಲದೆ ಹೋಲಿಸಲು ಆಗದು."]) : ""}
-    ${LOCAL_PAPERS?.length ? `<section class="ready"><h2>${S("Already photographed", "ಈಗಾಗಲೇ ತೆಗೆದ ಫೋಟೋ")}</h2><div>${LOCAL_PAPERS.map((x, i) => `<button class="ready__b" data-localpaper="${i}" ${P.some((p) => p.file === x.file) ? "disabled" : ""}><img src="local-papers/${encodeURIComponent(x.file)}" alt="" width="72" height="96"><span><b>${esc(x.name)}</b><small>${P.some((p) => p.file === x.file) ? S("Added", "ಸೇರಿಸಿದೆ") : S("Tap to use this paper", "ಬಳಸಲು ಒತ್ತಿ")}</small></span></button>`).join("")}</div></section>` : ""}
+    ${photographed(c).length ? `<section class="ready"><h2>${S("Already photographed", "ಈಗಾಗಲೇ ತೆಗೆದ ಫೋಟೋ")}</h2><div>${photographed(c).map((x) => { const used = P.some((p) => p.file === x.file); return `<button class="ready__b" data-localpaper="${esc(x.file)}" ${used ? "disabled" : ""}><img src="${x.src}" alt="" width="72" height="96"><span><b>${esc(S(x.en, x.kn))}</b><small>${used ? S("Added", "ಸೇರಿಸಿದೆ") : S("Tap to use this paper", "ಬಳಸಲು ಒತ್ತಿ")}</small></span></button>`; }).join("")}</div></section>` : ""}
     <ul class="plist">${wanted(c).map((k) => { const mine = P.map((p, i) => [p, i]).filter(([p]) => p.kind === k); const last = mine.at(-1)?.[0];
       const st = !last ? S("No photo yet", "ಫೋಟೋ ಇಲ್ಲ") : last.status === "reading" ? S("Reading…", "ಓದುತ್ತಿದೆ…") : last.status === "failed" ? S("Could not read it", "ಓದಲು ಆಗಲಿಲ್ಲ") : last.bad ? S("Does not match", "ಹೊಂದುತ್ತಿಲ್ಲ") : S("Read", "ಓದಿದೆ");
       return `<li class="prow"><div class="prow__h"><div>${T(...kindT(c, k))}<small class="${last?.bad ? "bad" : ""}">${st}</small></div>
@@ -560,7 +565,7 @@ const FILL = {
   will: (c) => { c.will.has ||= "no"; },
   family: (c) => { if (!c.family.members.length) c.family = { ...sampleDied.family(), asked: { daughters: true, mother: true, predeceased: true } }; c.family.landType ||= "self"; },
   // The photographs kept on this computer, if there are any. Stays on the step so everyone can watch them being read.
-  photos: async (c) => { await loadLocalPapers(); const left = (LOCAL_PAPERS || []).filter((x) => !(c.photos || []).some((p) => p.file === x.file)); (async () => { for (const x of left) await addLocal(x); })(); return left.length > 0; },
+  photos: async (c) => { await loadLocalPapers(); const left = photographed(c).filter((x) => !(c.photos || []).some((p) => p.file === x.file)); (async () => { for (const x of left) await addLocal(x); })(); return left.length > 0; },
   papers: (c) => { for (const m of heirsOf(c)) Object.assign(m, { ...(m.age && +m.age < 18 ? { guardian: m.guardian || "Shobha" } : {}), ...(m.outside ? { outsideHow: m.outsideHow || "ekyc" } : {}), consent: m.consent && m.consent !== "pending" ? m.consent : "agree", idSeen: true, idLast4: m.idLast4 || "0000", statement: m.statement || "Agrees to the change, said in person (sample)." });
     Object.assign(c.papers, { tree: "have", treeMatches: "yes" }); (c.gov ||= {}).treeNo ||= "NK-2025-0000 (sample)"; },
 };
@@ -642,15 +647,15 @@ const LOADED = Date.now(); // a photo still "reading" from before this page was 
 const ROWKN = { Owner: "ಮಾಲೀಕರು", "Survey no.": "ಸರ್ವೆ ನಂ.", Village: "ಊರು", Extent: "ವಿಸ್ತೀರ್ಣ", Name: "ಹೆಸರು", "Date of death": "ಮರಣ ದಿನಾಂಕ" };
 function paperCard(c, p, i) {
   const rows = compareRows(c, p); const bad = badRows(c, p); const onlyName = bad.length && bad.every((r) => r[0] === "Owner" || r[0] === "Name");
-  return `<div class="pcard"><div class="pcard__h">${p.thumb ? `<img src="${p.thumb}" alt="">` : ""}<div>
+  return `<div class="pcard"><div class="pcard__h">${p.thumb ? `<button type="button" class="see" data-big="${i}" aria-label="${S("See the whole photo", "ಪೂರ್ಣ ಫೋಟೋ ನೋಡಿ")}"><img src="${p.thumb}" alt=""></button>` : ""}<div>
       ${p.status === "reading" ? `<p class="wait"><span class="spin"></span> ${esc(pair(p.stage || ["Reading…", "ಓದುತ್ತಿದೆ…"], S))}</p>` : ""}
-      ${p.by === "local" ? `<p class="help">${S("Read on this computer, without the online reader", "ಆನ್‌ಲೈನ್ ಓದುಗ ಇಲ್ಲದೆ ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಓದಿದೆ")}</p>` : ""}${p.sample ? `<p class="help">${S("Made-up page", "ಕಾಲ್ಪನಿಕ ಪುಟ")}</p>` : ""}<button class="link" data-delpaper="${i}">${S("Remove", "ತೆಗೆಯಿರಿ")}</button></div></div>
+      ${p.by === "saved" ? `<p class="help">${S("Demo photo. This is a saved reading, not read just now: the page is too worn to read without the online reader.", "ಪ್ರದರ್ಶನದ ಫೋಟೋ. ಇದು ಮೊದಲೇ ಉಳಿಸಿದ ಓದು, ಈಗ ಓದಿದ್ದಲ್ಲ: ಆನ್‌ಲೈನ್ ಓದುಗ ಇಲ್ಲದೆ ಓದಲಾಗದಷ್ಟು ಪುಟ ಸವೆದಿದೆ.")}</p>` : ""}${p.by === "local" ? `<p class="help">${S("Read on this computer, without the online reader", "ಆನ್‌ಲೈನ್ ಓದುಗ ಇಲ್ಲದೆ ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಓದಿದೆ")}</p>` : ""}${p.sample ? `<p class="help">${S("Made-up page", "ಕಾಲ್ಪನಿಕ ಪುಟ")}</p>` : ""}<button class="link" data-delpaper="${i}">${S("Remove", "ತೆಗೆಯಿರಿ")}</button></div></div>
       ${p.status === "failed" ? note("warn", ["Could not read this photo", "ಈ ಫೋಟೋ ಓದಲು ಆಗಲಿಲ್ಲ"], [`Take it again, flat and bright, or type the details on the other steps.`, `ಬೆಳಕಿನಲ್ಲಿ ಮತ್ತೆ ತೆಗೆಯಿರಿ, ಅಥವಾ ವಿವರವನ್ನು ಬೇರೆ ಹಂತಗಳಲ್ಲಿ ಬರೆಯಿರಿ.`]) : ""}
       ${p.faint ? note("warn", ["Too faint for this computer to be sure", "ಈ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಖಚಿತವಾಗಿ ಓದಲು ಆಗುತ್ತಿಲ್ಲ"], ["It fills nothing in from this photo. Read the paper yourself, or take the photo again in better light.", "ಈ ಫೋಟೋದಿಂದ ಏನನ್ನೂ ತುಂಬಿಲ್ಲ. ದಾಖಲೆಯನ್ನು ನೀವೇ ಓದಿ, ಅಥವಾ ಹೆಚ್ಚು ಬೆಳಕಿನಲ್ಲಿ ಮತ್ತೆ ಫೋಟೋ ತೆಗೆಯಿರಿ."]) : ""}
       ${rows.length ? `<table class="cmp"><tr><th></th><th>${S("This paper", "ಈ ದಾಖಲೆ")}</th><th>${S("Government", "ಸರ್ಕಾರಿ")}</th><th></th></tr>${rows.map(([k, a, b, ok]) => `<tr class="${ok === false ? "bad" : ok ? "ok" : ""}"><th>${S(esc(k[0].toUpperCase() + k.slice(1)), ROWKN[k] || FIELDKN[k])}</th><td>${esc(a)}</td><td>${b == null ? "—" : esc(b)}</td><td>${ok === false ? S("Different", "ಬೇರೆ") : ok ? S("Same", "ಒಂದೇ") : ""}</td></tr>`).join("")}</table>` : ""}
       ${bad.length ? note("bad", ["This paper differs from the government record", "ಈ ದಾಖಲೆ ಸರ್ಕಾರಿ ದಾಖಲೆಗಿಂತ ಬೇರೆ ಇದೆ"], ["Trust the government copy. Ask where this paper came from.", "ಸರ್ಕಾರಿ ಪ್ರತಿಯನ್ನೇ ನಂಬಿ. ಈ ದಾಖಲೆ ಎಲ್ಲಿಂದ ಬಂತು ಎಂದು ಕೇಳಿ."]) + (onlyName ? `<button class="btn btn--sm" data-looked="${i}">${S("I looked: same person, only the spelling differs", "ನೋಡಿದೆ: ಅದೇ ವ್ಯಕ್ತಿ, ಕಾಗುಣಿತ ಮಾತ್ರ ಬೇರೆ")}</button>` : "")
         : p.looked ? note("ok", [`${esc(p.looked)} looked: same person, different spelling`, `${esc(p.looked)} ನೋಡಿದ್ದಾರೆ: ಅದೇ ವ್ಯಕ್ತಿ, ಕಾಗುಣಿತ ಬೇರೆ`]) : rows.some((r) => r[3]) ? note("ok", ["Same as the government record", "ಸರ್ಕಾರಿ ದಾಖಲೆಯಂತೆಯೇ ಇದೆ"]) : ""}
-      ${p.checks?.some((x) => lang !== "kn" || knOf(x.title)) ? `<div class="checks"><b>${S("Look at these before trusting it", "ನಂಬುವ ಮೊದಲು ಇವನ್ನು ನೋಡಿ")}</b>${p.checks.filter((x) => lang !== "kn" || knOf(x.title)).map((x) => `<p>${esc(S(x.title, knOf(x.title)))} <small>${esc(lang === "kn" ? knOf(x.why) || "" : x.why)}</small></p>`).join("")}</div>` : ""}
+      ${p.checks?.some((x) => lang !== "kn" || x.titleKn || knOf(x.title)) ? `<div class="checks"><b>${S("Look at these before trusting it", "ನಂಬುವ ಮೊದಲು ಇವನ್ನು ನೋಡಿ")}</b>${p.checks.filter((x) => lang !== "kn" || x.titleKn || knOf(x.title)).map((x) => `<p class="${x.titleKn ? "doubt" : ""}">${esc(S(x.title, x.titleKn || knOf(x.title)))} <small>${esc(lang === "kn" ? x.whyKn || knOf(x.why) || "" : x.why)}</small></p>`).join("")}</div>` : ""}
       ${p.rejected?.length ? note("warn", ["Set aside: the reader wrote something that is not on the paper", "ದಾಖಲೆಯಲ್ಲಿ ಇಲ್ಲದ್ದನ್ನು ಬದಿಗಿಡಲಾಗಿದೆ"], p.rejected.map((x) => `${esc(S(x.key, FIELDKN[x.key]))}: “${esc(x.value)}”`).join("<br>")) : ""}
       ${p.lines?.length ? `<details class="more"><summary>${S("Everything that was read", "ಓದಿದ್ದೆಲ್ಲ")} (${p.lines.length})</summary><pre>${esc(p.lines.join("\n"))}</pre></details>` : ""}</div>`;
 }
@@ -691,8 +696,8 @@ async function readHere(jpeg) {
   const o = await ocr(await loadImg(jpeg)); const sure = pageGate(o).readable ? o.lines.filter((l) => l.words.every((w) => w.conf >= WORD_MIN)).map((l) => l.text) : [];
   return { all: o.lines.map((l) => l.text), sure };
 }
-const addLocal = (x) => { const c = C(); c.nextKind = wanted(c).includes(x.kind) ? x.kind : "other"; return addPhoto(`local-papers/${encodeURIComponent(x.file)}`, false, x.file); };
-async function addPhoto(src, sample = false, file = null) {
+const addLocal = (x) => { const c = C(); c.nextKind = wanted(c).includes(x.kind) ? x.kind : "other"; return addPhoto(x.src, false, x.file, x.lines); };
+async function addPhoto(src, sample = false, file = null, saved = null) {
   const c = C(); const kind = c.nextKind || "rtc"; const p = { kind, status: "reading", stage: ["Straightening the photo…", "ಫೋಟೋ ನೇರ ಮಾಡುತ್ತಿದೆ…"], sample, ...(file ? { file } : {}), at: Date.now() };
   const show = () => { if (cur !== c.id) return saveCases(); touch(); if (step === "photos") render(); };
   const fail = (why) => { p.status = "failed"; p.why = why; delete p.stage; logAct("reader", "Tried to read a paper", "not read", why); agentSay("reader", ["could not read that one.", "ಓದಲು ಆಗಲಿಲ್ಲ."], { hold: 6000 }); show(); };
@@ -703,6 +708,7 @@ async function addPhoto(src, sample = false, file = null) {
   let r = null; if (await health()) try { r = await api("api/read", { image: prep.jpeg.split(",")[1] }, 45000); } catch {}
   let lines = r?.a?.lines || r?.b?.lines || [], usable = lines;
   if (lines.length) logAct("reader", `Read the ${KINDS[kind].toLowerCase()}`, r.a ? "Sarvam Vision, live" : "Bhashini, live", `${lines.length} lines`);
+  else if (saved) { lines = usable = saved; p.by = "saved"; logAct("reader", `Read the ${KINDS[kind].toLowerCase()}`, "saved reading", `${lines.length} lines`); }
   else { p.stage = ["Reading it on this computer…", "ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಓದುತ್ತಿದೆ…"]; show();
     try { const h = await readHere(prep.jpeg); lines = h.all; usable = h.sure; } catch {}
     if (!lines.length) return fail(r?.reason || "no words found");
@@ -720,7 +726,7 @@ async function addPhoto(src, sample = false, file = null) {
   if (p.rejected.length) logAct("reader", "Set aside the agent's reading", "code check", p.rejected.map((x) => `${x.key}: "${x.value}" is not on the paper`).join("; "));
   p.stage = ["Comparing with Bhoomi…", "ಭೂಮಿಯೊಂದಿಗೆ ಹೋಲಿಸುತ್ತಿದೆ…"]; show();
   const ck = await agent("skeptic", { kind, fields: Object.fromEntries(p.fields.map((x) => [x.key, x.value])) }, "skeptic", ["is looking for what to doubt…", "ಅನುಮಾನದ ಅಂಶ ನೋಡುತ್ತಿದೆ…"]);
-  p.checks = ck.out?.checks || [];
+  p.checks = [...doubts(lines), ...(ck.out?.checks || [])];
   const bad = compareRows(c, p).filter((x) => x[3] === false).length;
   if (bad) logAct("skeptic", "Compared the paper with Bhoomi", "code check", `${bad} field(s) do not match the official record`);
   else if (compareRows(c, p).some((x) => x[3])) logAct("skeptic", "Compared the paper with Bhoomi", "code check", "matches the official record");
@@ -844,7 +850,7 @@ function tour() {
 
 // ---------- events ----------
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-say],[data-lang],[data-okq],[data-leave],[data-edit],[data-consent],[data-looked],[data-samplepaper],[data-localpaper],[data-delpaper],[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice],[data-problem],[data-sample]"); if (!t || t === document.documentElement) return;
+  const t = e.target.closest("[data-say],[data-lang],[data-okq],[data-leave],[data-edit],[data-consent],[data-looked],[data-samplepaper],[data-localpaper],[data-big],[data-delpaper],[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice],[data-problem],[data-sample]"); if (!t || t === document.documentElement) return;
   const c = C(); const a = t.dataset;
   if (a.say) { if (speaking()) return hush(); t.classList.add("on"); readAloud(a.say, server).then((ok) => { t.classList.remove("on"); if (!ok) toast(...NO_VOICE); }); return; }
   if (a.lang) { lang = a.lang; localStorage.setItem(LS.lang, JSON.stringify(lang)); if ($("#pf")) worker = worker || null; return render(); }
@@ -853,8 +859,10 @@ document.addEventListener("click", (e) => {
   if (a.okq) { const x = QS[step](c).find((q) => q.id === a.okq); const id = `${step}.${a.okq}`; if (x.done) (c.okd ??= {})[id] = true; else (c.left ??= {})[id] = true; edit = null; saveCases(); render(); return focusQ(); }
   if (a.leave) { (c.left ??= {})[`${step}.${a.leave}`] = true; edit = null; saveCases(); render(); return focusQ(); }
   if (a.consent) { c.consent = a.consent === "1"; c.refused = a.consent === "0"; return answered(); }
-  if (a.localpaper != null) return addLocal(LOCAL_PAPERS[+a.localpaper]);
+  if (a.localpaper != null) return addLocal(photographed(c).find((x) => x.file === a.localpaper));
   if (a.samplepaper != null) { const [k, f] = SAMPLE_PAPERS[+a.samplepaper]; c.nextKind = wanted(c).includes(k) ? k : "other"; return addPhoto(f, true); }
+  if (a.big === "") { $("#modal").innerHTML = ""; return; }
+  if (a.big != null) { const p = c.photos[+a.big], x = photographed(c).find((y) => y.file === p.file); $("#modal").innerHTML = `<button type="button" class="big" data-big="" aria-label="${S("Close", "ಮುಚ್ಚಿ")}"><img src="${x?.src || p.thumb}" alt=""></button>`; $(".big").focus(); return; }
   if (a.delpaper != null) { c.photos.splice(+a.delpaper, 1); touch(); return render(); }
   if (a.looked != null) { c.photos[+a.looked].looked = worker.name; logAct("skeptic", "Cleared a name that differs only in spelling", "by a person", worker.name); touch(); return render(); }
   if (a.open) { cur = a.open; const oc = C(); const S1 = stepsFor(oc); const n = nextAction(oc); const k = oc.signoff || oc.seen?.result ? "result" : S1.filter((x) => oc.seen?.[x]).at(-1) || n.go || "start"; return go(k); }
