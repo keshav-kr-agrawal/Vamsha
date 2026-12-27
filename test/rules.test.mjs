@@ -81,15 +81,14 @@ test("R6: re-check against a changed official record is a hard flag naming the f
 // identity, and what is heard only fills a text box a person reads and records; it never becomes an event itself.
 test("R7: identity needs a recorded video reviewed by a second person; voice only fills the intake box", () => {
   const s = status(reduce(open("clean")), NOW); assert.ok(s.flags.some((f) => f.id === "id:none"));
-  for (const f of fs.readdirSync(path.join(root, "web/js"))) {
-    const src = fs.readFileSync(path.join(root, "web/js", f), "utf8");
-    if (!/SpeechRecognition|webkitSpeech/.test(src)) continue;
-    assert.equal(f, "desk.js", `${f} uses speech recognition`);
-    const listen = src.slice(src.indexOf("function listen()"), src.indexOf("function sayKn("));
-    assert.ok(listen.length > 0 && !/act\(|log\.push|identity/.test(listen), "speech only fills #ixText; it never records an event");
-    const id = src.slice(src.indexOf("async function recordIdentity()"), src.indexOf("async function recordIdentity()") + 3000);
-    assert.doesNotMatch(id, /SpeechRecognition|listen\(|\bSR\b/, "identity never uses voice");
-  }
+  // One file listens. It only hands words back; the desks put them in a box a person reads, and record no event.
+  const read = (f) => fs.readFileSync(path.join(root, "web/js", f), "utf8");
+  for (const f of fs.readdirSync(path.join(root, "web/js"))) if (/SpeechRecognition|webkitSpeech|MediaRecorder\(stream\)|api\/hear/.test(read(f)) && f !== "desk.js") assert.equal(f, "listen.js", `${f} listens`);
+  assert.doesNotMatch(read("desk.js"), /SpeechRecognition|webkitSpeech|api\/hear/); assert.doesNotMatch(read("listen.js"), /act\(|log\.push|identity|localStorage/);
+  const desk = read("desk.js"), wiz = read("wizard.js"), part = (s, a, b) => { const x = s.slice(s.indexOf(a), s.indexOf(b)); assert.ok(x.length > 50, a); return x; };
+  assert.doesNotMatch(part(desk, "function listen()", "function sayKn("), /act\(|log\.push|identity/, "speech only fills #ixText; it never records an event");
+  assert.doesNotMatch(part(wiz, "function listenToFamily()", "async function runIntake()"), /logAct|members|consent|identity/, "speech only fills #said; the worker presses Make the list");
+  assert.doesNotMatch(desk.slice(desk.indexOf("async function recordIdentity()")).slice(0, 3000), /listen\(|startHearing/, "identity never uses voice");
 });
 test("R8: a will with one witness, or a signature marked different, stops the case", () => {
   const r = runScenario(CASES.find((c) => c.key === "will"), OCR); assert.ok(r.status.flags.some((f) => f.id === "will:witnesses" && f.hard));

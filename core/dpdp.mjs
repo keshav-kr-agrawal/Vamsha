@@ -15,7 +15,7 @@
 import { sha256 } from "./attest.mjs";
 
 export const NOTICE = Object.freeze({
-  version: "2026-12-19.1",
+  version: "2026-12-27.1",
   purpose: "inheritance mutation (pauti khata) for one piece of land",
   en: [
     "This café is preparing your family's inheritance mutation (pauti khata) for one piece of land. For that, and nothing else, it will keep:",
@@ -23,7 +23,7 @@ export const NOTICE = Object.freeze({
     "· photos of your papers: death certificate, family tree certificate, RTC, deeds, will;",
     "· the land records the café fetches from Bhoomi and e-Chawadi for this survey number;",
     "· the signatures and statements of the heirs who must sign.",
-    "Who sees it: the café operator and a second operator who checks the work; the Vamsha software and its AI helpers (Lyzr agents) that read and check the papers. Nothing is sold or used for anything else.",
+    "Who sees it: the café operator and a second operator who checks the work; the Vamsha software and its AI helpers (Lyzr agents, and Sarvam for reading papers) that read and check the papers; and, only if you choose to speak instead of having it typed, the speech service of this browser or Sarvam, which turns your voice into words. The voice is not kept here. Nothing is sold or used for anything else.",
     "Children: for a family member under 18, a parent or lawful guardian gives this consent for them.",
     "Your rights: you can say no; the café will still tell you which papers you need. You can withdraw at any time, as easily as you agreed, by telling the operator. Then the café stops, and erases the case and the copies its helpers hold, unless a law requires it to keep something. You can ask to see, correct or erase your data.",
     "Complaints: tell the café first. If it does not resolve your complaint, you can complain to the Data Protection Board of India.",
@@ -34,7 +34,7 @@ export const NOTICE = Object.freeze({
     "· ನಿಮ್ಮ ದಾಖಲೆಗಳ ಫೋಟೋ: ಮರಣ ಪ್ರಮಾಣಪತ್ರ, ವಂಶವೃಕ್ಷ ಪ್ರಮಾಣಪತ್ರ, ಪಹಣಿ (RTC), ಪತ್ರಗಳು, ಉಯಿಲು;",
     "· ಈ ಸರ್ವೆ ನಂಬರಿಗೆ ಭೂಮಿ ಮತ್ತು ಇ-ಚಾವಡಿಯಿಂದ ಕೇಂದ್ರ ಪಡೆಯುವ ದಾಖಲೆಗಳು;",
     "· ಸಹಿ ಮಾಡಬೇಕಾದ ವಾರಸುದಾರರ ಸಹಿ ಮತ್ತು ಹೇಳಿಕೆಗಳು.",
-    "ಯಾರು ನೋಡುತ್ತಾರೆ: ಕೇಂದ್ರದ ನಿರ್ವಾಹಕರು ಮತ್ತು ಕೆಲಸವನ್ನು ಪರಿಶೀಲಿಸುವ ಎರಡನೇ ನಿರ್ವಾಹಕರು; ದಾಖಲೆಗಳನ್ನು ಓದಿ ಪರಿಶೀಲಿಸುವ ವಂಶ ತಂತ್ರಾಂಶ ಮತ್ತು ಅದರ AI ಸಹಾಯಕರು (Lyzr). ಯಾವುದನ್ನೂ ಮಾರುವುದಿಲ್ಲ, ಬೇರೆ ಕೆಲಸಕ್ಕೆ ಬಳಸುವುದಿಲ್ಲ.",
+    "ಯಾರು ನೋಡುತ್ತಾರೆ: ಕೇಂದ್ರದ ನಿರ್ವಾಹಕರು ಮತ್ತು ಕೆಲಸವನ್ನು ಪರಿಶೀಲಿಸುವ ಎರಡನೇ ನಿರ್ವಾಹಕರು; ದಾಖಲೆಗಳನ್ನು ಓದಿ ಪರಿಶೀಲಿಸುವ ವಂಶ ತಂತ್ರಾಂಶ ಮತ್ತು ಅದರ AI ಸಹಾಯಕರು (Lyzr, ಮತ್ತು ದಾಖಲೆ ಓದಲು Sarvam); ಬರೆಸುವ ಬದಲು ನೀವು ಮಾತಾಡಲು ಒಪ್ಪಿದರೆ ಮಾತ್ರ, ನಿಮ್ಮ ಮಾತನ್ನು ಬರಹ ಮಾಡುವ ಈ ಬ್ರೌಸರ್‌ನ ಅಥವಾ Sarvam ನ ಧ್ವನಿ ಸೇವೆ. ಧ್ವನಿಯನ್ನು ಇಲ್ಲಿ ಇಟ್ಟುಕೊಳ್ಳುವುದಿಲ್ಲ. ಯಾವುದನ್ನೂ ಮಾರುವುದಿಲ್ಲ, ಬೇರೆ ಕೆಲಸಕ್ಕೆ ಬಳಸುವುದಿಲ್ಲ.",
     "ಮಕ್ಕಳು: 18 ವರ್ಷದೊಳಗಿನ ಕುಟುಂಬ ಸದಸ್ಯರ ಪರವಾಗಿ ತಂದೆ, ತಾಯಿ ಅಥವಾ ಕಾನೂನುಬದ್ಧ ಪೋಷಕರು ಈ ಒಪ್ಪಿಗೆ ನೀಡುತ್ತಾರೆ.",
     "ನಿಮ್ಮ ಹಕ್ಕುಗಳು: ನೀವು ಒಪ್ಪದೇ ಇರಬಹುದು; ಆಗಲೂ ಯಾವ ದಾಖಲೆಗಳು ಬೇಕು ಎಂದು ಕೇಂದ್ರ ತಿಳಿಸುತ್ತದೆ. ಯಾವಾಗ ಬೇಕಾದರೂ, ಒಪ್ಪಿದಷ್ಟೇ ಸುಲಭವಾಗಿ, ನಿರ್ವಾಹಕರಿಗೆ ಹೇಳಿ ಒಪ್ಪಿಗೆ ಹಿಂಪಡೆಯಬಹುದು. ಆಗ ಕೇಂದ್ರ ಕೆಲಸ ನಿಲ್ಲಿಸಿ, ಕಾನೂನು ಇಟ್ಟುಕೊಳ್ಳಲು ಹೇಳದ ಹೊರತು, ಪ್ರಕರಣವನ್ನೂ ಸಹಾಯಕರ ಬಳಿಯ ಪ್ರತಿಗಳನ್ನೂ ಅಳಿಸುತ್ತದೆ. ನಿಮ್ಮ ಮಾಹಿತಿಯನ್ನು ನೋಡಲು, ತಿದ್ದಲು ಅಥವಾ ಅಳಿಸಲು ಕೇಳಬಹುದು.",
     "ದೂರುಗಳು: ಮೊದಲು ಕೇಂದ್ರಕ್ಕೆ ತಿಳಿಸಿ. ಅಲ್ಲಿ ಪರಿಹಾರವಾಗದಿದ್ದರೆ ಭಾರತದ ದತ್ತಾಂಶ ಸಂರಕ್ಷಣಾ ಮಂಡಳಿಗೆ (Data Protection Board of India) ದೂರು ನೀಡಬಹುದು.",

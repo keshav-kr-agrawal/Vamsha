@@ -6,6 +6,8 @@ import { NOTICE as FULL_NOTICE } from "../core/dpdp.mjs";
 import { localAgent } from "../core/agents.mjs";
 import { kn as knOf } from "../core/desk-kn.mjs";
 import { knNames, smooth, printPage } from "./shared.js";
+import { readAloud, speaking, hush } from "./speak.js";
+import { startHearing, hearing, stopHearing, HEARD, NO_VOICE } from "./listen.js";
 import { toGrey, findPage, warp, estimateSkew } from "../core/dewarp.mjs";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -57,6 +59,7 @@ const I = {
   result: '<circle cx="12" cy="10" r="6"/><path d="M9 15l-2 6 5-2 5 2-2-6"/>',
   out: '<path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/>',
   print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="7"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   speak: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
   camera: '<path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.3"/>',
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', stop: '<circle cx="12" cy="12" r="9"/><path d="M7 7l10 10"/>',
@@ -89,10 +92,8 @@ let lang = load(LS.lang, "kn");
 const S = (en, kn) => (lang === "kn" && kn) || en;
 const T = (en, kn) => `<span class="t"><span class="t1">${S(en, kn)}</span></span>`;
 const pair = (x, f = T) => Array.isArray(x) ? f(x[0], x[1]) : x || "";
-let voice = null; // read-aloud uses the device's own Kannada voice, and only for the desk's fixed questions
-const findVoice = () => { const v = globalThis.speechSynthesis?.getVoices().find((x) => /^kn/i.test(x.lang)); if (v && !voice) { voice = v; if (cur) render(); } };
-if (globalThis.speechSynthesis) speechSynthesis.addEventListener("voiceschanged", findVoice);
-const say = (kn) => voice && kn ? `<button type="button" class="say" data-say="${esc(kn)}" aria-label="${S("Read it aloud in Kannada", "ಓದಿ ಹೇಳಿ")}">${ic("speak", 22)}</button>` : "";
+// Read-aloud: Sarvam's Kannada voice through the server, else the device's own. Only the desk's fixed questions and the note to the family.
+const say = (kn) => kn ? `<button type="button" class="say" data-say="${esc(kn)}" aria-label="${S("Read it aloud in Kannada", "ಓದಿ ಹೇಳಿ")}">${ic("speak", 22)}</button>` : "";
 
 // ---------- one quiet status line, instead of anything floating over the work ----------
 let sayTimer = null;
@@ -106,7 +107,7 @@ const toast = (en, kn) => agentSay(null, [en, kn]);
 // ---------- server calls ----------
 let server = null; // null = unknown, false = static (no server), {agents}
 async function health() { if (server !== null) return server; try { const r = await fetch("api/health"); server = r.ok ? await r.json() : false; } catch { server = false; } return server; }
-async function api(path, body) { const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
+async function api(path, body, ms = 120000) { const r = await fetch(path, { method: "POST", signal: AbortSignal.timeout(ms), headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
 // What the helpers did, newest first: shown on every case so the worker sees who did what, and how (live or backup).
 function logAct(who, what, how, found = "") { const c = C(); if (!c) return; (c.activity ||= []).unshift({ who, what, how, found: String(found).slice(0, 160), at: Date.now() }); c.activity.length = Math.min(c.activity.length, 30); saveCases(); const el = $("#acts"); if (el) el.outerHTML = actsPanel(c); }
 const WHO = { bhoo: ["Land checker", "ಜಮೀನು ಪರಿಶೀಲಕ"], skeptic: ["Paper checker", "ದಾಖಲೆ ಪರಿಶೀಲಕ"], kivi: ["Family listener", "ಕುಟುಂಬದ ಮಾತು"], daari: ["Route planner", "ದಾರಿ ಯೋಜಕ"], sandesha: ["Note writer", "ಚೀಟಿ ಬರಹಗಾರ"], reader: ["Paper reader", "ದಾಖಲೆ ಓದುಗ"] };
@@ -307,9 +308,9 @@ const QS = {
         done: ms.length > 0, sum: ms.map((m) => esc(relName(m))).join(", "),
         body: `<div class="people">${familyRows(c)}</div>
           <div class="adds">${["spouse", "son", "daughter", "mother", "grandchild", "childSpouse"].map((r) => { const h = r === "spouse" ? (d.sex === "female" ? ["Husband", "ಗಂಡ"] : ["Wife", "ಹೆಂಡತಿ"]) : r === "childSpouse" ? ["Son's widow", "ಸೊಸೆ (ವಿಧವೆ)"] : [REL[r].en.split(" (")[0], REL[r].kn]; return `<button class="btn btn--sm" data-act="addM" data-rel="${r}">${ic("plus", 16)} ${S(...h)}</button>`; }).join("")}</div>
-          <details class="more"><summary>${S("Or type it as they say it, and Vamsha makes the list", "ಅಥವಾ ಅವರು ಹೇಳಿದಂತೆ ಬರೆಯಿರಿ, ವಂಶ ಪಟ್ಟಿ ಮಾಡುತ್ತದೆ")}</summary>
-            <textarea id="said" rows="3" placeholder="${S("Wife Gowramma, son Mahesh, daughter Lakshmi…", "ಹೆಂಡತಿ ಗೌರಮ್ಮ, ಮಗ ಮಹೇಶ್, ಮಗಳು ಲಕ್ಷ್ಮಿ…")}">${esc(f.said || "")}</textarea><button class="btn btn--sm" data-act="intake">${S("Make the list", "ಪಟ್ಟಿ ಮಾಡಿ")}</button>
-            ${f.intakeAsk?.length ? note("warn", ["Also ask", "ಇದನ್ನೂ ಕೇಳಿ"], `<ul>${f.intakeAsk.map((a) => `<li>${esc(S(a, knOf(a) ?? a))}</li>`).join("")}</ul>`) : ""}</details>` },
+          <section class="told"><h2>${S("Or let them say it", "ಅಥವಾ ಅವರೇ ಹೇಳಲಿ")}</h2><p class="help">${S("Tap the microphone and let the family speak, or type it. You read the words, then Vamsha makes the list.", "ಮೈಕ್ ಒತ್ತಿ ಕುಟುಂಬ ಮಾತಾಡಲಿ, ಅಥವಾ ಬರೆಯಿರಿ. ಮಾತನ್ನು ನೀವು ಓದಿ, ನಂತರ ವಂಶ ಪಟ್ಟಿ ಮಾಡುತ್ತದೆ.")}</p>
+            <textarea id="said" rows="3" aria-label="${S("What the family says", "ಕುಟುಂಬ ಹೇಳುವುದು")}" placeholder="${S("Wife Gowramma, son Mahesh, daughter Lakshmi…", "ಹೆಂಡತಿ ಗೌರಮ್ಮ, ಮಗ ಮಹೇಶ್, ಮಗಳು ಲಕ್ಷ್ಮಿ…")}">${esc(f.said || "")}</textarea><div class="told__b"><button type="button" class="btn mic ${hearing() ? "on" : ""}" data-act="mic">${micIn()}</button><button class="btn" data-act="intake">${S("Make the list", "ಪಟ್ಟಿ ಮಾಡಿ")}</button></div>
+            ${f.intakeAsk?.length ? note("warn", ["Also ask", "ಇದನ್ನೂ ಕೇಳಿ"], `<ul>${f.intakeAsk.map((a) => `<li>${esc(S(a, knOf(a) ?? a))}</li>`).join("")}</ul>`) : ""}</section>` },
       { id: "asked", en: "Did you ask these three?", kn: "ಈ ಮೂರನ್ನು ಕೇಳಿದ್ದೀರಾ?", say: "ಮದುವೆಯಾದ ಹೆಣ್ಣುಮಕ್ಕಳು ಇದ್ದಾರೆಯೇ? ತೀರಿಕೊಂಡವರ ತಾಯಿ ಬದುಕಿದ್ದಾರೆಯೇ? ಮೊದಲೇ ತೀರಿಕೊಂಡ ಮಕ್ಕಳು ಇದ್ದಾರೆಯೇ?", help: ["People left out here are the usual reason a case is stopped later.", "ಇಲ್ಲಿ ಹೆಸರು ಬಿಟ್ಟರೆ ಮುಂದೆ ಪ್ರಕರಣ ನಿಲ್ಲುತ್ತದೆ."], done: n3 === 3, sum: ["All three asked", "ಮೂರನ್ನೂ ಕೇಳಲಾಗಿದೆ"],
         body: `<div class="asks">${[["daughters", "All daughters, even married ones", "ಎಲ್ಲ ಹೆಣ್ಣುಮಕ್ಕಳು, ಮದುವೆಯಾದವರೂ"], ["mother", "Is the dead person's mother alive?", "ತೀರಿಕೊಂಡವರ ತಾಯಿ ಬದುಕಿದ್ದಾರೆಯೇ?"], ["predeceased", "Any child who died earlier, and their family", "ಮೊದಲೇ ತೀರಿಕೊಂಡ ಮಕ್ಕಳು, ಅವರ ಕುಟುಂಬ"]].map(([k, en, kn]) => `<label class="ask"><input type="checkbox" data-check="family.asked.${k}" ${f.asked?.[k] ? "checked" : ""}>${T(en, kn)}</label>`).join("")}</div>` },
     ];
@@ -481,15 +482,15 @@ async function loadLocalPapers() { if (LOCAL_PAPERS) return; LOCAL_PAPERS = [];
   if (LOCAL_PAPERS.length && step === "photos" && cur) render(); }
 const VIEWS = {
   // One row per paper this family needs, so the worker sees what is still to be photographed.
-  photos: (c) => { const P = c.photos || []; loadLocalPapers();
+  photos: (c) => { const P = c.photos || []; loadLocalPapers(); for (const p of P) if (p.status === "reading" && p.at < LOADED) { p.status = "failed"; delete p.stage; }
     return `<p class="help">${S("Lay it flat, all four corners in view. Vamsha reads it and compares it with the government record. No paper today? Go on; you can add it later.", "ಸಮತಟ್ಟಾಗಿ ಇಟ್ಟು ನಾಲ್ಕೂ ಮೂಲೆ ಕಾಣುವಂತೆ ತೆಗೆಯಿರಿ. ವಂಶ ಅದನ್ನು ಓದಿ ಸರ್ಕಾರಿ ದಾಖಲೆಯೊಂದಿಗೆ ಹೋಲಿಸುತ್ತದೆ. ಇಂದು ದಾಖಲೆ ಇಲ್ಲವೇ? ಮುಂದೆ ಹೋಗಿ; ನಂತರ ಸೇರಿಸಬಹುದು.")}</p>
     ${!c.land.owners?.length ? note("warn", ["Get the land record first", "ಮೊದಲು ಪಹಣಿ ತನ್ನಿ"], ["Without it there is nothing to compare with.", "ಅದಿಲ್ಲದೆ ಹೋಲಿಸಲು ಆಗದು."]) : ""}
+    ${LOCAL_PAPERS?.length ? `<section class="ready"><h2>${S("Already photographed", "ಈಗಾಗಲೇ ತೆಗೆದ ಫೋಟೋ")}</h2><div>${LOCAL_PAPERS.map((x, i) => `<button class="ready__b" data-localpaper="${i}" ${P.some((p) => p.file === x.file) ? "disabled" : ""}><img src="local-papers/${encodeURIComponent(x.file)}" alt="" width="72" height="96"><span><b>${esc(x.name)}</b><small>${P.some((p) => p.file === x.file) ? S("Added", "ಸೇರಿಸಿದೆ") : S("Tap to use this paper", "ಬಳಸಲು ಒತ್ತಿ")}</small></span></button>`).join("")}</div></section>` : ""}
     <ul class="plist">${wanted(c).map((k) => { const mine = P.map((p, i) => [p, i]).filter(([p]) => p.kind === k); const last = mine.at(-1)?.[0];
       const st = !last ? S("No photo yet", "ಫೋಟೋ ಇಲ್ಲ") : last.status === "reading" ? S("Reading…", "ಓದುತ್ತಿದೆ…") : last.status === "failed" ? S("Could not read it", "ಓದಲು ಆಗಲಿಲ್ಲ") : last.bad ? S("Does not match", "ಹೊಂದುತ್ತಿಲ್ಲ") : S("Read", "ಓದಿದೆ");
       return `<li class="prow"><div class="prow__h"><div>${T(...kindT(c, k))}<small class="${last?.bad ? "bad" : ""}">${st}</small></div>
         <label class="btn ${last ? "btn--sm" : ""}">${ic("camera", 20)} ${last ? S("Another photo", "ಮತ್ತೊಂದು ಫೋಟೋ") : S("Take photo", "ಫೋಟೋ ತೆಗೆಯಿರಿ")}<input type="file" class="shot" data-kind="${k}" accept="image/*" capture="environment"></label></div>
         ${mine.map(([p, i]) => paperCard(c, p, i)).join("")}</li>`; }).join("")}</ul>
-    ${LOCAL_PAPERS?.length ? `<div class="samples"><span class="help">${S("The family's own papers on this computer", "ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿರುವ ಕುಟುಂಬದ ದಾಖಲೆಗಳು")}</span>${LOCAL_PAPERS.map((x, i) => `<button class="btn btn--sm" data-localpaper="${i}"><img src="local-papers/${encodeURIComponent(x.file)}" alt="" loading="lazy" width="30" height="40"> ${esc(x.name)}</button>`).join("")}</div>` : ""}
     ${practising(c) ? `<div class="samples"><span class="help">${S("Made-up pages for practice (another village, so they will not match)", "ಅಭ್ಯಾಸದ ಕಾಲ್ಪನಿಕ ಪುಟಗಳು (ಬೇರೆ ಊರು, ಹೊಂದುವುದಿಲ್ಲ)")}</span>${SAMPLE_PAPERS.map(([k, f, en, kn], i) => `<button class="btn btn--sm" data-samplepaper="${i}">${S(en, kn)}</button>`).join("")}</div>` : ""}`; },
 
   // The answer first, one next action, then what is left grouped by where it gets done, then sign, print, and the road.
@@ -558,6 +559,8 @@ const FILL = {
     (c.gov ||= {}).deathCertNo ||= "D-2025-0000 (sample)"; },
   will: (c) => { c.will.has ||= "no"; },
   family: (c) => { if (!c.family.members.length) c.family = { ...sampleDied.family(), asked: { daughters: true, mother: true, predeceased: true } }; c.family.landType ||= "self"; },
+  // The photographs kept on this computer, if there are any. Stays on the step so everyone can watch them being read.
+  photos: async (c) => { await loadLocalPapers(); const left = (LOCAL_PAPERS || []).filter((x) => !(c.photos || []).some((p) => p.file === x.file)); (async () => { for (const x of left) await addLocal(x); })(); return left.length > 0; },
   papers: (c) => { for (const m of heirsOf(c)) Object.assign(m, { ...(m.age && +m.age < 18 ? { guardian: m.guardian || "Shobha" } : {}), ...(m.outside ? { outsideHow: m.outsideHow || "ekyc" } : {}), consent: m.consent && m.consent !== "pending" ? m.consent : "agree", idSeen: true, idLast4: m.idLast4 || "0000", statement: m.statement || "Agrees to the change, said in person (sample)." });
     Object.assign(c.papers, { tree: "have", treeMatches: "yes" }); (c.gov ||= {}).treeNo ||= "NK-2025-0000 (sample)"; },
 };
@@ -565,7 +568,7 @@ addEventListener("keydown", (e) => { if (!cur || !practising(C()) || $("#modal")
   if (e.key === "f" || e.key === "F") { e.preventDefault(); demoFill(e.shiftKey); } });
 async function demoFill(all = false) {
   let c = C(); if (!c) return;
-  do { const k = step; const f = FILL[k]; if (f) { c.sample = true; toast(`Sample answers: ${STEP[k].en}`, `ಮಾದರಿ ಉತ್ತರ: ${STEP[k].kn}`); await f(c); c = C(); touch(); }
+  do { const k = step; const f = all && k === "photos" ? null : FILL[k]; if (f) { c.sample = true; toast(`Sample answers: ${STEP[k].en}`, `ಮಾದರಿ ಉತ್ತರ: ${STEP[k].kn}`); const stay = await f(c); c = C(); touch(); if (stay === true) return; }
     const nx = nextOf(c, step); if (!nx) break; enter(nx); render(); scrollTo({ top: 0 });
     if (!all) break; await new Promise((r) => setTimeout(r, 350));
   } while (step !== "result");
@@ -614,6 +617,117 @@ function printDoc(kind) {
 }
 const died = (c) => c.problem === "died";
 
+// ---------- papers: photo -> straighten -> read (Sarvam, or this computer when Sarvam cannot be reached) -> fields (Lyzr reader) -> compare with Bhoomi -> checks (Lyzr skeptic) ----------
+const normName = (x) => String(x || "").toUpperCase().replace(/[^A-Z\u0C80-\u0CFF ]/g, " ").replace(/\b(BIN|W\/O|S\/O|D\/O|WIFE OF|SON OF)\b/g, " ").replace(/\s+/g, " ").trim();
+const nameHit = (a, b) => { const A = normName(a).split(" ").filter((w) => w.length > 2), B = new Set(normName(b).split(" ")); return A.length && A.filter((w) => B.has(w)).length >= Math.min(2, A.length); };
+function compareRows(c, p) {
+  const f = Object.fromEntries((p.fields || []).map((x) => [x.key, x.value])); const L = c.land; const rows = [];
+  if (p.kind === "rtc") {
+    if (f.owner) rows.push(["Owner", f.owner, L.owners?.length ? L.owners.map((o) => o.name).join("; ") : null, L.owners?.length ? L.owners.some((o) => nameHit(f.owner, o.name) || nameHit(o.name, f.owner)) : null]);
+    if (f["survey number"]) rows.push(["Survey no.", f["survey number"], L.survey || null, L.survey ? String(f["survey number"]).replace(/\s/g, "").startsWith(String(L.survey).replace(/\s/g, "")) : null]);
+    if (f.village) rows.push(["Village", f.village, L.village || null, L.village ? normName(f.village).includes(normName(L.village)) || normName(L.village).includes(normName(f.village)) : null]);
+    if (f.extent) rows.push(["Extent", f.extent, L.owners?.[L.ownerIndex ?? 0]?.extent || null, null]);
+  } else if (p.kind === "death") {
+    if (f["name of the deceased"]) rows.push(["Name", f["name of the deceased"], c.deceased.name || L.owners?.[L.ownerIndex ?? 0]?.name || null, (c.deceased.name || L.owners?.length) ? nameHit(f["name of the deceased"], c.deceased.name || L.owners[L.ownerIndex ?? 0]?.name) : null]);
+    if (f["date of death"]) rows.push(["Date of death", f["date of death"], c.deceased.dod || null, null]);
+  } else for (const [k, v] of Object.entries(f)) rows.push([k, v, null, null]);
+  return rows;
+}
+// Rows that differ from the official record. A person may clear a NAME that differs only in spelling or script;
+// a survey number or a village that differs can never be cleared here (rule R3).
+const badRows = (c, p) => compareRows(c, p).filter((r) => r[3] === false && !(p.looked && (r[0] === "Owner" || r[0] === "Name")));
+const FIELDS = { rtc: ["owner", "survey number", "village", "extent"], death: ["name of the deceased", "date of death"], will: ["testator", "date of will", "beneficiaries"], tree: ["head of family", "members"], other: ["names", "survey number"] };
+const FIELDKN = { owner: "ಮಾಲೀಕರು", "survey number": "ಸರ್ವೆ ನಂ.", village: "ಊರು", extent: "ವಿಸ್ತೀರ್ಣ", "name of the deceased": "ಮೃತರ ಹೆಸರು", "date of death": "ಮರಣ ದಿನಾಂಕ", testator: "ಉಯಿಲು ಬರೆದವರು", "date of will": "ಉಯಿಲಿನ ದಿನಾಂಕ", beneficiaries: "ಯಾರಿಗೆ", "head of family": "ಕುಟುಂಬದ ಮುಖ್ಯಸ್ಥರು", members: "ಸದಸ್ಯರು", names: "ಹೆಸರುಗಳು" };
+const LOADED = Date.now(); // a photo still "reading" from before this page was opened was cut off: say so, never spin for ever
+const ROWKN = { Owner: "ಮಾಲೀಕರು", "Survey no.": "ಸರ್ವೆ ನಂ.", Village: "ಊರು", Extent: "ವಿಸ್ತೀರ್ಣ", Name: "ಹೆಸರು", "Date of death": "ಮರಣ ದಿನಾಂಕ" };
+function paperCard(c, p, i) {
+  const rows = compareRows(c, p); const bad = badRows(c, p); const onlyName = bad.length && bad.every((r) => r[0] === "Owner" || r[0] === "Name");
+  return `<div class="pcard"><div class="pcard__h">${p.thumb ? `<img src="${p.thumb}" alt="">` : ""}<div>
+      ${p.status === "reading" ? `<p class="wait"><span class="spin"></span> ${esc(pair(p.stage || ["Reading…", "ಓದುತ್ತಿದೆ…"], S))}</p>` : ""}
+      ${p.by === "local" ? `<p class="help">${S("Read on this computer, without the online reader", "ಆನ್‌ಲೈನ್ ಓದುಗ ಇಲ್ಲದೆ ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಓದಿದೆ")}</p>` : ""}${p.sample ? `<p class="help">${S("Made-up page", "ಕಾಲ್ಪನಿಕ ಪುಟ")}</p>` : ""}<button class="link" data-delpaper="${i}">${S("Remove", "ತೆಗೆಯಿರಿ")}</button></div></div>
+      ${p.status === "failed" ? note("warn", ["Could not read this photo", "ಈ ಫೋಟೋ ಓದಲು ಆಗಲಿಲ್ಲ"], [`Take it again, flat and bright, or type the details on the other steps.`, `ಬೆಳಕಿನಲ್ಲಿ ಮತ್ತೆ ತೆಗೆಯಿರಿ, ಅಥವಾ ವಿವರವನ್ನು ಬೇರೆ ಹಂತಗಳಲ್ಲಿ ಬರೆಯಿರಿ.`]) : ""}
+      ${p.faint ? note("warn", ["Too faint for this computer to be sure", "ಈ ಕಂಪ್ಯೂಟರ್‌ಗೆ ಖಚಿತವಾಗಿ ಓದಲು ಆಗುತ್ತಿಲ್ಲ"], ["It fills nothing in from this photo. Read the paper yourself, or take the photo again in better light.", "ಈ ಫೋಟೋದಿಂದ ಏನನ್ನೂ ತುಂಬಿಲ್ಲ. ದಾಖಲೆಯನ್ನು ನೀವೇ ಓದಿ, ಅಥವಾ ಹೆಚ್ಚು ಬೆಳಕಿನಲ್ಲಿ ಮತ್ತೆ ಫೋಟೋ ತೆಗೆಯಿರಿ."]) : ""}
+      ${rows.length ? `<table class="cmp"><tr><th></th><th>${S("This paper", "ಈ ದಾಖಲೆ")}</th><th>${S("Government", "ಸರ್ಕಾರಿ")}</th><th></th></tr>${rows.map(([k, a, b, ok]) => `<tr class="${ok === false ? "bad" : ok ? "ok" : ""}"><th>${S(esc(k[0].toUpperCase() + k.slice(1)), ROWKN[k] || FIELDKN[k])}</th><td>${esc(a)}</td><td>${b == null ? "—" : esc(b)}</td><td>${ok === false ? S("Different", "ಬೇರೆ") : ok ? S("Same", "ಒಂದೇ") : ""}</td></tr>`).join("")}</table>` : ""}
+      ${bad.length ? note("bad", ["This paper differs from the government record", "ಈ ದಾಖಲೆ ಸರ್ಕಾರಿ ದಾಖಲೆಗಿಂತ ಬೇರೆ ಇದೆ"], ["Trust the government copy. Ask where this paper came from.", "ಸರ್ಕಾರಿ ಪ್ರತಿಯನ್ನೇ ನಂಬಿ. ಈ ದಾಖಲೆ ಎಲ್ಲಿಂದ ಬಂತು ಎಂದು ಕೇಳಿ."]) + (onlyName ? `<button class="btn btn--sm" data-looked="${i}">${S("I looked: same person, only the spelling differs", "ನೋಡಿದೆ: ಅದೇ ವ್ಯಕ್ತಿ, ಕಾಗುಣಿತ ಮಾತ್ರ ಬೇರೆ")}</button>` : "")
+        : p.looked ? note("ok", [`${esc(p.looked)} looked: same person, different spelling`, `${esc(p.looked)} ನೋಡಿದ್ದಾರೆ: ಅದೇ ವ್ಯಕ್ತಿ, ಕಾಗುಣಿತ ಬೇರೆ`]) : rows.some((r) => r[3]) ? note("ok", ["Same as the government record", "ಸರ್ಕಾರಿ ದಾಖಲೆಯಂತೆಯೇ ಇದೆ"]) : ""}
+      ${p.checks?.some((x) => lang !== "kn" || knOf(x.title)) ? `<div class="checks"><b>${S("Look at these before trusting it", "ನಂಬುವ ಮೊದಲು ಇವನ್ನು ನೋಡಿ")}</b>${p.checks.filter((x) => lang !== "kn" || knOf(x.title)).map((x) => `<p>${esc(S(x.title, knOf(x.title)))} <small>${esc(lang === "kn" ? knOf(x.why) || "" : x.why)}</small></p>`).join("")}</div>` : ""}
+      ${p.rejected?.length ? note("warn", ["Set aside: the reader wrote something that is not on the paper", "ದಾಖಲೆಯಲ್ಲಿ ಇಲ್ಲದ್ದನ್ನು ಬದಿಗಿಡಲಾಗಿದೆ"], p.rejected.map((x) => `${esc(S(x.key, FIELDKN[x.key]))}: “${esc(x.value)}”`).join("<br>")) : ""}
+      ${p.lines?.length ? `<details class="more"><summary>${S("Everything that was read", "ಓದಿದ್ದೆಲ್ಲ")} (${p.lines.length})</summary><pre>${esc(p.lines.join("\n"))}</pre></details>` : ""}</div>`;
+}
+const loadImg = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
+async function prepare(src) {
+  const img = await loadImg(src); const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+  let cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+  let x = cv.getContext("2d"); x.drawImage(img, 0, 0, cv.width, cv.height); const did = [];
+  try { let px = x.getImageData(0, 0, cv.width, cv.height); const page = findPage(toGrey(px.data, cv.width, cv.height), cv.width, cv.height);
+    if (page?.ok) { const out = warp(px.data, cv.width, cv.height, page.quad, { maxSide: 2000 }); if (out) { cv = document.createElement("canvas"); cv.width = out.w; cv.height = out.h; x = cv.getContext("2d"); x.putImageData(new ImageData(out.rgba, out.w, out.h), 0, 0); did.push("page corners found, angle undone"); } }
+    px = x.getImageData(0, 0, cv.width, cv.height); const sk = estimateSkew(toGrey(px.data, cv.width, cv.height), cv.width, cv.height);
+    if (sk.confident && Math.abs(sk.angle) >= 0.5) { const r = (-sk.angle * Math.PI) / 180, W = cv.width, H = cv.height; const R2 = document.createElement("canvas");
+      R2.width = Math.round(Math.abs(W * Math.cos(r)) + Math.abs(H * Math.sin(r))); R2.height = Math.round(Math.abs(W * Math.sin(r)) + Math.abs(H * Math.cos(r)));
+      const y = R2.getContext("2d"); y.fillStyle = "#fff"; y.fillRect(0, 0, R2.width, R2.height); y.translate(R2.width / 2, R2.height / 2); y.rotate(r); y.drawImage(cv, -W / 2, -H / 2); cv = R2; did.push(`text levelled ${Math.abs(sk.angle)}°`); } } catch {}
+  const t = document.createElement("canvas"); const tk = 320 / Math.max(cv.width, cv.height); t.width = Math.round(cv.width * tk); t.height = Math.round(cv.height * tk); t.getContext("2d").drawImage(cv, 0, 0, t.width, t.height);
+  return { jpeg: cv.toDataURL("image/jpeg", 0.85), thumb: t.toDataURL("image/jpeg", 0.7), did };
+}
+// Fields when the reader agent is not reachable: the label before a colon, in the paper's own words.
+function quickFields(kind, lines) {
+  const find = (re) => { for (const l of lines) { const m = l.match(re); if (m) return m[1].split(" / ").pop().trim(); } return null; };
+  const f = kind === "rtc" ? { owner: find(/(?:Khatedar|Owner)[^:]*:\s*(.+)/i), "survey number": find(/Survey No[^:]*:\s*([\w\/-]+)/i), village: find(/Village[^:]*:\s*(.+)/i), extent: find(/(?:Total extent|extent)[^:]*:\s*([\d.-]+)/i) }
+    : kind === "death" ? { "name of the deceased": find(/(?:Name of the deceased|Name)[^:]*:\s*(.+)/i), "date of death": find(/Date of death[^:]*:\s*([\d\/.-]+)/i) }
+    : kind === "will" ? { testator: find(/Testator[^:]*:\s*(.+)/i), "date of will": find(/Date of will[^:]*:\s*(.+)/i) } : {};
+  if (kind === "rtc") { // Kannada-only labels, as on old pahani and patta papers
+    f.owner ||= find(/(?:ಮಾಲೀಕರ ಹೆಸರು|ಸ್ವಾಮಿಯ ಹೆಸರು|ಖಾತೆದಾರ[^:]*)\s*:\s*(.+)/);
+    f["survey number"] ||= find(/ಸರ್ವ[ೆೇ]\s*(?:ನಂ\.?|ಸಂಖ್ಯೆ)\s*:?\s*([\d][\d\/-]*)/);
+    f.village ||= find(/ಗ್ರಾಮ(?:ದ ಹೆಸರು)?\s*:\s*(.+)/);
+    f.extent ||= find(/ವಿಸ್ತೀರ್ಣ\s*:\s*(.+)/);
+    const h = lines.findIndex((l) => /ಸರ್ವ[ೆೇ] ಸಂಖ್ಯೆ/.test(l) && /ವಿಸ್ತೀರ್ಣ/.test(l)); // table: "1. 287 2.17 ಎಕರೆ" under its header
+    const row = h >= 0 && lines[h + 1]?.match(/^\s*\d+\.?\s+([\d\/-]+)\s+(?:.*?\s)?([\d.]+\s*(?:ಎಕರೆ|ಗುಂಟೆ).*)$/);
+    if (row) { f["survey number"] ||= row[1]; f.extent ||= row[2]; }
+  }
+  return Object.entries(f).filter(([, v]) => v).map(([key, value]) => ({ key, value }));
+}
+// Reads the page on this computer. Only words it is sure of may become fields (core/ocr.mjs page gate and WORD_MIN).
+async function readHere(jpeg) {
+  const [{ ocr }, { pageGate, WORD_MIN }] = await Promise.all([import("./desk-paper.js"), import("../core/ocr.mjs")]);
+  const o = await ocr(await loadImg(jpeg)); const sure = pageGate(o).readable ? o.lines.filter((l) => l.words.every((w) => w.conf >= WORD_MIN)).map((l) => l.text) : [];
+  return { all: o.lines.map((l) => l.text), sure };
+}
+const addLocal = (x) => { const c = C(); c.nextKind = wanted(c).includes(x.kind) ? x.kind : "other"; return addPhoto(`local-papers/${encodeURIComponent(x.file)}`, false, x.file); };
+async function addPhoto(src, sample = false, file = null) {
+  const c = C(); const kind = c.nextKind || "rtc"; const p = { kind, status: "reading", stage: ["Straightening the photo…", "ಫೋಟೋ ನೇರ ಮಾಡುತ್ತಿದೆ…"], sample, ...(file ? { file } : {}), at: Date.now() };
+  const show = () => { if (cur !== c.id) return saveCases(); touch(); if (step === "photos") render(); };
+  const fail = (why) => { p.status = "failed"; p.why = why; delete p.stage; logAct("reader", "Tried to read a paper", "not read", why); agentSay("reader", ["could not read that one.", "ಓದಲು ಆಗಲಿಲ್ಲ."], { hold: 6000 }); show(); };
+  (c.photos ||= []).push(p); show();
+  let prep; try { prep = await prepare(src); } catch { return fail("this picture could not be opened"); }
+  p.thumb = prep.thumb; if (prep.did.length) logAct("reader", "Straightened the photo", "code", prep.did.join(", ")); p.stage = ["Reading the paper…", "ದಾಖಲೆ ಓದುತ್ತಿದೆ…"]; show();
+  agentSay("reader", ["is reading the paper…", "ದಾಖಲೆ ಓದುತ್ತಿದೆ…"], { working: true });
+  let r = null; if (await health()) try { r = await api("api/read", { image: prep.jpeg.split(",")[1] }, 45000); } catch {}
+  let lines = r?.a?.lines || r?.b?.lines || [], usable = lines;
+  if (lines.length) logAct("reader", `Read the ${KINDS[kind].toLowerCase()}`, r.a ? "Sarvam Vision, live" : "Bhashini, live", `${lines.length} lines`);
+  else { p.stage = ["Reading it on this computer…", "ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಓದುತ್ತಿದೆ…"]; show();
+    try { const h = await readHere(prep.jpeg); lines = h.all; usable = h.sure; } catch {}
+    if (!lines.length) return fail(r?.reason || "no words found");
+    p.by = "local"; p.faint = !usable.length; logAct("reader", `Read the ${KINDS[kind].toLowerCase()}`, "local backup", `${lines.length} lines`); }
+  p.lines = lines; lines = usable;
+  p.stage = ["Finding the name and numbers…", "ಹೆಸರು, ಸಂಖ್ಯೆ ಹುಡುಕುತ್ತಿದೆ…"]; show();
+  const fr = lines.length ? await agent("reader", { kind, lines, keys: FIELDS[kind] }, "reader", ["is finding the name and numbers…", "ಹೆಸರು, ಸಂಖ್ಯೆ ಹುಡುಕುತ್ತಿದೆ…"]) : {};
+  // Code gate: keep an agent's value only if it is printed on the paper; anything else is set aside and named.
+  // Whole value only: "17 ಎಕರೆ" cut from "2.17 ಎಕರೆ" does not count.
+  const onPaper = (v) => { const n = (x) => String(x).replace(/\s+/g, " ").trim(); const e = n(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(^|[^\\d./])${e}($|[^\\d./])`); return !!n(v) && lines.some((l) => re.test(n(l))); };
+  const said = fr.out?.fields?.filter((x) => x.value) || [];
+  p.fields = said.filter((x) => onPaper(x.value)); p.rejected = said.filter((x) => !onPaper(x.value));
+  for (const q of quickFields(kind, lines)) if (!p.fields.some((x) => x.key === q.key)) p.fields.push(q);
+  if (p.rejected.length) logAct("reader", "Set aside the agent's reading", "code check", p.rejected.map((x) => `${x.key}: "${x.value}" is not on the paper`).join("; "));
+  p.stage = ["Comparing with Bhoomi…", "ಭೂಮಿಯೊಂದಿಗೆ ಹೋಲಿಸುತ್ತಿದೆ…"]; show();
+  const ck = await agent("skeptic", { kind, fields: Object.fromEntries(p.fields.map((x) => [x.key, x.value])) }, "skeptic", ["is looking for what to doubt…", "ಅನುಮಾನದ ಅಂಶ ನೋಡುತ್ತಿದೆ…"]);
+  p.checks = ck.out?.checks || [];
+  const bad = compareRows(c, p).filter((x) => x[3] === false).length;
+  if (bad) logAct("skeptic", "Compared the paper with Bhoomi", "code check", `${bad} field(s) do not match the official record`);
+  else if (compareRows(c, p).some((x) => x[3])) logAct("skeptic", "Compared the paper with Bhoomi", "code check", "matches the official record");
+  agentSay("skeptic", bad ? ["This paper differs from Bhoomi. Look closely.", "ಈ ದಾಖಲೆ ಭೂಮಿಗಿಂತ ಬೇರೆ ಇದೆ. ಗಮನಿಸಿ."] : p.faint ? ["Too faint. Read it yourself.", "ಮಸುಕಾಗಿದೆ. ನೀವೇ ಓದಿ."] : ["Read. Check the table.", "ಓದಿದೆ. ಪಟ್ಟಿ ನೋಡಿ."], { hold: 7000 });
+  p.status = "read"; delete p.stage; show();
+}
+
 // ---------- actions ----------
 // Where a record came from, said plainly: live now, or the last real answer this desk got from the portal.
 function fromWhere(r, portal) {
@@ -655,6 +769,14 @@ async function checkCourt() {
   logAct("bhoo", "Checked revenue court cases", r.status === "fetched" ? (r.source === "saved" ? "e-Chawadi, saved copy" : "e-Chawadi, live") : "not reached", r.status === "fetched" ? r.summary : r.reason);
   agentSay("bhoo", r.status === "fetched" ? ["e-Chawadi answered. You confirm.", "ಇ-ಚಾವಡಿ ಉತ್ತರಿಸಿದೆ. ನೀವು ಖಚಿತಪಡಿಸಿ."] : ["could not check court cases.", "ಪ್ರಕರಣ ನೋಡಲು ಆಗಲಿಲ್ಲ."], { hold: 6000 });
   touch(); render();
+}
+// Voice only fills the box; the worker reads it before anything is made of it.
+const micIn = () => `${ic("mic", 22)} ${hearing() ? S("Stop", "ನಿಲ್ಲಿಸಿ") : S("Speak in Kannada", "ಕನ್ನಡದಲ್ಲಿ ಮಾತಾಡಿ")}`;
+function listenToFamily() {
+  if (hearing()) return stopHearing(); hush(); const c = C(), before = $("#said").value.trim();
+  const show = () => { const b = $("[data-act=mic]"); if (b) { b.innerHTML = micIn(); b.classList.toggle("on", hearing()); } };
+  startHearing({ server, say: (t) => { c.family.said = `${before} ${t}`.trim(); const box = $("#said"); if (box) box.value = c.family.said; }, done: (why) => { show(); saveCases(); toast(...HEARD[why || "ok"]); } });
+  if (hearing()) { show(); $("#say").hidden = true; } // the button says it is listening; nothing may cover the words
 }
 async function runIntake() {
   const c = C(); const text = $("#said")?.value.trim(); c.family.said = text; touch();
@@ -724,14 +846,14 @@ function tour() {
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-say],[data-lang],[data-okq],[data-leave],[data-edit],[data-consent],[data-looked],[data-samplepaper],[data-localpaper],[data-delpaper],[data-act],[data-go],[data-pick],[data-open],[data-owner],[data-mp],[data-doc],[data-choice],[data-problem],[data-sample]"); if (!t || t === document.documentElement) return;
   const c = C(); const a = t.dataset;
-  if (a.say) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(a.say); u.voice = voice; u.lang = "kn-IN"; u.rate = .9; speechSynthesis.speak(u); return; }
+  if (a.say) { if (speaking()) return hush(); t.classList.add("on"); readAloud(a.say, server).then((ok) => { t.classList.remove("on"); if (!ok) toast(...NO_VOICE); }); return; }
   if (a.lang) { lang = a.lang; localStorage.setItem(LS.lang, JSON.stringify(lang)); if ($("#pf")) worker = worker || null; return render(); }
   if (a.go) return go(a.go, a.q || null);
   if (a.edit) { edit = a.edit; delete c.okd?.[`${step}.${a.edit}`]; saveCases(); render(); return focusQ(); }
   if (a.okq) { const x = QS[step](c).find((q) => q.id === a.okq); const id = `${step}.${a.okq}`; if (x.done) (c.okd ??= {})[id] = true; else (c.left ??= {})[id] = true; edit = null; saveCases(); render(); return focusQ(); }
   if (a.leave) { (c.left ??= {})[`${step}.${a.leave}`] = true; edit = null; saveCases(); render(); return focusQ(); }
   if (a.consent) { c.consent = a.consent === "1"; c.refused = a.consent === "0"; return answered(); }
-  if (a.localpaper != null) { const x = LOCAL_PAPERS[+a.localpaper]; c.nextKind = x.kind; return addPhoto(`local-papers/${encodeURIComponent(x.file)}`, false); }
+  if (a.localpaper != null) return addLocal(LOCAL_PAPERS[+a.localpaper]);
   if (a.samplepaper != null) { const [k, f] = SAMPLE_PAPERS[+a.samplepaper]; c.nextKind = wanted(c).includes(k) ? k : "other"; return addPhoto(f, true); }
   if (a.delpaper != null) { c.photos.splice(+a.delpaper, 1); touch(); return render(); }
   if (a.looked != null) { c.photos[+a.looked].looked = worker.name; logAct("skeptic", "Cleared a name that differs only in spelling", "by a person", worker.name); touch(); return render(); }
@@ -770,7 +892,8 @@ document.addEventListener("click", (e) => {
     case "delM": c.family.members = c.family.members.filter((m) => m.id !== a.id && m.parentId !== a.id); touch(); return render();
     case "addWb": (c.will.beneficiaries ??= []).push({ name: "", gets: "" }); touch(); return render();
     case "delWb": c.will.beneficiaries.splice(+a.n, 1); touch(); return render();
-    case "intake": return runIntake();
+    case "intake": stopHearing(); return runIntake();
+    case "mic": return listenToFamily();
     case "explain": return explain();
     case "consentMsgs": return consentMsgs();
     case "objection": c.track.objection = !c.track.objection; touch(); return render();
@@ -797,5 +920,5 @@ document.addEventListener("change", (e) => {
 addEventListener("keydown", (e) => { if (e.key === "Escape" && worker && $("#modal").innerHTML) { $("#modal").innerHTML = ""; $("#tourBtn").focus(); } });
 
 // ---------- boot ----------
-render(); findVoice();
+render(); globalThis.speechSynthesis?.getVoices(); // asks the browser to load its list of voices before the first tap
 health().then(() => chrome());

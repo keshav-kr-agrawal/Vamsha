@@ -8,6 +8,8 @@ import { imageSignals } from "../core/imagesig.mjs";
 import { reportPdf } from "../core/report.mjs";
 import { QUESTIONS, questionsFor } from "../core/facts.mjs";
 import { citeText } from "../core/law.mjs";
+import { readAloud, speaking, hush } from "./speak.js";
+import { startHearing, stopHearing, hearing, HEARD, NO_VOICE } from "./listen.js";
 import { deskChecks } from "../core/deskchecks.mjs";
 import { NK_SERVICE, nkAffidavit, nkState, certificateCheck, declaredHeirs, parseHeirs, filingPack, filingPdf } from "../core/filing.mjs";
 import { STAGES, trackState } from "../core/tracker.mjs";
@@ -358,7 +360,6 @@ function valueBox(s) {
 }
 
 // ---------- how Vamsha worked this out: the helpers, the live records, the checks, the log ----------
-const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
 const SRC = [["rtc", "RTC from Bhoomi", "ಭೂಮಿಯಿಂದ ಪಹಣಿ"], ["mutation", "Mutation extract", "ಖಾತೆ ಬದಲಾವಣೆ ಪ್ರತಿ"], ["rccms", "Court cases (e-Chawadi)", "ಪ್ರಕರಣಗಳು (ಇ-ಚಾವಡಿ)"], ["mutationStatus", "Mutation status (e-Chawadi)", "ಬದಲಾವಣೆ ಸ್ಥಿತಿ (ಇ-ಚಾವಡಿ)"], ["epouti", "e-Pauti (e-Chawadi)", "ಇ-ಪೌತಿ (ಇ-ಚಾವಡಿ)"]];
 const JOB = { manager: ["Picks the next helper", "ಮುಂದಿನ ಸಹಾಯಕ ಯಾರು ಎಂದು ಆರಿಸುತ್ತದೆ"], intake: ["Lists the family from what they said", "ಹೇಳಿದ ಮಾತಿನಿಂದ ಕುಟುಂಬದ ಪಟ್ಟಿ"], records: ["Says which records to fetch", "ಯಾವ ದಾಖಲೆ ತರಬೇಕು ಎಂದು ಹೇಳುತ್ತದೆ"], law_router: ["Explains the answer", "ಉತ್ತರವನ್ನು ವಿವರಿಸುತ್ತದೆ"], planner: ["Plans the steps", "ಹೆಜ್ಜೆ ಯೋಜಿಸುತ್ತದೆ"], consent: ["Writes to each heir", "ಪ್ರತಿ ವಾರಸುದಾರರಿಗೆ ಬರೆಯುತ್ತದೆ"], tracker: ["Watches the filing", "ಅರ್ಜಿ ಗಮನಿಸುತ್ತದೆ"], lender_writer: ["Writes the bank summary", "ಬ್ಯಾಂಕಿಗೆ ಸಾರಾಂಶ"], explainer: ["Writes to the family", "ಕುಟುಂಬಕ್ಕೆ ಬರೆಯುತ್ತದೆ"], reader: ["Reads the paper again", "ದಾಖಲೆ ಮತ್ತೆ ಓದುತ್ತದೆ"], skeptic: ["Doubts the paper", "ದಾಖಲೆಯನ್ನು ಅನುಮಾನಿಸುತ್ತದೆ"], will_checker: ["Lists what to see in the will", "ಉಯಿಲಿನಲ್ಲಿ ನೋಡಬೇಕಾದದ್ದು"], readers: ["Compares two readings", "ಎರಡು ಓದು ಹೋಲಿಸುತ್ತದೆ"] };
 const EV = { open: ["opened the case", "ಪ್ರಕರಣ ತೆರೆದರು"], paper: ["added a paper", "ದಾಖಲೆ ಸೇರಿಸಿದರು"], identity: ["recorded the identity check", "ಗುರುತು ದಾಖಲಿಸಿದರು"], identity_review: ["checked the identity", "ಗುರುತು ಪರಿಶೀಲಿಸಿದರು"], will_mark: ["checked the will", "ಉಯಿಲು ಪರಿಶೀಲಿಸಿದರು"], fact: ["recorded an answer", "ಉತ್ತರ ದಾಖಲಿಸಿದರು"], clear: ["cleared a point, with a reason", "ಕಾರಣ ಬರೆದು ಒಪ್ಪಿದರು"], consent: ["recorded an heir's consent", "ವಾರಸುದಾರರ ಒಪ್ಪಿಗೆ ದಾಖಲಿಸಿದರು"], track: ["recorded what the office said", "ಕಚೇರಿ ಹೇಳಿದ್ದನ್ನು ದಾಖಲಿಸಿದರು"], nk: ["Nadakacheri application", "ನಾಡಕಚೇರಿ ಅರ್ಜಿ"], record: ["fetched an official record", "ಸರ್ಕಾರಿ ದಾಖಲೆ ತಂದರು"], dpdp: ["recorded the family's consent", "ಕುಟುಂಬದ ಒಪ್ಪಿಗೆ ದಾಖಲಿಸಿದರು"], agent: ["a helper answered", "ಸಹಾಯಕ ಉತ್ತರಿಸಿತು"] };
@@ -375,9 +376,9 @@ function drawBehind(s, v) {
   <div class="fold">
   <details id="bh1" open><summary>${S("The helpers (Lyzr)", "ಸಹಾಯಕರು (Lyzr)")}</summary>
     <label class="f"><span class="fl">${S("What the family says, in their own words", "ಕುಟುಂಬ ಹೇಳುವುದು, ಅವರದೇ ಮಾತಿನಲ್ಲಿ")}</span><textarea id="ixText" rows="3">${esc(s.facts.intakeTranscript?.value || "")}</textarea></label>
-    <p class="row0">${SR ? btn(S("Speak in Kannada", "ಕನ್ನಡದಲ್ಲಿ ಮಾತಾಡಿ"), "mic", "btn--sm") : ""}${btn(S("Save the words", "ಮಾತು ಉಳಿಸಿ"), "saveWords", "btn--sm")}${btn(S("Run the helpers", "ಸಹಾಯಕರನ್ನು ಓಡಿಸಿ"), "manager", "btn--go btn--sm")}</p>
+    <p class="row0">${btn(micLabel(), "mic", "btn--sm")}${btn(S("Save the words", "ಮಾತು ಉಳಿಸಿ"), "saveWords", "btn--sm")}${btn(S("Run the helpers", "ಸಹಾಯಕರನ್ನು ಓಡಿಸಿ"), "manager", "btn--go btn--sm")}</p>
     ${lastRun ? `<ol class="hops">${lastRun.hops.map((h) => `<li><b>${S(...(JOB[h.job] || [h.job, h.job]))}</b><small>${esc(agentName(h.component))}${(h.notes || []).length ? `. ${S("The code corrected its answer.", "ತಂತ್ರಾಂಶ ಅದರ ಉತ್ತರ ಸರಿಪಡಿಸಿದೆ.")}` : ""}</small></li>`).join("")}</ol>
-      ${law ? `<div class="msg"><p>${esc(S(law.out.en, law.out.kn))}</p>${"speechSynthesis" in window && lang === "kn" ? btn("ಓದಿ ಹೇಳಿ", "sayKn", "btn--sm") : ""}</div>` : ""}
+      ${law ? `<div class="msg"><p>${esc(S(law.out.en, law.out.kn))}</p>${lang === "kn" ? btn("ಓದಿ ಹೇಳಿ", "sayKn", "btn--sm") : ""}</div>` : ""}
       ${plan ? `<h3>${S("The plan", "ಯೋಜನೆ")}</h3><ol class="plan">${plan.out.steps.map((x) => S(x, kn(x))).filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
       ${intake?.out.heirs.length ? `<h3>${S("The family, as heard", "ಕೇಳಿದಂತೆ ಕುಟುಂಬ")}</h3><p>${intake.out.heirs.map((h) => `${E(h.rel)}: ${raw(h.name)}`).join(", ")}</p>${intake.out.ask.map((a) => `<p class="help">${E(a)}</p>`).join("")}${btn(S("I checked it. Use this list", "ನಾನು ನೋಡಿದೆ. ಈ ಪಟ್ಟಿ ಬಳಸಿ"), "useIntake", "btn--sm")}` : ""}
       ${cons?.out.messages?.length ? `<h3>${S("Message to each heir", "ಪ್ರತಿ ವಾರಸುದಾರರಿಗೆ ಸಂದೇಶ")}</h3>${cons.out.messages.map((m) => `<p class="msg"><b>${raw(m.name)}</b> ${esc(S(m.en || m.kn, m.kn))}</p>`).join("")}` : ""}` : ""}</details>
@@ -398,12 +399,14 @@ async function managerRun() {
   wait(""); save(); redraw();
 }
 // Voice is for telling the story and for reading an explanation aloud. Never for identity, never for an approval.
+const micLabel = () => hearing() ? S("Stop", "ನಿಲ್ಲಿಸಿ") : S("Speak in Kannada", "ಕನ್ನಡದಲ್ಲಿ ಮಾತಾಡಿ");
 function listen() {
-  const r = new SR(); r.lang = "kn-IN"; r.interimResults = false; r.maxAlternatives = 1;
-  r.onresult = (e) => { const t = [...e.results].map((x) => x[0].transcript).join(" "); $("#ixText").value = ($("#ixText").value + " " + t).trim(); toast(S("Heard. Read it and correct it before you save.", "ಕೇಳಿದೆ. ಉಳಿಸುವ ಮೊದಲು ಓದಿ ಸರಿಪಡಿಸಿ.")); };
-  r.onerror = () => toast(S("Could not hear. Type instead.", "ಕೇಳಿಸಲಿಲ್ಲ. ಬರೆಯಿರಿ.")); r.start(); toast(S("Listening…", "ಕೇಳುತ್ತಿದೆ…"));
+  if (hearing()) return stopHearing(); const no = dpdpRefuse(st(), { type: "paper" }); if (no) return toast(K(no)); hush(); const before = $("#ixText").value.trim();
+  const show = () => { const b = $("[data-do=mic]"); if (b) b.textContent = micLabel(); };
+  startHearing({ server: api, say: (t) => { const box = $("#ixText"); if (box) box.value = `${before} ${t}`.trim(); }, done: (why) => { show(); toast(S(...HEARD[why || "ok"])); } });
+  show(); if (hearing()) toast(S("Listening…", "ಕೇಳುತ್ತಿದೆ…"));
 }
-function sayKn(text) { const u = new SpeechSynthesisUtterance(text); u.lang = "kn-IN"; const v = speechSynthesis.getVoices().find((x) => /kn/i.test(x.lang)); if (v) u.voice = v; else toast(S("No Kannada voice on this device. Read it aloud yourself.", "ಈ ಸಾಧನದಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಇಲ್ಲ. ನೀವೇ ಓದಿ ಹೇಳಿ.")); speechSynthesis.speak(u); }
+function sayKn(text) { if (speaking()) return hush(); readAloud(text, api).then((ok) => { if (!ok) toast(S(...NO_VOICE)); }); }
 async function twoReaders(id) {
   const p = st().papers[id], img = images.get(id); if (!p || !img) return; const { agreement } = await import("../core/readers.mjs");
   let A = { lines: p.ocr.lines.map((l) => l.text), component: "Tesseract in this browser (reader A stand-in: no Sarvam key)" }, B = null, reason = "";

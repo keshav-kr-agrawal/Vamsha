@@ -8,6 +8,7 @@ import { lyzrConfig, runAgent, AGENTS, forgetCase } from "./core/agents.mjs";
 import { selfTest } from "./core/selftest.mjs";
 import { fetchRecord, SOURCES } from "./core/records.mjs";
 import { refuse } from "./core/case.mjs";
+import { voiceConfig, hear, speak } from "./core/voice.mjs";
 import { readerConfig, readWithSarvam, readWithBhashini } from "./core/readers.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -18,7 +19,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".mjs": "text/javascript; c
 const MOUNTS = [["/core/", path.join(root, "core")], ["/data/", path.join(root, "test/fixtures")], ["/data/", path.join(root, "bench")], ["/", path.join(root, "web")]];
 const lyzr = lyzrConfig();
 const json = (res, code, body) => { res.writeHead(code, { "content-type": TYPES[".json"], "cache-control": "no-store" }); res.end(JSON.stringify(body)); };
-async function body(req) { let s = ""; for await (const c of req) { s += c; if (s.length > 2e6) throw new Error("too large"); } return s ? JSON.parse(s) : {}; }
+async function body(req, max = 2e6) { let s = ""; for await (const c of req) { s += c; if (s.length > max) throw new Error("too large"); } return s ? JSON.parse(s) : {}; }
 // The durable store is optional: if node:sqlite can't open the file (read-only host), the desk keeps its browser copy.
 let store = null;
 try { const { openStore } = await import("./core/store.mjs"); store = openStore(process.env.VAMSHA_DB || path.join(root, "vamsha.db")); } catch (e) { console.warn("case store off:", e.message); }
@@ -27,7 +28,7 @@ const runtime = lyzr ? "server · Lyzr agents" : "server · local agents (no Lyz
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x"); const p = decodeURIComponent(url.pathname);
   try {
-    if (p === "/api/health") return json(res, 200, { ok: true, store: !!store, agents: lyzr ? "lyzr" : "local", runtime, lyzrAgents: Object.values(AGENTS).map((a) => a.lyzrName) });
+    if (p === "/api/health") return json(res, 200, { ok: true, store: !!store, voice: !!voiceConfig(), agents: lyzr ? "lyzr" : "local", runtime, lyzrAgents: Object.values(AGENTS).map((a) => a.lyzrName) });
     if (p.startsWith("/api/agent/") && req.method === "POST") {
       const job = p.split("/").pop(); if (!AGENTS[job]) return json(res, 404, { error: "no such agent" });
       const b = await body(req); return json(res, 200, await runAgent(job, b.input, { lyzr, caseId: String(b.caseId || "case").slice(0, 60) }));
@@ -72,10 +73,15 @@ const server = http.createServer(async (req, res) => {
     }
     // Two readers for one page image. A reader without a key, or one that fails, is reported absent with the reason.
     if (p === "/api/read" && req.method === "POST") {
-      const b = await body(req); const rc = readerConfig(); const why = [];
+      const b = await body(req, 12e6); const rc = readerConfig(); const why = [];
       const a = rc.sarvam ? await readWithSarvam(rc.sarvam, b.image).catch((e) => { why.push(`reader A: ${e.message}`); return null; }) : (why.push("reader A: no SARVAM_API_KEY"), null);
       const bb = rc.bhashini ? await readWithBhashini(rc.bhashini, b.image).catch((e) => { why.push(`reader B: ${e.message}`); return null; }) : (why.push("reader B: no BHASHINI keys"), null);
       return json(res, 200, { a, b: bb, reason: why.join("; ") });
+    }
+    // Kannada voice (Sarvam). Neither the recording nor the text is kept here.
+    if ((p === "/api/hear" || p === "/api/speak") && req.method === "POST") {
+      const b = await body(req); const vc = voiceConfig(); if (!vc) return json(res, 503, { error: "no SARVAM_API_KEY" });
+      try { return json(res, 200, p === "/api/hear" ? await hear(vc, b) : await speak(vc, b.text)); } catch (e) { return json(res, 502, { error: e.message }); }
     }
     // Real family papers kept on this machine only (local-records/papers, git-ignored), for showing the reader live.
     // A clone of the repo has none, so the desk shows no such buttons there. papers.json, if present, names them.

@@ -146,11 +146,24 @@ const SANITISE = {
 
 // ---------- local fallbacks (deterministic) ----------
 const KN_COLOUR = { GREEN: "ಹಸಿರು", AMBER: "ಹಳದಿ", RED: "ಕೆಂಪು", "NO PATH": "ದಾರಿ ಇಲ್ಲ" };
+// Kannada, as people say it: "ಹೆಂಡತಿ ಗೌರಮ್ಮ, ಮಗ ಮಹೇಶ್" or "ಗೌರಮ್ಮ ಹೆಂಡತಿ, ಮಹೇಶ್ ಮಗ". Speech has no commas, so the first word
+// that carries meaning tells which way round it is. One name per relation word; a person checks every name.
+const KN_REL = [["Wife", /^(ಹೆಂಡತಿ|ಪತ್ನಿ)(ಯ)?$/], ["Husband", /^(ಗಂಡ|ಪತಿ)(ನ|ಯ)?$/], ["Daughter", /^(ಮಗಳು|ಮಗಳ)$/], ["Son", /^(ಮಗ|ಮಗನ)$/], ["Mother", /^(ತಾಯಿ|ಅಮ್ಮ)(ಯ|ನ)?$/], ["Father", /^(ತಂದೆ|ಅಪ್ಪ)(ಯ|ನ)?$/]];
+const KN_SKIP = /^(ನನ್ನ|ನಮ್ಮ|ಅವರ|ಅವನ|ಅವಳ|ಅವರು|ಇವರು|ಹೆಸರು|ಒಬ್ಬ|ಒಬ್ಬಳು|ಒಬ್ಬರು|ಇನ್ನೊಬ್ಬ|ಇನ್ನೊಬ್ಬಳು|ಮತ್ತೊಬ್ಬ|ಮತ್ತೊಬ್ಬಳು|ದೊಡ್ಡ|ಚಿಕ್ಕ|ಮೊದಲ|ಎರಡನೇ|ಮೂರನೇ|ಇದ್ದಾರೆ|ಇದ್ದಾಳೆ|ಇದ್ದಾನೆ|ಆಮೇಲೆ|ನಂತರ|ಹಾಗೂ|ಮತ್ತು|ಅಂತ|ಎಂದು|ಕೂಡ|ಮೃತರ)$/;
+function knHeirs(text) {
+  const out = [];
+  for (const part of String(text || "").split(/[,.;:\n]|\sಮತ್ತು\s|\sಹಾಗೂ\s/)) {
+    const w = (part.match(/[\u0C80-\u0CFF\u200C\u200D]+/g) || []).filter((x) => !KN_SKIP.test(x)).map((x) => ({ x, rel: KN_REL.find(([, re]) => re.test(x))?.[0] }));
+    const after = !!w[0]?.rel; w.forEach((t, i) => { const n = t.rel && w[i + (after ? 1 : -1)]; if (n && !n.rel) out.push({ rel: t.rel, name: n.x }); });
+  }
+  return out;
+}
 const LOCAL = {
   manager: ({ allowed }) => ({ next: allowed[0] || "done", why: "local manager: the first hop the code allows, in the plan's order" }),
   intake: ({ transcript }) => {
     const heirs = []; const re = /\b(wife|husband|son|daughter|mother|father)\s*[:\-]?\s*([A-Z][a-z]+)/gi; let m;
     while ((m = re.exec(String(transcript || "")))) heirs.push({ rel: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), name: m[2] });
+    for (const h of knHeirs(transcript)) if (!heirs.some((x) => x.name === h.name)) heirs.push(h);
     const ask = heirs.some((h) => h.rel === "Daughter") ? [] : ["Ask directly: did the deceased have any daughters, married or not?"];
     return { heirs, ask: [...ask, "Ask: is the mother of the deceased alive?", "Ask: did any child die earlier, leaving children?"] };
   },
