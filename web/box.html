@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="kn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-kn="ವಂಶ ಪೆಟ್ಟಿಗೆ" data-en="The Vamsha Box">ವಂಶ ಪೆಟ್ಟಿಗೆ</title>
+<meta name="description" content="A family's case, encrypted, in a box that opens only when two people enter their codes.">
+<meta name="theme-color" content="#f7c51e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<script src="js/lang.js"></script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/box.css">
+</head>
+<body>
+<header class="bar">
+  <span class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="4"/><text x="20" y="28" text-anchor="middle" font-size="22" font-weight="600">ವ</text></svg><span data-kn>ವಂಶ ಪೆಟ್ಟಿಗೆ</span><span data-en>Vamsha Box</span></span>
+  <button class="who" id="who" type="button" hidden></button>
+  <button class="lang" type="button" data-langtoggle></button>
+</header>
+<p class="lost" id="lost" role="status" hidden><span data-kn>ಪೆಟ್ಟಿಗೆ ಉತ್ತರಿಸುತ್ತಿಲ್ಲ. ವೈ-ಫೈ ನೋಡಿ.</span><span data-en>The box is not answering. Check the Wi-Fi.</span></p>
+<main id="view"></main>
+<script type="module" src="js/box.js"></script>
+</body>
+</html>

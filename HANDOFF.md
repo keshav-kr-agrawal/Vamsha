@@ -1,5 +1,17 @@
 # HANDOFF (keep current)
 
+## 27 Dec 2026, the Vamsha Box on a Raspberry Pi 3B, for the finale (branch `claude/clever-mendel-ml6vo0`)
+A box that carries a café's cases, encrypted, and opens only when two people each enter their code. Stage guide: `docs/vamsha-box.md`.
+- **Code:** `core/box.mjs` (AES-256-GCM; key from both codes with scrypt, memory only), `/api/box/*` in `server.mjs`, on only with
+  `VAMSHA_BOX=1` and only over HTTPS, `web/box.html` for phones, `/box?screen=1` for the big screen, `scripts/pi-setup.sh` for the Pi.
+- **In box mode** the server has no API keys, no case store and no record fetching, so nothing about a family reaches the card unencrypted.
+- **Tested in the cloud session:** `npm test` (138), and a browser walk with two phones, a big screen and an onlooker, in both languages:
+  one code, two codes, wrong code, lock, adding a case, a killed server. **NOT tested there:** the setup script, the Wi-Fi and the speed on a real Pi.
+- **Limits:** 6-digit codes can be tried one by one by someone holding the card and enough computers; one person who knows both codes can
+  enter both; a forgotten code can't be recovered; the certificate is self-made, so each phone warns once. The Kannada is a draft.
+- **Deck:** `node scripts/deck.mjs` now writes `submission/Vamsha-Finale.pdf`; the submitted PDF is unchanged.
+
+
 
 ## 26 Dec 2026, one language at a time, a checking desk with a flow, a self-test you can watch (branch `claude/peaceful-pascal-npjuz9`)
 - **Language.** Every page is fully Kannada or fully English, with one switch in the header that all pages and tabs share (`web/js/lang.js`, key `vamsha.lang`, Kannada first). Fixed text carries `data-kn` / `data-en`; `core/desk-kn.mjs` gives the Kannada for every text the rules produce (display only: rules, log and PDF stay English). Values read from a paper are never translated. `test/desk-kn.test.mjs` fails if a rule text has no Kannada; `test/pages.test.mjs` fails if a page misses one language or links to a missing file.
@@ -304,7 +316,7 @@ Built on v1, so it was merged like this:
   assumptions; under R1 they should become flags before they reach the desk.
 
 ## Decisions to keep
-- No Raspberry Pi: OCR already runs offline in the browser; a Pi 3 is slower; fraud is stopped by the diff and two people.
+- No Raspberry Pi **for reading papers or catching fraud** (the Vamsha Box, 27 Dec, only carries cases): OCR already runs offline in the browser; a Pi 3 is slower; fraud is stopped by the diff and two people.
 - Never compute shares. Never take voice as input. Never let an agent clear or approve anything.
 - Old-script or garbled pages are gated whole; misread names are caught by format checks, not trusted on confidence.
 

@@ -158,8 +158,8 @@ handwriting are harder, which is why Vamsha sends doubtful values to a person.
 - It does not approve a will or an identity. Only a person can.
 - It does not connect directly to government systems. There is no open API, so the operator fetches the official RTC.
 - It does not match faces with Aadhaar, because that needs a UIDAI licence.
-- It does not use special hardware. We considered a Raspberry Pi and found no real benefit: the reading already runs
-  offline in the browser.
+- It does not need special hardware. Reading papers and catching fraud run on any laptop or phone. The optional Vamsha
+  Box (a Raspberry Pi) does one other job: it carries a café's cases, encrypted, to places with no internet.
 - It does not decide who owns the land. That is the job of the revenue office and the courts.
 
 ## 9. Business model (simple)

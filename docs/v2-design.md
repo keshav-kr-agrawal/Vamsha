@@ -35,7 +35,10 @@ After the mentor review, Vamsha v1 doesn't hold up in the real world:
 | 7 | Voice used as proof | **Removed.** Identity uses only a video KYC-style liveness check (random head-turn order and a random phrase), recorded and reviewed by a person against the ID card photo. There's no voice input of facts, no voice consent and no voice will. | Uses the same kind of check RBI allows for video KYC; nothing weaker. | A grep or UI test that no speech-to-text feeds a case field. A clip with a mismatched phrase is marked by the reviewer, never auto-passed. |
 | 8 | Demo oversells | **Grounded video:** a single take of real interactions on synthetic paper images; every claim on screen is shown working. A limits slide says what Vamsha doesn't do. | Judges see what works, and it holds up when they try it. | The demo script is cross-checked against the self-test; every step is listed in `npm run selftest`. |
 
-## 2c. Hardware (Raspberry Pi 3): decided **not to include**
+## 2c. Hardware (Raspberry Pi 3): decided **not to include** for reading papers
+**Update, 27 Dec 2026:** this still holds for reading papers and catching fraud. The Pi now has a different job, the Vamsha
+Box: carrying cases, encrypted, to places with no internet. See `docs/vamsha-box.md`.
+
 We considered a Pi 3 as an offline booth or document camera at the JanAI Café. It gives no meaningful gain:
 - **Privacy:** Tesseract already runs offline in the browser, so papers never leave the operator's machine except for Lyzr calls, which need internet whichever device runs them.
 - **Speed:** a Pi 3 (1 GB RAM) runs Kannada OCR far slower than the operator's laptop or phone.

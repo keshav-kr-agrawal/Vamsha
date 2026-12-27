@@ -1,0 +1,61 @@
+/* The Vamsha Box: a tin trunk with two padlocks, on the café desk's turmeric table. The trunk is the status: a padlock
+   turns stamp violet when its person's code is in, and the lid lifts only when both are. Same colours as cafe.css. */
+:root {
+  --y: oklch(0.853 0.17 88); --y-100: oklch(0.96 0.06 94); --y-300: oklch(0.91 0.125 92);
+  --ink: oklch(0.21 0.02 85); --soft: oklch(0.42 0.022 85); --rule: oklch(0.88 0.012 90);
+  --red: oklch(0.50 0.19 27); --leaf: oklch(0.44 0.10 150); --leaf-d: oklch(0.36 0.09 150); --stamp: oklch(0.43 0.17 292);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html { background: var(--y); -webkit-text-size-adjust: 100%; }
+body { font: 400 18px/1.45 var(--font); color: var(--ink); min-height: 100svh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; } h1:focus { outline: none; }
+h1 { font-size: 32px; line-height: 1.14; font-weight: 750; font-stretch: 106%; text-wrap: balance; } h2 { font-size: 21px; font-weight: 700; }
+html[lang=kn] h1 { font-size: 29px; line-height: 1.26; }
+ul, ol { list-style: none; }
+
+.bar { display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 16px 6px; }
+.logo { margin-right: auto; display: flex; align-items: center; gap: 9px; font-weight: 750; font-size: 20px; min-height: 48px; white-space: nowrap; } .logo svg { width: 34px; height: 34px; } .logo rect { fill: var(--ink); } .logo text { fill: var(--y); font-family: var(--font); }
+.who { min-height: 48px; padding: 0 10px; background: none; font-weight: 600; font-size: 16px; text-decoration: underline; text-underline-offset: 5px; }
+.lang { display: flex; padding: 4px; border-radius: 12px; background: oklch(0.21 0.02 85 / .12); min-height: 44px; font-size: 14px; } .lang span { display: grid; place-items: center; padding: 0 8px; border-radius: 9px; } .lang .on { background: var(--ink); color: #fff; font-weight: 600; }
+.lost { background: var(--red); color: #fff; font-weight: 600; text-align: center; padding: 10px 16px; }
+main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 520px; margin: 0 auto; padding: 4px 18px calc(16px + env(safe-area-inset-bottom)); }
+
+/* the trunk */
+.trunk { display: block; width: 100%; overflow: visible; } .trunk .body { fill: var(--leaf); } .trunk .lid { fill: var(--leaf); } .trunk .rib { stroke: var(--leaf-d); stroke-width: 5; fill: none; } .trunk .edge { fill: var(--leaf-d); }
+.trunk .in { fill: var(--ink); } .trunk .sheet { fill: #fff; } .trunk .ln { stroke: var(--rule); stroke-width: 4; stroke-linecap: round; }
+.trunk .lidg, .trunk .papers, .trunk .lock, .trunk .shackle { transition: transform .5s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
+.trunk .lk { fill: var(--ink); transition: fill .25s; } .trunk .shackle { fill: none; stroke: var(--ink); stroke-width: 7; } .trunk .kh { fill: var(--y); }
+.trunk .lock.in .lk { fill: var(--stamp); } .trunk .lock.in .shackle { transform: translateY(-9px); stroke: var(--stamp); } .trunk .lock.in .kh { fill: #fff; }
+.trunk .papers { transform: translateY(54px); }
+.trunk.open .lidg { transform: translateY(-46px) rotate(-4deg); transform-origin: 40px 90px; } .trunk.open .papers { transform: none; } .trunk.open .lock { transform: translateY(18px); opacity: 0; }
+
+/* phone: pick who you are, then the code */
+.head { text-align: center; padding: 0 4px; } .head p { margin-top: 6px; font-weight: 500; } .stage { width: min(56vw, 230px); margin: 6px auto 10px; }
+.pickwho { display: grid; gap: 12px; margin-top: 26px; } .pickwho button { background: var(--ink); color: #fff; border-radius: 12px; padding: 16px 20px; text-align: left; min-height: 78px; font-size: 23px; font-weight: 700; line-height: 1.25; } .pickwho small { display: block; font-size: 16px; font-weight: 400; color: var(--y-300); }
+.dots { display: flex; justify-content: center; gap: 12px; margin: 14px 0; min-height: 18px; } .dots i { width: 17px; height: 17px; border-radius: 50%; border: 2.5px solid var(--ink); } .dots i.on { background: var(--ink); }
+.dots.bad { animation: shake .35s; } @keyframes shake { 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
+.msg { text-align: center; font-weight: 650; color: var(--red); min-height: 27px; } .msg.ok { color: var(--ink); }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: auto; padding-top: 8px; } .pad button { min-height: clamp(54px, 8.6svh, 74px); border-radius: 12px; background: var(--y-100); font-size: 29px; font-weight: 650; user-select: none; -webkit-user-select: none; } .pad button:active { background: #fff; transform: translateY(1px); }
+.pad .go { background: var(--ink); color: #fff; font-size: 20px; } .pad .go:active { background: var(--leaf-d); } .pad .go:disabled { background: oklch(0.21 0.02 85 / .16); color: var(--soft); cursor: default; } .pad .del { font-size: 18px; background: none; }
+.wait { margin: auto 0; text-align: center; } .wait .stage { width: min(74vw, 320px); margin-bottom: 26px; } .wait p { margin-top: 10px; font-size: 20px; font-weight: 500; }
+
+/* phone: the case */
+.rec { background: #fff; border-radius: 6px; padding: 20px 18px 8px; animation: rise .45s cubic-bezier(.2, .8, .2, 1); } @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+.rec h1 { font-size: 28px; } .rec .place { color: var(--soft); margin-top: 4px; } .rec .tag { font-size: 15px; color: var(--soft); }
+.fam { margin: 14px 0 0; border-top: 2px solid var(--ink); } .fam li { display: flex; gap: 10px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--rule); } .fam li.kid { padding-left: 22px; } .fam b { font-weight: 650; } .fam span { color: var(--soft); font-size: 16px; margin-left: auto; text-align: right; } .fam .dead b { font-weight: 400; color: var(--soft); }
+.next { background: var(--y-100); margin: 14px -18px -8px; padding: 14px 18px 16px; border-radius: 0 0 6px 6px; } .next small { font-size: 15px; } .next b { display: block; font-size: 20px; line-height: 1.3; } .next p { margin-top: 2px; }
+.many { display: grid; gap: 8px; margin-top: 14px; } .many button { background: var(--y-100); border-radius: 10px; min-height: 54px; padding: 8px 16px; text-align: left; font-weight: 600; } .many p { font-weight: 500; }
+.lockbar { position: sticky; bottom: 0; margin-top: auto; padding: 14px 0 calc(4px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--y) 24%); } .lockbar button { width: 100%; min-height: 62px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 21px; font-weight: 700; } .lockbar button:active { background: oklch(0.32 0.03 85); }
+
+/* the big screen, read from the back of a hall */
+body.screen { height: 100svh; overflow: hidden; } .screen .bar { padding: 2.2vh 3vw 0; } .screen .logo { font-size: 30px; } .screen .logo svg { width: 46px; height: 46px; } .screen .lang { opacity: .75; }
+.screen main { max-width: none; margin: 0; padding: 1vh 3vw 4vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4vw; min-height: 0; }
+.now { display: flex; flex-direction: column; min-height: 0; } .screen h1, html[lang=kn] .screen h1 { font-size: clamp(44px, 5.4vw, 112px); line-height: 1; margin-top: 2.6vh; } html[lang=kn] .screen h1 { line-height: 1.15 !important; } .now p { font-size: clamp(22px, 2vw, 42px); font-weight: 550; margin-top: 1.4vh; line-height: 1.3; }
+.now .trunk { flex: 1; min-height: 0; margin-top: 9vh; } .names { display: grid; grid-template-columns: 1fr 1fr; text-align: center; font-size: clamp(20px, 1.8vw, 38px); font-weight: 700; margin-top: 1vh; padding: 0 12%; } .names small { display: block; font-size: .72em; font-weight: 500; } .names .in { color: var(--stamp); }
+.card { background: var(--ink); color: var(--y); border-radius: 14px; padding: 3vh 2.2vw; display: flex; flex-direction: column; min-height: 0; overflow: hidden; } .card h2 { color: #fff; font-size: clamp(22px, 2vw, 42px); line-height: 1.25; } .card pre { margin-top: 2.4vh; flex: 1; min-height: 0; overflow: hidden; white-space: pre-wrap; word-break: break-all; -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); font: 500 clamp(17px, 1.45vw, 30px)/1.5 ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; }
+@media (max-width: 760px) { .screen main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: 16px; } .now .trunk { margin-top: 30px; } .screen h1, html[lang=kn] .screen h1 { font-size: 30px; } .now p, .card h2 { font-size: 17px; } }
+@media (max-height: 640px) and (max-width: 520px) { .stage { width: 120px; margin: 2px auto 4px; } .head p { display: none; } .pad button { min-height: 50px; } }
+@media (hover: hover) { .pad button:not(.go):not(.del):hover, .many button:hover { background: #fff; } .pickwho button:hover, .lockbar button:hover { background: oklch(0.32 0.03 85); } }
+@media (prefers-reduced-motion: reduce) { *, .trunk * { animation: none !important; transition: none !important; } }

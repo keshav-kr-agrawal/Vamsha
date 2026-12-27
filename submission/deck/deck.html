@@ -203,7 +203,7 @@ a { color: inherit; }
     <div class="num"><div class="big">30/30</div><span>forged family copies flagged against the official copy. 0 of 60 genuine copies falsely flagged.</span></div>
     <div class="num"><div class="big">20/20</div><span>old, degraded pages gated for a person, with nothing suggested from them</span></div>
   </div>
-  <p style="font-size:22px; color: var(--soft); max-width: 60em">Plus 19 rule tests and an 18-check self-test that runs in one click on the site. Honest limits: these are synthetic printed pages; real phone photos and handwriting are harder, which is why the gate fails towards a person.</p>
+  <p style="font-size:22px; color: var(--soft); max-width: 60em">Plus 138 automated tests and a 22-check self-test that runs in one click on the site. Honest limits: these are synthetic printed pages; real phone photos and handwriting are harder, which is why the gate fails towards a person.</p>
 </section>
 
 <!-- 11. Will not do -->
@@ -216,13 +216,29 @@ a { color: inherit; }
     <div class="item"><b>Approve a will or an identity</b><span>Only a second person can mark them.</span></div>
     <div class="item"><b>Call a government API</b><span>The operator fetches the official RTC from the portal and adds it. We don't pretend to an integration we don't have.</span></div>
     <div class="item"><b>Match faces with Aadhaar</b><span>That needs UIDAI licensing. A person compares the clip with the ID.</span></div>
-    <div class="item"><b>Run on a Raspberry Pi</b><span>We considered it. OCR already runs offline in the browser, a Pi 3 is slower, and fraud is stopped by the diff and two people, not a device.</span></div>
+    <div class="item"><b>Take one person's word</b><span>A will, a serious flag and the Vamsha Box each need a second person.</span></div>
   </div>
 </section>
 
-<!-- 12. Business + links -->
+<!-- 12. The box -->
+<section class="s">
+  <div class="k"><span>The Vamsha Box</span><i>12 · a working prototype on a Raspberry Pi, with practice data</i></div>
+  <h2>The café's cases can travel. One person alone can't open them.</h2>
+  <div style="display:grid; grid-template-columns: 1fr 1fr 236px; gap: 28px; align-items: start">
+    <div><img class="shot" src="../img/box-one.png" alt="One code entered: still locked"><p style="font-size:21px; margin-top:12px">One code is in. Still locked.</p></div>
+    <div><img class="shot" src="../img/box-open.png" alt="Both codes entered: open"><p style="font-size:21px; margin-top:12px">Both codes. It opens on their two phones only.</p></div>
+    <img class="shot" src="../img/box-phone.png" alt="The family's case on a phone">
+  </div>
+  <div class="grid g3" style="position:absolute; left:96px; right:360px; bottom:60px">
+    <div class="item"><b>If it is stolen</b><span>The card holds scrambled text (AES-256). The key is not on it.</span></div>
+    <div class="item"><b>With no internet</b><span>Cases open and can be added. The government record is checked once back online.</span></div>
+    <div class="item"><b>Not built yet</b><span>Security chip, battery, sync, code recovery, an outside security test.</span></div>
+  </div>
+</section>
+
+<!-- 13. Business + links -->
 <section class="s s--dark">
-  <div class="k"><span>Business and scale</span><i>12</i></div>
+  <div class="k"><span>Business and scale</span><i>13</i></div>
   <h2>Paid per case by the desks that carry the risk.</h2>
   <div class="grid g3">
     <div class="item"><b>Who pays</b><span>JanAI Cafés and document writers, per case. It protects them from fraud and rework, and the family pays little or nothing.</span></div>

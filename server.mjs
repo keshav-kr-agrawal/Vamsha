@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 // and two APIs: /api/agent/:job (runs a Lyzr agent, so the key never reaches the browser) and /api/selftest.
 // Papers and the case log stay in the operator's browser; only OCR text is sent to Lyzr, and only when a key is set.
 // Run: node server.mjs   (PORT defaults to 8080)
-import http from "node:http"; import fs from "node:fs"; import path from "node:path";
+import http from "node:http"; import https from "node:https"; import { randomBytes } from "node:crypto"; import fs from "node:fs"; import path from "node:path";
 import { lyzrConfig, runAgent, AGENTS, forgetCase } from "./core/agents.mjs";
 import { selfTest } from "./core/selftest.mjs";
 import { fetchRecord, SOURCES } from "./core/records.mjs";
@@ -12,21 +12,41 @@ import { readerConfig, readWithSarvam, readWithBhashini } from "./core/readers.m
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 // Keys live in a local .env (git-ignored). Variables already set in the shell win over the file.
-try { process.loadEnvFile(path.join(root, ".env")); } catch {}
+// The Vamsha Box (VAMSHA_BOX=1, on a Raspberry Pi; see core/box.mjs and scripts/pi-setup.sh). The box carries no API keys,
+// and nothing that names a family may reach its card unencrypted, so the routes that write or fetch records are off.
+const BOX = process.env.VAMSHA_BOX === "1";
+if (!BOX) try { process.loadEnvFile(path.join(root, ".env")); } catch {}
 const PORT = +(process.env.PORT || 8080);
 const TYPES = { ".html": "text/html; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".pdf": "application/pdf", ".webmanifest": "application/manifest+json", ".gz": "application/gzip", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".mp4": "video/mp4" };
 const MOUNTS = [["/core/", path.join(root, "core")], ["/data/", path.join(root, "test/fixtures")], ["/data/", path.join(root, "bench")], ["/", path.join(root, "web")]];
-const lyzr = lyzrConfig();
+const lyzr = BOX ? null : lyzrConfig();
 const json = (res, code, body) => { res.writeHead(code, { "content-type": TYPES[".json"], "cache-control": "no-store" }); res.end(JSON.stringify(body)); };
-async function body(req) { let s = ""; for await (const c of req) { s += c; if (s.length > 2e6) throw new Error("too large"); } return s ? JSON.parse(s) : {}; }
+async function body(req, max = 2e6) { let s = ""; for await (const c of req) { s += c; if (s.length > max) throw new Error("too large"); } return s ? JSON.parse(s) : {}; }
 // The durable store is optional: if node:sqlite can't open the file (read-only host), the desk keeps its browser copy.
 let store = null;
-try { const { openStore } = await import("./core/store.mjs"); store = openStore(process.env.VAMSHA_DB || path.join(root, "vamsha.db")); } catch (e) { console.warn("case store off:", e.message); }
+if (!BOX) try { const { openStore } = await import("./core/store.mjs"); store = openStore(process.env.VAMSHA_DB || path.join(root, "vamsha.db")); } catch (e) { console.warn("case store off:", e.message); }
+const box = BOX ? (await import("./core/box.mjs")) : null;
+const theBox = box?.openBox({ file: process.env.VAMSHA_BOX_FILE || path.join(root, "box.json"), seed: [box.PRACTICE], N: +(process.env.VAMSHA_BOX_N || 2 ** 15) });
+const phone = (req) => /(?:^|;\s*)vbox=([a-f0-9]{64})/.exec(req.headers.cookie || "")?.[1];
+async function boxRoute(req, res, what) {
+  let t = phone(req); const get = req.method === "GET";
+  if (what === "state" && get) return json(res, 200, theBox.state(t));
+  if (what === "cases" && get) { const c = theBox.cases(t); return c ? json(res, 200, { cases: c }) : json(res, 403, { error: "the box is shut for this phone" }); }
+  // Changes must come from the box's own page (SameSite cookie, JSON body, same origin), not from another site.
+  if (get || !/^application\/json/.test(req.headers["content-type"] || "") || (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)) return json(res, 400, { error: "bad request" });
+  const b = await body(req, what === "put" ? 8e6 : 1e4);
+  if (what === "enter") { t = randomBytes(32).toString("hex"); const r = await theBox.enter(b.who, b.code, t); if (r.ok) res.setHeader("set-cookie", `vbox=${t}; Path=/api/box; HttpOnly; Secure; SameSite=Strict`); return json(res, 200, r); }
+  if (what === "lock") return json(res, 200, theBox.lock());
+  if (what === "put") { const r = theBox.put(t, b.case); return r ? json(res, 200, r) : json(res, 403, { error: "the box is shut for this phone" }); }
+  return json(res, 404, { error: "not found" });
+}
 const runtime = lyzr ? "server · Lyzr agents" : "server · local agents (no Lyzr key)";
 
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, "http://x"); const p = decodeURIComponent(url.pathname);
+const onRequest = async (req, res) => {
   try {
+    const url = new URL(req.url, "http://x"); const p = decodeURIComponent(url.pathname);
+    if (p.startsWith("/api/box/")) return BOX ? await boxRoute(req, res, p.slice(9)) : json(res, 404, { error: "this is not a Vamsha Box" });
+    if (BOX && /^\/(local-papers|api\/(records|cases|read|local-papers))(\/|$)/.test(p)) return json(res, 503, { error: "off on the Vamsha Box: it works without internet" });
     if (p === "/api/health") return json(res, 200, { ok: true, store: !!store, agents: lyzr ? "lyzr" : "local", runtime, lyzrAgents: Object.values(AGENTS).map((a) => a.lyzrName) });
     if (p.startsWith("/api/agent/") && req.method === "POST") {
       const job = p.split("/").pop(); if (!AGENTS[job]) return json(res, 404, { error: "no such agent" });
@@ -101,6 +121,11 @@ const server = http.createServer(async (req, res) => {
       return fs.createReadStream(f).pipe(res);
     }
     json(res, 404, { error: "not found" });
-  } catch (e) { json(res, 500, { error: e.message }); }
-});
-server.listen(PORT, () => console.log(`Vamsha desk on http://localhost:${PORT}/app  (agents: ${lyzr ? "Lyzr" : "local fallback; set LYZR_API_KEY + LYZR_AGENT_IDS for Lyzr"})`));
+  } catch (e) { if (!res.headersSent) json(res, 500, { error: e.message }); else res.end(); }
+};
+if (BOX) {
+  // HTTPS or nothing: the codes travel over Wi-Fi. A plain http:// address is sent on to https://.
+  const tls = process.env.VAMSHA_TLS || root;
+  https.createServer({ key: fs.readFileSync(path.join(tls, "key.pem")), cert: fs.readFileSync(path.join(tls, "cert.pem")) }, onRequest).listen(PORT, () => console.log(`Vamsha Box on https://localhost:${PORT}/box`));
+  if (process.env.VAMSHA_HTTP_PORT) http.createServer((req, res) => { const h = (req.headers.host || "").replace(/:\d+$/, ""); res.writeHead(302, { location: `https://${h}${PORT === 443 ? "" : `:${PORT}`}${req.url === "/" ? "/box" : req.url}` }); res.end(); }).listen(+process.env.VAMSHA_HTTP_PORT);
+} else http.createServer(onRequest).listen(PORT, () => console.log(`Vamsha desk on http://localhost:${PORT}/app  (agents: ${lyzr ? "Lyzr" : "local fallback; set LYZR_API_KEY + LYZR_AGENT_IDS for Lyzr"})`));
